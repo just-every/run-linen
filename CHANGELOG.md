@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (30 Nov 2026)
+
+- Release carries the site bundle.
+
 ## 0.1.1 (26 Nov 2026)
 
 Linen's first release since 0.1.0 (14 Oct 2026). Existing project and archive identities are preserved, every shipped migration is unchanged, and the new ones are additive.
