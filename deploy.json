@@ -13,7 +13,8 @@
   "originVar": "AUTH_ORIGIN",
   "vars": {
     "AUTH_LOCAL": "false",
-    "MAIL_PROVIDER": ""
+    "MAIL_PROVIDER": "",
+    "MAIL_RELAY_URL": ""
   },
   "secrets": [
     {
@@ -46,6 +47,11 @@
       "binding": "MAIL_FROM",
       "environment": "MAIL_FROM",
       "optional": true
+    },
+    {
+      "binding": "MAIL_RELAY_URL",
+      "environment": "MAIL_RELAY_URL",
+      "optional": true
     }
   ],
   "crons": [
@@ -61,6 +67,7 @@
     }
   ],
   "publicSettings": [
-    "MAIL_PROVIDER"
+    "MAIL_PROVIDER",
+    "MAIL_RELAY_URL"
   ]
 }
