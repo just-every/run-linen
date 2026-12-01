@@ -1,4 +1,4 @@
-import { captureScreens } from './screen-proof.mjs';
+import { captureScreens } from './viewport-evidence.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
