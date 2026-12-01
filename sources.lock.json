@@ -1300,7 +1300,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "bb2638772c83081938fe706542d4c7a884e8b928717abf3a371c52208e80d82c",
+      "sha256": "f911642a935cd24afa0456c405531ec589776ea9ed4212014558a0216f2fac60",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -1572,7 +1572,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "a75548f0d2144613360450093bf52107ee1319e95309ecf62b03206baac093ea",
+      "sha256": "86c09eb1fb3bf109ac79d4b12651cd4402577e69914e5b8fa1b569cbfb54ddf0",
       "executable": false
     },
     "release-history/0.1.0.json": {

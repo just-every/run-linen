@@ -3,10 +3,10 @@
 Start Linen from nothing with one line:
 
 ```sh
-npx -y @runeditrun/rer dev just-every/run-linen
+npx -y @runeditrun/rer@0.2.134 dev just-every/run-linen
 ```
 
-Without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-linen` does the same. To prepare it yourself, run `npx -y @runeditrun/rer install just-every/run-linen`, then from the Linen edition directory use the installed RER commands:
+Without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-linen` does the same. To prepare it yourself, run `npx -y @runeditrun/rer@0.2.134 install just-every/run-linen`, then from the Linen edition directory use the installed RER commands:
 
 ```sh
 rer setup
@@ -31,3 +31,27 @@ scripts and `scripts/install.mjs` are implementation details, not supported
 onboarding commands. Local installation does not publish a product, configure a
 tenant, deploy a Worker or establish provider, hosted or owner acceptance.
 Provider, hosted and owner acceptance remain unproven.
+
+## Source checkout in a headless shell
+
+Run from the checkout root. The checkout uses the exact Node version in
+`.node-version` (22.20.0) and pnpm version in `package.json` (10.12.4). A newer
+Node can launch RER, which will still try to acquire the exact runtime. If RER
+cannot download either runtime directly and npm works through your package
+registry, install the pinned pnpm into a user-owned path and run RER through
+npm's pinned Node. These package-manager commands are for source contributors.
+
+```sh
+linen_tools="$HOME/.cache/linen-source-tools"
+npm install --prefix "$linen_tools" --no-save pnpm@10.12.4
+export PATH="$linen_tools/node_modules/.bin:$PATH"
+npm exec --yes --package=node@22.20.0 --   npx -y @runeditrun/rer@0.2.134 setup --non-interactive --owner-email owner@linen.example.test
+npm exec --yes --package=node@22.20.0 --   node node_modules/@runeditrun/rer/bin/rer.mjs dev
+```
+
+With the exact Node and pnpm already on PATH and RER installed, the last two
+commands are simply `rer setup --non-interactive --owner-email owner@linen.example.test`
+and `rer dev`. Use your own owner email for a workspace you intend to keep.
+The development mail setting suppresses outbound email. Keep the generated
+local settings private and use the ready address reported by RER for this
+checkout. Leave the dev command running while you open the Lobby or use the app.

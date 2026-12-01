@@ -21,13 +21,17 @@ Then start Linen:
 rer dev just-every/run-linen
 ```
 
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-linen` does both steps in one line.
+Already have Node 22 or later for the RER launcher? `npx -y @runeditrun/rer@0.2.134 dev just-every/run-linen` runs the published edition. The source checkout pins its runtime separately.
 To start it again later, run `cd run-linen && rer dev`. To prepare it yourself, run `rer install just-every/run-linen`, then from the Linen edition directory:
 
 ```sh
 rer setup
 rer dev
 ```
+
+If you already cloned the source or are working in a headless container, follow
+the [source checkout instructions](ONBOARDING.md#source-checkout-in-a-headless-shell)
+for the exact Node and pnpm versions, owner setup and local sign-in.
 
 Open the local address printed by RER (`RER_READY` or `RER_OPEN`); RER selects
 and records an available port. The installed Lobby is at `/`, first-run owner
@@ -41,7 +45,9 @@ scoped grants and independent outcome evidence remain required for external
 effects.
 
 `rer verify` runs Linen's browser, connected-journey, setup, HTTP and
-intelligence checks, and CI runs it on every change. An archived native-data
+intelligence checks. CI runs the journeys in shards. For a short local pass, run
+`rer check --profile first-party`. Source contributors can also run `pnpm typecheck`
+and `pnpm test:site`. An archived native-data
 upgrade was checked to retain prior rows and migration history. These checks do
 not establish real-provider action, hosted deployment or owner acceptance for
 the full release; those dimensions remain unproven. The native
