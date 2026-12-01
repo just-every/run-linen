@@ -3,7 +3,7 @@ import {ticketCall,ticketTools} from './agent-door-fixture.mjs'
 
 // Public native sessions create the fixtures; SQL supplies a foreign workspace,
 // commit races and storage postconditions, never replacement application paths.
-export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,session,request}) {
+export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,session,request,policyFixture}) {
  const check=(value,message)=>assert.ok(value,'API-003 '+message)
  const equal=(actual,expected,message)=>assert.deepEqual(actual,expected,'API-003 '+message)
  const quoted=value=>"'"+String(value).replaceAll("'","''")+"'"
@@ -462,6 +462,38 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
  check(retainedActor.changes.some(c=>c.field==='priority'&&c.before==='P3'&&c.after==='P2'),'MCP preserves approved original priority values')
  check(!JSON.stringify(actorHistoryAfter).includes(historyActor.id)&&!JSON.stringify(actorHistoryAfter).includes('synthetic-linen-12903'),'MCP does not recover erased actor or private text')
  equal((await tool(full.secret,'work.search',{query:'synthetic-linen-12903'})).items,[],'erased history text is absent from MCP search')
+
+ // Team provisioning is outside this slice. Seed the durable Business mapping
+ // and a more privileged membership in an older, separate workspace.
+ const sponsor={sub:'mcp-business-employee',email:'mcp-queue-employee@example.test'}
+ const foreignWorkspace='mcp-tools-foreign',foreignTicket='mcp-business-foreign-ticket'
+ await sql(`INSERT INTO bs_settings(singleton) VALUES(1) ON CONFLICT(singleton) DO NOTHING;
+  INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role)
+    VALUES(${quoted(sponsor.email)},${quoted(employee.id)},0,'active',${quoted(sponsor.sub)},'member');
+  INSERT INTO memberships VALUES(${quoted(foreignWorkspace)},${quoted(employee.id)},'["owner"]',1);
+  INSERT INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,created_at,updated_at,dedup_key)
+    VALUES(${quoted(foreignTicket)},${quoted(foreignWorkspace)},${quoted(employee.id)},${quoted(employee.id)},'request',
+      'Separate workspace ticket','2026-01-01','2026-01-01','mcp-business-foreign')`)
+ const businessBearer=await policyFixture.token(sponsor)
+ const missingBusinessResource=await rpc(businessBearer,'resources/read',{uri:ticketUri('mcp-tools-absent')})
+ equal(missingBusinessResource.value.error,missingResource.value.error,'Business sponsor gets the same missing resource error')
+ for(const uri of [ticketUri(foreignTicket,foreignWorkspace),ticketUri(foreignTicket)]) {
+  const denied=await rpc(businessBearer,'resources/read',{uri})
+  equal(denied.status,missingResource.status,'Business sponsor gets the same transport status for a foreign ticket')
+  equal(denied.value.error,missingResource.value.error,'Business sponsor cannot follow a link into another workspace')
+  equal(denied.value.result,undefined,'the foreign resource returns no content')
+  equal((await rpc(credential.secret,'resources/read',{uri})).value.error,missingResource.value.error,'local credential cannot follow a foreign ticket link')
+ }
+ await refused(businessBearer,'work.get',{workId:foreignTicket},'not_found')
+ const sponsorGet=await toolResult(businessBearer,'work.get',{workId:normal.id})
+ equal(resourceLinks(sponsorGet),[ticketUri(normal.id)],'Business links use the workspace in which the sponsor was admitted')
+ const sponsorTicket=await resource(businessBearer,resourceLinks(sponsorGet)[0])
+ equal(sponsorTicket,sponsorGet.structuredContent,'Business resource matches the scoped get')
+ check(sponsorTicket.messages.some(message=>message.body===publicBody),'Business employee can read the public reply')
+ check(sponsorTicket.messages.every(message=>message.visibility==='public'),'Business employee receives no private messages')
+ await sql(`DELETE FROM bs_team WHERE business_id=${quoted(sponsor.sub)};
+  DELETE FROM work_records WHERE id=${quoted(foreignTicket)};
+  DELETE FROM memberships WHERE workspace_id=${quoted(foreignWorkspace)} AND user_id=${quoted(employee.id)}`)
 
  await value(ownerApi('/people/'+employee.id+'/erase',{revision:0,reason:'API-003 authorized subject erasure'}))
  await refused(credential.secret,'work.get',{workId:normal.id},'not_found')

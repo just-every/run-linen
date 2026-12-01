@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2c3a21e48ab2b3b3c42d5c0769341e8d6f14cab9a4c98caa5907bc3ed87bc7c6",
+      "sha256": "ca7962feb282ff7cde80f2cf6ec577784cfb6e231d8f60f606807d32056b1125",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "26853dfb2a09d1d490195144ede8e8fa47fb091c789d522bd251cc9a9920f048",
+      "sha256": "f77849cab48a6dcd1d9e78e9eba380a81e324fa37f6a61d0078a59c4f27b479a",
       "executable": false
     },
     "DEMO.md": {
@@ -660,7 +660,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "88e3fcddd1fa74f98d5479f6b2f6c7300e87791ff42961d63ba96d12ebeaea26",
+      "sha256": "614eec8f89bf6feaa2532ad1adaab88c6f52ca346fc1a840bcfb082742ea63a7",
       "executable": false
     },
     "docs/asking.md": {
@@ -2216,7 +2216,7 @@
       "executable": false
     },
     "src/features/agent-door/native-reads.ts": {
-      "sha256": "f093999e1a275d892f62c0405a5b491e511dc5b5bce2cb3efec4d988a2493cba",
+      "sha256": "a3c7f252d35d15d290a32752a329d4d9bf64e9e4a8db2a220fff1299e15c48c8",
       "executable": false
     },
     "src/features/agent-door/people.ts": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/features/agent-door/tools.ts": {
-      "sha256": "b45c55d93e8a3972e392bb5300b745c055f07c08219d0abb42521c4f6f09162c",
+      "sha256": "a82850f5501bb4f4528ce8853897a53cf738dbdc163054ff8f81883fc9fd611f",
       "executable": false
     },
     "src/features/connections/API.md": {
@@ -6768,11 +6768,11 @@
       "executable": false
     },
     "tests/platform/agent-door-fixture.mjs": {
-      "sha256": "1aa4be52e7d505f6c16bfefda909b0dd5727aa95528aa294df4de07436770b85",
+      "sha256": "86783eaa283ce18fd20524decb0e4d60bdad8bff1455f896483aafa60c067a34",
       "executable": false
     },
     "tests/platform/base-auth-runtime.mjs": {
-      "sha256": "81851d022ceed5a80941ab59b5a73196ac112449de53aab9dcfe64774afab87c",
+      "sha256": "7d1dc6baf4ae8f5dfa99e74f8f648d1df2512165b4968955ce6acb9d80c222bc",
       "executable": false
     },
     "tests/platform/base-auth-server.mjs": {
@@ -6800,7 +6800,7 @@
       "executable": false
     },
     "tests/platform/mcp-tools-cases.mjs": {
-      "sha256": "c29c55b575088bcf20f2fe83672b9d552e96927c9efeb4048435d30c31ede7e4",
+      "sha256": "b27ac6c8a304369a474837af7e1138ec6610358b6185a4a16abc02243239bff3",
       "executable": false
     },
     "tests/platform/reporting-transfer-cases.mjs": {

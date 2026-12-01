@@ -47,7 +47,8 @@ template `linen://workspaces/{workspace}/tickets/{ticket}` with
 `resources/templates/list`, then pass the link's `uri` to `resources/read`.
 The resource returns the same JSON projection as `linen.tickets.read` with
 `action: get`. Local credentials need `work.read` and the selected `work.get`
-verb. The ticket's content carries `_meta["com.runeditrun/untrusted"]`.
+verb. A Business sponsor reads under their current membership in the paired
+workspace. The ticket's content carries `_meta["com.runeditrun/untrusted"]`.
 Missing tickets and tickets outside the caller's access return the same
 resource error.
 

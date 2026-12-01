@@ -189,7 +189,7 @@ try {
  const restAudit=(await sql("SELECT detail_json FROM audit_events WHERE action LIKE 'rest.%'")).map(x=>x.detail_json).join('');assert.ok(!restAudit.includes(rest.secret)&&!restAudit.includes(restBody.body),'REST audit omits credentials and request bodies');
  const erasedRest=(await mintRest()).value;
  console.log('PASS API-001 scoped REST creation, audience isolation, one-time hash, expiry, revocation, live authority and transactional replay fences');
- await mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,session,member,request});
+ await mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,session,member,request,policyFixture});
  // A second authenticated owner cannot see, mint for, or revoke another workspace's grant.
  ;(await sql("INSERT INTO workspaces VALUES('mcp-other-workspace','Other','2026-01-01')"));
  const second=(await ownerApi('/members',{email:'mcp-other@example.test',name:'Other owner',password:'API-003-other-owner-password',roles:['owner']})).value;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {webcrypto} from 'node:crypto'
-import {autonomousPolicy,policyEnvelope} from '../../src/modules/agent-door/conformance/crypto.mjs'
+import {accessToken,autonomousPolicy,policyEnvelope} from '../../src/modules/agent-door/conformance/crypto.mjs'
+import surface from '../../agent-surface.json' with {type:'json'}
 
 export const ticketTools=['linen.tickets.create','linen.tickets.read','linen.tickets.reply','linen.tickets.search']
 
@@ -17,8 +18,11 @@ export async function agentPolicyFixture(origin) {
  const pair=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
  const signer={privateKey:pair.privateKey,kid:'synthetic-platform-agent-policy',issuer:'https://business.example.test',installationId:'synthetic-linen-agent-installation'}
  const trust=JSON.stringify({v:1,issuer:signer.issuer,audience:origin,subject:signer.installationId,email:'owner@example.test',keys:{[signer.kid]:await webcrypto.subtle.exportKey('jwk',pair.publicKey)}})
- return {trust,async adopt(request) {
-  const envelope=await policyEnvelope({signer,origin,business:'synthetic-linen-business',revision:0,seq:0},autonomousPolicy())
+ const business='synthetic-linen-business'
+ return {trust,token(person) {
+  return accessToken({signer,origin,business,surface,person,agentId:'synthetic-linen-ticket-sponsor',consent:'synthetic-linen-ticket-consent'},{scope:'work.read'})
+ },async adopt(request) {
+  const envelope=await policyEnvelope({signer,origin,business,revision:0,seq:0},autonomousPolicy())
   const response=await request('/api/rer/agent-policy',{method:'POST',body:{policy:envelope.policy}})
   const result=await response.json()
   assert.equal(response.status,200,JSON.stringify(result))

@@ -4,10 +4,14 @@ import { ToolRefusal } from '../../modules/agent-door/index.ts';
 import { nativeStore } from '../../platform/base-auth/store';
 import { getWork, listWork, type WorkContext, type WorkRecord } from '../work/core';
 import { projectTicket, projectHistory } from '../mcp/projection';
+import { installationOwner } from './people';
 
 export async function personContext(env: Env, ctx: Pick<Principal, 'person'>): Promise<WorkContext> {
-  const p = await nativeStore(env).byId(ctx.person.id);
-  if (!p || p.status !== 'active') throw new ToolRefusal('not_found');
+  // Business admits sponsors in the installation owner's workspace. A user's
+  // other active memberships must not select the workspace for ticket reads.
+  const owner = await installationOwner(env);
+  const p = owner && await nativeStore(env).byId(ctx.person.id, owner.workspaceId);
+  if (!p || p.status !== 'active' || p.email.toLowerCase() !== ctx.person.email.toLowerCase()) throw new ToolRefusal('not_found');
   const membership = await env.DB.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1')
     .bind(p.workspaceId,p.id).first<{roles_json:string}>();
   if (!membership) throw new ToolRefusal('not_found');
@@ -21,6 +25,10 @@ export async function personTicket(native: WorkContext, id: string) {
   if (!normal(row)) throw new ToolRefusal('not_found');
   return row;
 }
+async function recheckPersonTicket(native: WorkContext, row: WorkRecord) {
+  const current = await personTicket(native, row.id);
+  if (current.revision !== row.revision) throw new ToolRefusal('not_found');
+}
 /** Same native person/department check as the screen, followed by the MCP privacy projection. */
 export async function personRead(native: WorkContext, verb: 'work.list'|'work.get'|'work.history'|'work.search', args: Record<string, any>) {
   const { env } = native;
@@ -28,7 +36,7 @@ export async function personRead(native: WorkContext, verb: 'work.list'|'work.ge
   if (verb === 'work.get' || verb === 'work.history') {
     const row = await personTicket(native,args.workId);
     const result = verb === 'work.get' ? await projectTicket(env,reader,row) : await projectHistory(env,reader,row);
-    await personTicket(native,row.id);
+    await recheckPersonTicket(native,row);
     return result;
   }
   const candidates = await listWork(native,{restricted:false,...(args.groupId?{groupId:args.groupId}:{})});
@@ -38,7 +46,7 @@ export async function personRead(native: WorkContext, verb: 'work.list'|'work.ge
     const projected = await projectTicket(env,reader,row);
     const history = verb==='work.search' ? await projectHistory(env,reader,row) : undefined;
     if (verb==='work.search' && !JSON.stringify({...projected,history}).normalize('NFKC').toLowerCase().includes(args.query.normalize('NFKC').toLowerCase())) continue;
-    await personTicket(native,row.id);
+    await recheckPersonTicket(native,row);
     items.push(projected);
   }
   const offset=args.offset??0,limit=args.limit??50;
