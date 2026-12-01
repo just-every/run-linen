@@ -169,6 +169,15 @@ export async function restoreAdoptionRecord(
     // Activity evidence is portable; a source browser's live timer authority is not.
     row.state='completed'; row.last_seen_at=null; row.sequence=Number(row.sequence||0)+1;
   }
+  if (input.table === "work_obligations" && row.delivery_receipt_id != null) {
+    if (row.kind !== "device.deliver" || row.state !== "verified" || typeof row.delivery_receipt_id !== "string" ||
+      !await ctx.env.DB.prepare(`SELECT 1 FROM work_lifecycle l JOIN work_custody c
+        ON c.workspace_id=l.workspace_id AND c.person_id=l.person_id
+        WHERE l.workspace_id=? AND l.id=? AND l.work_id=? AND l.person_id=? AND l.kind='join'
+          AND c.id=? AND c.asset_id=? AND c.kind='receive'`)
+        .bind(ctx.principal.workspaceId, row.lifecycle_id, row.work_id, row.beneficiary_id, row.delivery_receipt_id, row.target).first())
+      throw new ApiError(422, "restore_custody", "Restore the matching new-hire laptop receipt before its verified delivery");
+  }
   // A team task has no source operation to reconcile; its done or waived record travels with the request.
   if (input.table === "work_obligations" && !["verified", "done", "waived"].includes(String(row.state)) && row.kind !== "task.manual") {
     row.state = "blocked";

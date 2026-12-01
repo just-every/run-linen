@@ -86,6 +86,8 @@ export async function recordJoinerTracking(ctx: WorkContext, obligationId: strin
   const row = await requireJoinerDelivery(ctx, obligationId);
   if (!row.assigned) throw new ApiError(422, "device_not_assigned", "Assign the device to the new hire first");
   if (!Number.isInteger(input.revision)) throw new ApiError(400, "invalid_field", "Delivery revision is required");
+  const conflict = () => new ApiError(409, "revision_conflict", "Laptop delivery or its assignment changed. Reload the delivery.");
+  if (input.revision !== row.revision) throw conflict();
   const trackingNumber = input.trackingNumber === undefined ? row.delivery_tracking_number
     : input.trackingNumber === null ? null : requiredString(input.trackingNumber, "Tracking number", 200);
   const deliveryException = input.deliveryException === undefined ? row.delivery_exception
@@ -97,13 +99,13 @@ export async function recordJoinerTracking(ctx: WorkContext, obligationId: strin
         AND ${joinerDeliveryWriteScope}
         AND EXISTS(SELECT 1 FROM work_assets a WHERE a.workspace_id=work_obligations.workspace_id
           AND a.id=work_obligations.target AND a.person_id=work_obligations.beneficiary_id AND a.state<>'reserved')`)
-      .bind(trackingNumber, deliveryException, workspaceId, obligationId, input.revision, userId),
+      .bind(trackingNumber, deliveryException, workspaceId, obligationId, row.revision, userId),
     historyEventStatement(ctx, { action: "work.obligation_changed", target: row.id, workId: row.work_id, at, conditional: true,
       envelope: registeredHistory("work.obligation_changed", { kind: "task", id: row.id },
         { trackingNumber: row.delivery_tracking_number, deliveryException: row.delivery_exception, revision: row.revision },
         { trackingNumber, deliveryException, revision: row.revision + 1 }, { kind: "person", id: userId },
         [row.beneficiary_id, ...(row.owner_id ? [row.owner_id] : [])], "hr", at) }),
   ]);
-  if (!result.meta.changes) throw new ApiError(409, "revision_conflict", "Laptop delivery or its assignment changed. Reload the delivery.");
+  if (!result.meta.changes) throw conflict();
   return { id: row.id, trackingNumber, deliveryException, revision: row.revision + 1 };
 }

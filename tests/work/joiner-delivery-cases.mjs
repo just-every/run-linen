@@ -56,6 +56,7 @@ export async function joinerDeliveryChecks(api, db) {
     "A receipt superseded by return and reassignment is refused");
   assert.equal((await api(tracking, update, other)).status, 404);
   assert.equal((await api(tracking, update, outside)).status, 404);
+  assert.equal((await api(tracking, { ...update, revision: duty.revision + 1 }, assigned)).status, 409);
   assert.equal((await api(tracking, { ...update, trackingNumber: { invalid: true } }, assigned)).status, 400);
   const changed = await ok(tracking, update, assigned, 200);
   assert.equal((await api(tracking, { ...update, deliveryException: "Stale write" }, assigned)).status, 409);
@@ -67,6 +68,7 @@ export async function joinerDeliveryChecks(api, db) {
   const evidence = { revision: current.revision, custodyEventId: receipt.custodyEventId };
   assert.equal((await api(handoff, evidence, other)).status, 404);
   assert.equal((await api(handoff, evidence, outside)).status, 404);
+  assert.equal((await api(handoff, { ...evidence, revision: current.revision + 1 }, assigned)).status, 409);
   const confirmed = await ok(handoff, evidence, assigned, 200);
   assert.equal(confirmed.state, "verified");
   const lifecyclePath = `/lifecycle/${lifecycle.lifecycleId}`;

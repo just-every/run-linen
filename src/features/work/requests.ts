@@ -288,6 +288,10 @@ export async function recordPhysicalHandoff(
   else await getWork(ctx, obligation.work_id);
   if (!Number.isInteger(input.revision) || typeof input.custodyEventId !== "string" || !input.custodyEventId.trim())
     throw new ApiError(400, "invalid_field", "An obligation revision and custody event ID are required");
+  const conflict = () => new ApiError(409, "revision_conflict", joinerDelivery
+    ? "Laptop delivery, custody or recipient changed. Reload the delivery and check the latest custody evidence."
+    : "Obligation, person or reviewed binding changed");
+  if (input.revision !== obligation.revision) throw conflict();
   // Lifecycle obligations name a domain person explicitly. Catalogue obligations
   // name an account and must resolve its current reviewed relationship.
   const person = obligation.lifecycle_id
@@ -339,13 +343,10 @@ export async function recordPhysicalHandoff(
     ${joinerDelivery ? `AND state IN ('pending','blocked') AND ${joinerDeliveryWriteScope}` : ""}
     AND ${admission.sql}`)
     .bind(...(joinerDelivery ? [input.custodyEventId] : []), ctx.principal.workspaceId, obligationId,
-      input.revision, person.id, person.revision, person.member_id, person.binding_id,
+      obligation.revision, person.id, person.revision, person.member_id, person.binding_id,
       input.custodyEventId, person.id, event.kind, ...(joinerDelivery ? [ctx.principal.userId] : []), ...admission.bindings)
 ,obligationHistory(ctx,obligation,'work.obligation_changed',{state:obligation.state,revision:obligation.revision},{state:'verified',revision:obligation.revision+1},now())]);
-  if (!result.meta.changes)
-    throw new ApiError(409, "revision_conflict", joinerDelivery
-      ? "Laptop delivery, custody or recipient changed. Reload the delivery and check the latest custody evidence."
-      : "Obligation, person or reviewed binding changed");
+  if (!result.meta.changes) throw conflict();
   await ctx.env.DB.prepare("UPDATE work_records SET updated_at=? WHERE workspace_id=? AND id=?")
     .bind(now(), ctx.principal.workspaceId, obligation.work_id).run();
   return {

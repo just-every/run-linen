@@ -69,8 +69,9 @@ export async function joinerDeliveryJourney(page, api, personId, out) {
     }, `/assets/${laptop.id}/commands`);
     await it.getByText(receipt.custodyEventId, { exact: true }).waitFor();
     await it.reload();
-    await it.getByText("Serial-level custody history", { exact: true }).click();
-    await it.getByText(receipt.custodyEventId, { exact: true }).waitFor();
+    const custodyHistory = it.getByText("Serial-level custody history", { exact: true });
+    await custodyHistory.click();
+    await it.locator("details").filter({ has: custodyHistory }).getByText(receipt.custodyEventId, { exact: true }).waitFor();
     await it.getByRole("link", { name: "People", exact: true }).click();
     await warning.waitFor();
     await action(it, "Record the physical handoff", { custodyEventId: receipt.custodyEventId }, handoffPath);

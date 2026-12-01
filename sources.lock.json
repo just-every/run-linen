@@ -2012,7 +2012,7 @@
       "executable": false
     },
     "src/features/adoption/archive-schema/history.ts": {
-      "sha256": "455b14f015d7ccb2757d1f0350273abacfea674667bdf0b4af56032593f4e1e8",
+      "sha256": "18698532e01bc98b1a9e7c6cb51cdbabf9b09224753fe13f05384a1a8fd9cc2e",
       "executable": false
     },
     "src/features/adoption/archive-schema/index.ts": {
@@ -3380,7 +3380,7 @@
       "executable": false
     },
     "src/features/work/joiner-delivery.ts": {
-      "sha256": "3823c69daae37557f1ea8ce74e87fb90c6a7e4ff02f714b10420456b6e071a31",
+      "sha256": "0dae4e1b282e7a7abbb2ab8073993326143cccbb53a6a4ed098d09f50988790a",
       "executable": false
     },
     "src/features/work/knowledge-draft-detection.ts": {
@@ -3588,7 +3588,7 @@
       "executable": false
     },
     "src/features/work/requests.ts": {
-      "sha256": "9030032ff65acc95bc39eb53938b7591cef2c53ccd75135576e8a849537f840d",
+      "sha256": "3f424491d805ff52a076cd0469e6294f367bf1666b614450de747b9a40c5c70b",
       "executable": false
     },
     "src/features/work/resources.ts": {
@@ -3612,7 +3612,7 @@
       "executable": false
     },
     "src/features/work/restore.ts": {
-      "sha256": "620d8834d415ea2e4e1c3426c5cfa73c407b5941bcee63a2f5697c908f0e72be",
+      "sha256": "348a94d0888c7a96674f402ad2eb367da3f113109503397622d4b6036981c3fb",
       "executable": false
     },
     "src/features/work/retention-routes.ts": {
@@ -6568,7 +6568,7 @@
       "executable": false
     },
     "tests/adoption/joiner-delivery-cases.mjs": {
-      "sha256": "0b8fcf05eb9b012a52e33b77c091f4b14b265a018ed3e13b7f2490f20e89a8da",
+      "sha256": "be82dc8b910091098ff6cd5a89779a94fe570238b8d01d7ee7817dfcf2841348",
       "executable": false
     },
     "tests/adoption/knowledge-draft-cases.mjs": {
@@ -7076,7 +7076,7 @@
       "executable": false
     },
     "tests/ui/joiner-delivery-journey.mjs": {
-      "sha256": "1f4538e8c87dc1487c21cc5ec10dc0cbadec54ec63329f09e48253fae8a6c7bf",
+      "sha256": "c06dca16c3064c0ca3e9b308b0af2a2742b7ce18a15cfd9b55c48d70aac193df",
       "executable": false
     },
     "tests/ui/knowledge-draft-journey.mjs": {
@@ -7372,7 +7372,7 @@
       "executable": false
     },
     "tests/work/joiner-delivery-cases.mjs": {
-      "sha256": "74b4ef219b48bd4196c720cd22264d581e9e249bdf012ac3a9739e255b62d526",
+      "sha256": "d12cd534864def97fe2ac672ab6551d359f34e08beb323cb0cbfb717c7d1304c",
       "executable": false
     },
     "tests/work/knowledge-draft-cases.mjs": {
