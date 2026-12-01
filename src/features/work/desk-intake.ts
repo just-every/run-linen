@@ -1,6 +1,7 @@
 import { ApiError } from '../../platform/http';
 import { dropdownValue, type ClassifiedDropdown } from '../mcp/field-classification';
 import type { WorkContext } from './core';
+import { workReadSql } from './department-spaces';
 import { currentWorkPrincipal } from './identity';
 
 export const intakeDropdown = (field: string) => `${field}.intake_enabled=1 AND
@@ -27,19 +28,30 @@ export async function readIntakeFields(ctx: WorkContext) {
   }));
 }
 
-export async function validateIntakeValues(ctx: WorkContext, kind: string, input: unknown) {
+export function intakeSelections(input: unknown): Record<string, string> {
   if (input === undefined) return {};
   if (!input || typeof input !== 'object' || Array.isArray(input))
     throw new ApiError(422, 'intake_fields', 'Supply fieldValues as an object keyed by intake field ID');
   const entries = Object.entries(input);
-  if (!entries.length) return {};
-  const fields = await intakeFields(ctx);
-  return Object.fromEntries(entries.map(([id, value]) => {
-    const field = fields.find(field => field.id === id);
-    if (!field || !JSON.parse(field.kinds_json).includes(kind) || typeof value !== 'string' || dropdownValue(field, value) === undefined)
-      throw new ApiError(422, 'intake_field_value', 'Choose a configured intake option for this request type');
-    return [id, value];
-  }));
+  if (entries.some(([, value]) => typeof value !== 'string'))
+    throw new ApiError(422, 'intake_field_value', 'Choose a configured intake option for this request type');
+  return Object.fromEntries(entries);
+}
+
+export async function validateIntakeValues(ctx: WorkContext, kind: string, values: Record<string, string>, key: string, hash: string) {
+  const entries = Object.entries(values);
+  if (!entries.length) return;
+  const fields = new Map((await intakeFields(ctx)).map(field => [field.id, field]));
+  if (entries.every(([id, value]) => {
+    const field = fields.get(id);
+    return field && JSON.parse(field.kinds_json).includes(kind) && dropdownValue(field, value) !== undefined;
+  })) return;
+  // A recorded request can be replayed after its options have been withdrawn.
+  // The creation batch still checks the fingerprint and gates all new writes.
+  const { workspaceId, userId } = ctx.principal;
+  const replay = await ctx.env.DB.prepare('SELECT 1 FROM work_records WHERE workspace_id=? AND requester_id=? AND dedup_key=? AND request_hash=?')
+    .bind(workspaceId, userId, key, hash).first();
+  if (!replay) throw new ApiError(422, 'intake_field_value', 'Choose a configured intake option for this request type');
 }
 
 export function intakeValueStatements(ctx: WorkContext, workId: string, kind: string, values: Record<string,string>, at: string) {
@@ -72,7 +84,13 @@ export async function intakeValuesByWork(ctx: WorkContext, workIds: string[]) {
     FROM work_field_values v JOIN work_custom_fields f ON f.workspace_id=v.workspace_id AND f.id=v.field_id
     JOIN work_records w ON w.workspace_id=v.workspace_id AND w.id=v.work_id
     WHERE v.workspace_id=? AND v.work_id IN (SELECT value FROM json_each(?)) AND ${visibleIntakeValue('f', 'v', 'w')}
-    ORDER BY f.name,f.id`).bind(ctx.principal.workspaceId, JSON.stringify(workIds))
+    AND EXISTS(SELECT 1 FROM (
+      SELECT workspace_id,user_id,(SELECT json_group_array(value) FROM json_each(roles_json)
+        WHERE value IN (SELECT value FROM json_each(?))) roles_json
+      FROM memberships WHERE active=1
+    ) m WHERE m.workspace_id=w.workspace_id AND m.user_id=? AND ${workReadSql()})
+    ORDER BY f.name,f.id`).bind(ctx.principal.workspaceId, JSON.stringify(workIds),
+      JSON.stringify(ctx.principal.roles), ctx.principal.userId)
     .all<IntakeValue & { work_id: string }>();
   for (const { work_id, ...value } of rows.results) {
     const existing = byWork.get(work_id);

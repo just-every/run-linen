@@ -80,11 +80,22 @@ export async function reportRows(ctx: WorkContext, source: ReportSource, intakeC
 }
 export async function buildReport(ctx: WorkContext, input: unknown) {
   await reportReader(ctx);
-  const labels = (input as Partial<ReportDefinition> | null)?.source === 'tickets' ? await intakeColumnLabels(ctx) : {};
+  const fields = (input as Partial<ReportDefinition> | null)?.source === 'tickets' ? await intakeFields(ctx) : [];
+  const labels = Object.fromEntries(fields.map(field => [customPrefix + field.id, field.name]));
   const definition=reportDefinition(input, Object.keys(labels));
+  for (const field of fields) {
+    const value = definition.filters?.[customPrefix + field.id];
+    if (value != null && !JSON.parse(field.options_json).includes(value))
+      throw new ApiError(422, 'report_filters', 'Choose a configured option for the intake field filter');
+  }
   const selected = new Set([...definition.columns, ...Object.keys(definition.filters ?? {}), definition.groupBy]);
   const columnLabels = Object.fromEntries(Object.entries(labels).filter(([key]) => selected.has(key)));
   const source=await reportRows(ctx,definition.source,Object.keys(columnLabels));
+  if (Object.keys(columnLabels).length) {
+    const currentLabels = await intakeColumnLabels(ctx);
+    if (Object.keys(columnLabels).some(key => currentLabels[key] !== columnLabels[key]))
+      throw new ApiError(409, 'report_scope_changed', 'Intake fields changed; refresh the report');
+  }
   const matching=source.filter(row=>Object.entries(definition.filters??{}).every(([k,v])=>row[k]===v));
   let columns=definition.columns, rows:ReportRow[];
   if(definition.groupBy) {

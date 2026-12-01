@@ -28,7 +28,7 @@ for this checkout before running these commands.
 
 ```sh
 pnpm exec playwright install chromium
-rer dev --foreground 2>&1 | node examples/northwind-freight/configure.mjs
+rer dev --direct --foreground 2>&1 | node examples/northwind-freight/configure.mjs
 ```
 
 The helper signs in through RER's local owner entry, confirms first-run setup

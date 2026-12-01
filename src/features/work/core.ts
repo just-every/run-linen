@@ -10,7 +10,7 @@ import { cancelWorkExecution } from "./execution";
 import { pauseCommitmentStatement } from "./calendar";
 import { slaPauseStatements, validWaitingOn } from "./sla-policies";
 import { closeResolution, pauseStatus, ticketType } from "./desk-fields";
-import { intakeValuesByWork, intakeValueStatements, validateIntakeValues } from './desk-intake';
+import { intakeSelections, intakeValuesByWork, intakeValueStatements, validateIntakeValues } from './desk-intake';
 import { participantView } from "./relationships";
 import { sharedListClause, sharedReplyAllowed, sharedView } from "./sharing";
 import { currentPrincipal, currentWorkPrincipal } from "./identity";
@@ -216,7 +216,7 @@ export async function createWork(
   if (!["request", "service_request", "incident", "question"].includes(input.kind || "request"))
     throw new ApiError(422, "invalid_kind", "Service request, incident or question required");
   const intakeKind = ticketType(input.kind || 'request');
-  const fieldValues = await validateIntakeValues(ctx, intakeKind, input.fieldValues);
+  const fieldValues = intakeSelections(input.fieldValues);
   // Canonicalize nested context so JSON object ordering is not material; array order is.
   const canonical = (value: any): any => Array.isArray(value)
     ? value.map(canonical)
@@ -230,9 +230,11 @@ export async function createWork(
     context:pending?input.context||{}:context,
     ...(Object.keys(fieldValues).length ? { fieldValues } : {}),
   })));
+  await validateIntakeValues(ctx, intakeKind, fieldValues, input.deduplicationKey, requestHash);
   const workId = id(),
     t = now();
   const guard = id();
+  const customHistory = Object.fromEntries(Object.entries(fieldValues).map(([key, value]) => ['custom:' + key, value]));
   try { await ctx.env.DB.batch([
     ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1) AND (? IS NULL OR EXISTS(SELECT 1 FROM work_departments WHERE workspace_id=? AND id=? AND active=1)) THEN 1 ELSE 0 END)`).bind(guard+':department',p.workspaceId,p.userId,departmentId,p.workspaceId,departmentId),
     ctx.env.DB.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard+':department'),
@@ -254,7 +256,7 @@ export async function createWork(
       input.pendingPersonId || null,
       departmentId,
     ),
-    ticketHistory(ctx,{id:workId,requester_id:p.userId,beneficiary_id:beneficiaryId,sensitivity:input.sensitivity??'normal'},'work.created',null,{state:'open',type:input.kind??'request',title:input.title,assignee:null,department:departmentId},t),
+    ticketHistory(ctx,{id:workId,requester_id:p.userId,beneficiary_id:beneficiaryId,sensitivity:input.sensitivity??'normal'},'work.created',null,{state:'open',type:input.kind??'request',title:input.title,assignee:null,department:departmentId,...customHistory},t),
     // The conflict check is in the same transaction as every intake side effect.
     ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN
       EXISTS(SELECT 1 FROM work_records WHERE workspace_id=? AND requester_id=? AND dedup_key=? AND request_hash=?)

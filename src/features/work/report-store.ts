@@ -1,6 +1,6 @@
 import { ApiError, id, now, requiredString } from '../../platform/http';
 import { permit, type WorkContext } from './core';
-import { buildReport, reportReader } from './report-data';
+import { buildReport, reportReader, reportSchema, type ReportDefinition } from './report-data';
 
 export interface SavedReport {id:string;workspace_id:string;owner_id:string;name:string;definition_json:string;shared_json:string;revision:number;created_at:string}
 export const reportDto=(r:SavedReport)=>({id:r.id,name:r.name,ownerId:r.owner_id,definition:JSON.parse(r.definition_json),sharedWith:JSON.parse(r.shared_json),revision:r.revision,createdAt:r.created_at});
@@ -20,9 +20,16 @@ export async function savedReport(ctx:WorkContext,key:string) {
   return row;
 }
 export async function listReports(ctx:WorkContext) {
-  await reportReader(ctx);
+  const { columnLabels } = await reportSchema(ctx);
   const rows=(await ctx.env.DB.prepare('SELECT * FROM work_reports WHERE workspace_id=? ORDER BY created_at DESC').bind(ctx.principal.workspaceId).all<SavedReport>()).results;
-  return rows.filter(r=>r.owner_id===ctx.principal.userId||JSON.parse(r.shared_json).includes(ctx.principal.userId)).map(reportDto);
+  return rows.filter(r=>r.owner_id===ctx.principal.userId||JSON.parse(r.shared_json).includes(ctx.principal.userId)).map(r => {
+    const report = reportDto(r), definition: ReportDefinition = report.definition;
+    if (!definition.filters) return report;
+    // Keep the stored definition for recovery, without exposing withdrawn option values in the list.
+    const filters = Object.fromEntries(Object.entries(definition.filters).filter(([key]) =>
+      !key.startsWith('custom:') || Object.hasOwn(columnLabels, key)));
+    return { ...report, definition: { ...definition, filters } };
+  });
 }
 export async function saveReport(ctx:WorkContext,input:Record<string,unknown>) {
   await reportOwner(ctx);

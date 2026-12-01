@@ -23,6 +23,11 @@ values, and SLA calendars and policies. It has an integrity check. Retain source
 in Git and protect recovery settings and provider credentials separately. Sign in again
 after restore. Keep the archive as private as the data in it.
 
+The in-app workspace snapshot serves a separate import workflow. Its manifest lists
+excluded records, and the import dry run reports unmapped records and those kept as
+history. Use the CLI archive to recover active branding, intake configuration, saved
+reports and SLA policies together.
+
 ## Restore
 
 An archive restores with the Linen release that made it. Restore into the same version of Linen

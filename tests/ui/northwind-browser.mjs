@@ -61,6 +61,9 @@ try {
   const { items } = await employeeApi('/work');
   assert.deepEqual(items.find(ticket => ticket.id === ticketId).intakeValues, [{ id: fieldId, name: profile.field.name, value: terminal }]);
   assert.ok(!items.some(ticket => ticket.id === legacy.id));
+  const created = (await api(`/work/${ticketId}/activity`)).items.find(event => event.action === 'created');
+  assert.ok(created.changes.some(change => change.fieldId === fieldId && change.before === null && change.after === terminal));
+  assert.ok((await employeeApi(`/work/${ticketId}/activity`)).items.every(event => event.kind === 'message'));
   await driver.goto(base + '/app#/work');
   await driver.getByRole('row').filter({ hasText: title }).getByText('Affected system: ELD tablet', { exact: true }).waitFor();
 
@@ -91,6 +94,8 @@ try {
   assert.ok(!preview.rows.some(row => row.id === restricted.id));
   const filtered = await api('/reports/preview', { ...definition, filters: { [column]: terminal }, groupBy: column });
   assert.deepEqual(filtered.rows, [{ [column]: terminal, count: 1 }]);
+  await assert.rejects(api('/reports/preview', { ...definition, filters: { [column]: 'Unconfigured' } }), /report_filters/);
+  const savedFilter = await api('/reports/custom', { name: 'Dispatch only', definition: filtered.definition });
   await assert.rejects(employeeApi('/reports/preview', definition), /forbidden/);
 
   await owner.goto(base + '/app#/reports');
@@ -117,6 +122,11 @@ try {
   await api(`/mcp-fields/${fieldId}/classification`, { nonpersonal: false });
   assert.equal((await api('/desk-intake')).fields.length, 0);
   assert.equal((await api('/search?q=ELD%20tablet&type=ticket')).total, 0);
+  assert.ok(!(await employeeApi('/work')).items.find(ticket => ticket.id === ticketId).intakeValues);
+  assert.equal((await employeeApi('/work', attempt)).id, original.id);
+  await assert.rejects(employeeApi('/work', { ...attempt, deduplicationKey: 'withdrawn-option' }), /intake_field_value/);
+  assert.deepEqual((await api('/reports/custom')).items.find(report => report.id === savedFilter.id).definition.filters, {});
+  await assert.rejects(api(`/reports/custom/${savedFilter.id}`), /report_columns/);
   await assert.rejects(api('/reports/preview', definition), /report_columns/);
   assert.equal((await api(`/work/${ticketId}/desk`)).fields.find(field => field.id === fieldId).value, terminal);
   console.log('PASS Northwind Freight: employee intake, draft, queue, scoped search, P1 SLA, CSV/XLSX, retries and withdrawal');

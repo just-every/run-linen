@@ -53,4 +53,28 @@ export async function departmentReportChecks(api,db) {
   check(await api(`/work/${own.id}/fields`,{fieldId:field.id,value:'Attempted staff-only field change'},agent),403);
   assert.equal((await db.prepare('SELECT COUNT(*) n FROM work_field_values WHERE workspace_id=? AND work_id=?').bind('a',own.id).first()).n,0);
   await db.prepare('UPDATE work_records SET created_at=? WHERE id=?').bind('2098-03-01T00:00:00.000Z',own.id).run();
+
+  const option = 'Needs a dispatch board reset';
+  const dropdown = check(await api('/desk-fields', {
+    name: 'Equipment for Finance', type: 'dropdown', options: [option], kinds: ['question'], intake: true,
+  }), 201);
+  check(await api(`/mcp-fields/${dropdown.id}/classification`, { nonpersonal: true }));
+  const payload = {
+    title: 'Equipment query', body: 'A help desk request.', kind: 'question', deduplicationKey: 'department-intake',
+    fieldValues: { [dropdown.id]: option },
+  };
+  const protectedTicket = check(await api('/work', { ...payload, departmentId: hr.id }), 201);
+  const query = '/search?type=ticket&q=' + encodeURIComponent(option);
+  assert.deepEqual(check(await api(query)).items.map(item => item.id), [protectedTicket.id]);
+  assert.equal(check(await api(query, undefined, agent)).total, 0);
+
+  await db.batch([
+    db.prepare("INSERT INTO workspaces VALUES('intake-foreign','Foreign','2026')"),
+    db.prepare("INSERT INTO memberships VALUES('intake-foreign','owner','[\"owner\"]',1)"),
+  ]);
+  const foreign = { 'x-workspace': 'intake-foreign' };
+  assert.deepEqual(check(await api('/desk-intake', undefined, foreign)).fields, []);
+  check(await api('/work', payload, foreign), 422);
+  assert.equal(check(await api(query, undefined, foreign)).total, 0);
+  check(await api('/reports/preview', { source: 'tickets', columns: ['custom:' + dropdown.id] }, foreign), 422);
 }

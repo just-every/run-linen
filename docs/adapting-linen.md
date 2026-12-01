@@ -8,6 +8,19 @@ each retains its own owner and data. If RER reports that an owned `workerd`
 process remains a zombie after setup in a headless Linux container, rerun there
 under a child-reaping init, such as a container started with Docker's `--init`.
 
+For source development, this checkout pins Node 22.20.0 and pnpm 10.12.4.
+If the RER toolchain download is unavailable, start a shell with those versions
+from npm and install the locked dependencies:
+
+```sh
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- sh
+pnpm install --frozen-lockfile
+pnpm exec rer setup --owner-email owner@northwindfreight.example --non-interactive
+```
+
+Use your own owner address for a real installation. From this shell, use
+`pnpm exec rer` in place of `rer` in the commands below.
+
 The [Northwind Freight example](../examples/northwind-freight/README.md) shows how
 to commit a small business profile and apply it to a running local installation.
 Keep the business profile in your adaptation branch. Apply settings as the workspace
@@ -45,7 +58,8 @@ Use an owner session for the following API calls. Paths are relative to
    matching types. The default conversation uses `service_request`. API clients
    can read applicable choices from `GET /desk-intake` and send
    `fieldValues: {"<field-id>":"Dispatch board"}` in `POST /work` or
-   `POST /requests`. Reuse the same deduplication key only with the same payload.
+   `POST /requests`. Reuse the same deduplication key only with the same payload,
+   including when retrying after a dropdown is withdrawn.
    An omitted field stays empty.
 4. File a request. The queue shows its saved choice. Staff can search for the
    choice in workspace search, and agents can change it in **Ticket fields**.
