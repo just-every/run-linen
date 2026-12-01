@@ -1,5 +1,6 @@
 import { ApiError, id, now, requiredString } from '../../platform/http';
 import { currentWorkPrincipal } from '../work/identity';
+import { workflowPortalNotices } from '../work/notification-port';
 import { assertAdoptionEffectAllowed } from '../adoption/authority';
 import { assert } from './authority';
 import { eventValue, latestRuleSql, latestTemplateSql, notificationOwner, type NotificationDelivery, type NotificationEvent, type NotificationRule, type NotificationTemplate } from './notification-schema';
@@ -109,5 +110,6 @@ export async function notificationInbox(ctx:CoreContext) {
       if(rendered)items.push({id:row.id,workId:row.work_id,event:row.event,url:row.event==='approval.requested'?'/app#/decisions':`/app#/work/${encodeURIComponent(row.work_id)}`,subject:rendered.subject,body:rendered.body,state:row.state,createdAt:row.created_at});
     } catch(error) { if(!(error instanceof ApiError))throw error; }
   }
-  return {items};
+  const workflow = await workflowPortalNotices(ctx);
+  return {items: [...items, ...workflow].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0,100)};
 }

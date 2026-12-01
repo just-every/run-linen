@@ -83,6 +83,8 @@ export const excludedTables: Record<string,string> = {
  notification_preferences:'personal preferences retained in full-installation archives',
  notification_branding:'verified sender authority; reconnect after full-installation restore',
  notification_deliveries:'notification custody retained inert in full-installation archives',
+ work_ticket_workflow_versions:'ticket workflow configuration retained without publishing or recipient authority in full-installation archives',
+ work_ticket_workflow_notices:'local portal inbox receipts; placements remain in ticket history',
 
  work_approval_tokens:'single-use approval reply credentials; require fresh issuance',
  work_approval_mail_config:'local authenticated inbound custody and outbound consent; require fresh configuration',

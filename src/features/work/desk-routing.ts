@@ -3,10 +3,43 @@ import {ticketHistory} from './work-history';
 import {destinationAssignee} from './department-assignment';
 import { departmentWorkBatch,workDepartmentStaffSql } from './department-spaces';
 import { requireWorkDepartmentStaff } from './department-operations';
-import { ApiError, id, now } from '../../platform/http';
+import { ApiError, now } from '../../platform/http';
 import { currentWorkPrincipal } from './identity';
 import { getWork, permit, type WorkContext, type WorkRecord } from './core';
 import { businessMinuteTest, calendarFromRow } from './calendar';
+import type { TicketClassification } from './classification-policy';
+import { workflowNoticeStatement } from './notification-port';
+import { activeWorkflowLeadSql, currentTicketWorkflow, workflowMatches, workflowOwnerSql } from './ticket-workflow';
+
+/** The classification transaction commits placement and the portal receipt together. */
+export async function prepareClassificationRouting(ctx: WorkContext, work: WorkRecord, classification: TicketClassification, at: string) {
+  if (work.group_id || work.assignee_id || work.department_id || work.sensitivity !== 'normal'
+      || JSON.parse(work.protected_departments_json ?? '[]').length || ['closed', 'cancelled'].includes(work.state)) return null;
+  const rule = await currentTicketWorkflow(ctx);
+  const statements: D1PreparedStatement[] = [];
+  if (rule?.publishedBy && rule.leadId && workflowMatches(rule, classification)) {
+    const { workspace_id: workspaceId, id: workId } = work;
+    statements.push(
+      ctx.env.DB.prepare(`UPDATE work_records SET group_id=?,revision=revision+1,updated_at=?
+        WHERE workspace_id=? AND id=? AND changes()=1
+          AND EXISTS(${workflowOwnerSql}) AND EXISTS(${activeWorkflowLeadSql()})
+          AND EXISTS(SELECT 1 FROM work_ticket_workflow_versions WHERE workspace_id=? AND version=? AND published_by=? AND lead_id=?)
+          AND NOT EXISTS(SELECT 1 FROM work_ticket_workflow_notices WHERE workspace_id=? AND work_id=?)
+          AND NOT EXISTS(SELECT 1 FROM workspace_settings WHERE workspace_id=? AND json_extract(settings_json,'$.executionHeld')=1)
+          AND NOT EXISTS(SELECT 1 FROM adoption_holds WHERE workspace_id=? AND state='held')
+          AND NOT EXISTS(SELECT 1 FROM adoption_ownership WHERE workspace_id=? AND resource=? AND action='notification.send'
+            AND (executor<>'linen' OR state<>'active' OR source_id IS NOT NULL))`)
+        .bind(rule.groupId, at, workspaceId, workId, workspaceId, rule.publishedBy,
+          workspaceId, rule.groupId, rule.leadId, workspaceId, rule.version, rule.publishedBy, rule.leadId,
+          workspaceId, workId, workspaceId, workspaceId, workspaceId, workId),
+      workflowNoticeStatement(ctx, workId, rule.version, rule.leadId, at),
+      ticketHistory(ctx, work, 'work.routed', { group: null, method: null }, { group: rule.groupId, method: 'none' }, at, {
+        actor: { kind: 'rule', id: `ticket-workflow:${rule.version}`, name: `Ticket workflow version ${rule.version}`, initiatedBy: ctx.principal.userId },
+      }),
+    );
+  }
+  return { version: rule?.version ?? 0, statements };
+}
 
 /** DESK-003: routing places a ticket in one accountable group and, by that group's method, assigns an available agent.
  * The impacted configuration item's or business service's support group comes first; otherwise the first owner-ordered

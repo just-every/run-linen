@@ -41,6 +41,7 @@ const checks = [
   ['software license browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/software-license-browser.mjs']],
   ['report builder and exports browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
+  ['ticket workflow browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/ticket-workflow-browser.mjs']],
 ]
 const shardValue = process.env.LINEN_VERIFY_SHARD
 let shard

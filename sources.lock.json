@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "348b315e665a2bfc0b462649a0c02341fa8c43372a30a30fe2e42efed723298a",
+      "sha256": "8838aa3f3b44f783ceda39d2b0957bed546d9f98fd10a0652de503cd5573107b",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "89567a3f04ce6f0e188e0700a57600bd9fabaab9a40eed2db45c52ce7d970af9",
+      "sha256": "1797afc25712f1f86cb4021967b7da79a6b2975446a35d49d5c6a93344698784",
       "executable": false
     },
     "DEMO.md": {
@@ -780,7 +780,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "d8bb3abac4c8d3264b6e6b11fabf078d0db9baef7aff0387e93099e67ed180ee",
+      "sha256": "6d7e2dc0f548f9b50a91e9b8b652e4977be8534422f54c36492ce52890eae4d7",
       "executable": false
     },
     "migrations/0001_platform.sql": {
@@ -1299,6 +1299,10 @@
       "sha256": "0fc6211dc6be3de27503c92bd1472a65d89d32f48d31139b70874544172d5c77",
       "executable": false
     },
+    "migrations/0921_ticket_workflows.sql": {
+      "sha256": "74026cdc8a12b643e0a2f544bc07ed6d9dcff23b2222e9e7bb5d0a39839f8825",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "bb2638772c83081938fe706542d4c7a884e8b928717abf3a371c52208e80d82c",
       "executable": false
@@ -1796,7 +1800,7 @@
       "executable": false
     },
     "scripts/verify.mjs": {
-      "sha256": "a61dde07e949ded63c85b3de7c5b6849561487ee1d436f6bb5926e68e3b2b9f0",
+      "sha256": "c9c014a55b4f355e6ee4af571b4debcbf176f635d91c44f73a3b0d4237b34a19",
       "executable": false
     },
     "seed.json": {
@@ -2172,7 +2176,7 @@
       "executable": false
     },
     "src/features/adoption/schema.ts": {
-      "sha256": "0a370c4d2ae07b7a8c6b11cd8c15b60a2522f347f7a60d3fe226035db78b91ce",
+      "sha256": "05ed0b4f2bad8b655f0f249a01753037712981466b45825ea3bf8cf235af3e00",
       "executable": false
     },
     "src/features/adoption/servicenow-import/context.ts": {
@@ -2356,7 +2360,7 @@
       "executable": false
     },
     "src/features/execution/notification-dispatch.ts": {
-      "sha256": "088b580b16d63ea5827a89456da3ebcc5db031c98dbf0c0acd76a5b196c52bc4",
+      "sha256": "d3a813b7fea5c394509b6c5c7e3becd1c54c9927d3fb89dced9bce6f24592935",
       "executable": false
     },
     "src/features/execution/notification-render.ts": {
@@ -3156,7 +3160,7 @@
       "executable": false
     },
     "src/features/work/classification-policy.ts": {
-      "sha256": "ac5ce58aceb71ce0f7f0d9353eb3e9304015a4e62c47754a523f1b15694b8b63",
+      "sha256": "8d786c373b0c2824f6555924aea2ca7ac633114bf6e87f25ff9fffa91770f51d",
       "executable": false
     },
     "src/features/work/classification-routes.ts": {
@@ -3164,7 +3168,7 @@
       "executable": false
     },
     "src/features/work/classification.ts": {
-      "sha256": "631e613fb51f2fa32f3c1b72f4d2468a2a5c58b2867ee8b3f2d811123a237c8c",
+      "sha256": "05dbb69f35951abdf0f8991d195e64505b8ec74238b4479c666d4a5c891a2d16",
       "executable": false
     },
     "src/features/work/collaboration-privacy.ts": {
@@ -3272,11 +3276,11 @@
       "executable": false
     },
     "src/features/work/desk-routing-routes.ts": {
-      "sha256": "e66e48a90b0507fffcf9996b9f3e968a31ba7d9711156c28d8120ed80505c677",
+      "sha256": "1181f4c3dcc2fde2419b815bc25218ce66dd79f3a21aa346d160fb6afeb4d8b2",
       "executable": false
     },
     "src/features/work/desk-routing.ts": {
-      "sha256": "f333636027a67aa343f64b8e5fb05e96573a64b37cb734ccc5f10aeee8620626",
+      "sha256": "14834b21afaf56f3acbc95d0e4c66268599a2495cb68205518bddba5caadee35",
       "executable": false
     },
     "src/features/work/desk-scenario-plans.ts": {
@@ -3480,7 +3484,7 @@
       "executable": false
     },
     "src/features/work/notification-port.ts": {
-      "sha256": "ab9161069a319f538e83fbf6f1b7b7084f0a04b7aa46ea6a509e5d776f111b84",
+      "sha256": "576cdef1bba906c1730bcc3160fc12715b8d46810f6898dc3bafca0bd4145885",
       "executable": false
     },
     "src/features/work/pending-binding.ts": {
@@ -3661,6 +3665,10 @@
     },
     "src/features/work/stock.ts": {
       "sha256": "17c16cb8788a1fd54af4ec9e254484d2f4f84b863561612f5a986d6df3dfd375",
+      "executable": false
+    },
+    "src/features/work/ticket-workflow.ts": {
+      "sha256": "7f568991319f4d10ee79eb64898dcc2511c0b225835d7d9e37c4c0ac0545b0ca",
       "executable": false
     },
     "src/features/work/time-routes.ts": {
@@ -5652,7 +5660,7 @@
       "executable": false
     },
     "src/platform/portability-policy.mjs": {
-      "sha256": "ea0539e24b8acdf62c0e8ab8f79e1731071b8b37c3753014c6538a9692b25c7f",
+      "sha256": "64be4981ce625a80325e1f416e80c9956977e3f3e4cbb3e1b1eb56447f690f5a",
       "executable": false
     },
     "src/platform/privacy.ts": {
@@ -6048,7 +6056,7 @@
       "executable": false
     },
     "src/ui/context.tsx": {
-      "sha256": "7d67c742ed558e90076bb04ac3c1e97f5e77717a639d752695e119a28ea13f4a",
+      "sha256": "8faca52903e805be54bdab759355af3a75dcd36d052563afd86ce4335c1906ef",
       "executable": false
     },
     "src/ui/decisions.tsx": {
@@ -6312,7 +6320,7 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "5b12274c7084b6722968f8e234dbf59306ee80f982195129cfb8d4750cad8def",
+      "sha256": "eac634ef6cfc30054cc4536bcad54830dfc089723e3e9fd6c1c5b1e48431f80f",
       "executable": false
     },
     "src/ui/setup-advanced-grant.tsx": {
@@ -6328,7 +6336,7 @@
       "executable": false
     },
     "src/ui/shell-rail.tsx": {
-      "sha256": "818945696def8f7dd29b41e08eb644a7cee9952480978cedd1cb16f3ef7870fb",
+      "sha256": "b651fbc0cb1d4fe8562d9f1142b34357f9e979d187e61847a6aed3c7cfb1fb95",
       "executable": false
     },
     "src/ui/shell-top.tsx": {
@@ -7201,6 +7209,10 @@
     },
     "tests/ui/template-journey.mjs": {
       "sha256": "07be47ac3c0cc352a307a3afd24f61820350742ef6d0fa7ce7eb923fa0e5dbba",
+      "executable": false
+    },
+    "tests/ui/ticket-workflow-browser.mjs": {
+      "sha256": "fb6745e049a6f5ae5af4b5aa587d1ff0d29f46ec63b7680dd851681ccaa1682e",
       "executable": false
     },
     "tests/ui/time-journey.mjs": {

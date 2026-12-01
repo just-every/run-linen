@@ -1,8 +1,120 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useRemote } from './state';
+import { useMutation, useRemote, useSession } from './state';
 import { ActionForm } from './forms';
-import { ErrorNotice, Facts, Hero, Notice } from './primitives';
-import type { RecordValue } from './api';
+import { ErrorNotice, Facts, Hero, Loading, Notice } from './primitives';
+import { humanize, type RecordValue } from './api';
+import { categories, priorities } from '../features/work/classification-policy';
+import type { TicketWorkflowSettings as WorkflowSettings } from '../features/work/ticket-workflow';
+import { useGroups } from './work-groups';
+
+type WorkflowPreview = { matches: false } | { matches: true; groupName: string; leadName: string };
+
+export function TicketWorkflowSettings() {
+  const owner = useSession().session.principal.roles.includes('owner');
+  const settings = useRemote<WorkflowSettings>(owner ? '/ticket-workflow' : null);
+  return <>
+    <Hero title="Ticket workflow"/>
+    {owner ? <>
+      <p className="lead">Route matching tickets to a support group and send its selected lead a portal notice.</p>
+      <p>The rule runs at the first classification of an open, unassigned ticket in the shared desk. Publishing applies to future classifications.</p>
+      <ErrorNotice error={settings.error} retry={settings.refresh}/>
+      {settings.loading && <Loading label="Reading ticket workflow…"/>}
+      {settings.data && <TicketWorkflowEditor settings={settings.data} onPublished={settings.refresh}/>}
+      <WorkflowSupportGroups onChanged={settings.refresh}/>
+    </> : <Notice>Only workspace owners can configure ticket workflows.</Notice>}
+  </>;
+}
+
+function TicketWorkflowEditor({ settings, onPublished }: { settings: WorkflowSettings; onPublished: () => void }) {
+  const { current, destinations } = settings;
+  const mutation = useMutation();
+  const [groupId, setGroupId] = useState(current?.groupId ?? '');
+  const [leadId, setLeadId] = useState(current?.leadId ?? '');
+  const [preview, setPreview] = useState<WorkflowPreview | null>(null);
+  const leads = destinations.filter(destination => destination.groupId === groupId);
+  const groups = new Map(destinations.map(destination => [destination.groupId, destination.groupName]));
+  const selectedLead = leads.some(lead => lead.leadId === leadId) ? leadId : '';
+  const categoryOptions = Object.keys(categories).map(value => <option key={value} value={value}>{humanize(value)}</option>);
+  const priorityOptions = priorities.map(value => <option key={value}>{value}</option>);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const rule = { category: form.get('category'), priority: form.get('priority'), groupId, leadId: selectedLead };
+    setPreview(null);
+    const button = (event.nativeEvent as SubmitEvent).submitter;
+    if (button?.getAttribute('value') === 'publish') {
+      if (await mutation.mutate('/ticket-workflow/publish', { ...rule, expectedVersion: current?.version ?? 0 })) onPublished();
+      return;
+    }
+    const sample = { category: form.get('sampleCategory'), priority: form.get('samplePriority') };
+    const result = await mutation.mutate<WorkflowPreview>('/ticket-workflow/preview', { ...rule, sample });
+    if (result) setPreview(result);
+  }
+
+  return <section aria-label="Ticket workflow rule">
+    <h2>{current ? `Published version ${current.version}` : 'No workflow published'}</h2>
+    {current && <p>{humanize(current.category)} · {current.priority} · {groups.get(current.groupId) ?? 'Destination unavailable'}</p>}
+    {current && (!current.publishedBy || !destinations.some(d => d.groupId === current.groupId && d.leadId === current.leadId)) &&
+      <Notice>Choose an active group lead and publish a new version to resume routing.</Notice>}
+    {destinations.length === 0 ? <p>Add a support group and designate a lead below to start.</p> :
+      <form className="inline-form" aria-label="Edit ticket workflow" onSubmit={submit} onChange={() => setPreview(null)}>
+        <div className="field-grid">
+          <label><span>Ticket category</span><select name="category" disabled={mutation.pending} defaultValue={current?.category ?? 'hardware'}>{categoryOptions}</select></label>
+          <label><span>Ticket priority</span><select name="priority" disabled={mutation.pending} defaultValue={current?.priority ?? 'P1'}>{priorityOptions}</select></label>
+          <label><span>Support group</span><select aria-label="Support group" required disabled={mutation.pending} value={groups.has(groupId) ? groupId : ''} onChange={event => {
+            const nextGroup = event.target.value;
+            const nextLeads = destinations.filter(destination => destination.groupId === nextGroup);
+            setGroupId(nextGroup);
+            setLeadId(nextLeads.length === 1 ? nextLeads[0].leadId : '');
+          }}>
+            <option value="">Choose a support group</option>
+            {[...groups].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+          <label><span>Notify group lead</span><select required disabled={mutation.pending} value={selectedLead} onChange={event => setLeadId(event.target.value)}>
+            <option value="">Choose a group lead</option>
+            {leads.map(lead => <option key={lead.leadId} value={lead.leadId}>{lead.leadName}</option>)}
+          </select></label>
+        </div>
+        <fieldset className="field-grid" disabled={mutation.pending}>
+          <legend>Sample ticket</legend>
+          <label><span>Sample category</span><select name="sampleCategory" defaultValue={current?.category ?? 'hardware'}>{categoryOptions}</select></label>
+          <label><span>Sample priority</span><select name="samplePriority" defaultValue={current?.priority ?? 'P1'}>{priorityOptions}</select></label>
+        </fieldset>
+        <div className="button-row">
+          <button className="action secondary" value="preview" disabled={mutation.pending || !selectedLead}>Preview rule</button>
+          <button className="action primary" value="publish" disabled={mutation.pending || !selectedLead}>Publish version {(current?.version ?? 0) + 1}</button>
+        </div>
+        <ErrorNotice error={mutation.error} retry={onPublished}/>
+        {preview && <Notice>{preview.matches
+          ? `This sample would route to ${preview.groupName} and send ${preview.leadName} a portal notice.`
+          : 'This sample does not match the rule.'}</Notice>}
+      </form>}
+  </section>;
+}
+
+function WorkflowSupportGroups({ onChanged }: { onChanged: () => void }) {
+  const groups = useGroups();
+  const members = useRemote<{ id: string; name: string; active: number; roles_json: string }[]>('/members');
+  const staff = (members.data ?? []).filter(member => member.active &&
+    (JSON.parse(member.roles_json) as string[]).some(role => role === 'owner' || role === 'operator'));
+  function refreshGroups() {
+    groups.refresh();
+    onChanged();
+  }
+  return <section className="history" aria-label="Support groups">
+    <h2>Support groups</h2>
+    <ErrorNotice error={groups.error || members.error}/>
+    <ActionForm title="Add support group" path="/work-groups" submit="Create group" onSaved={refreshGroups}
+      fields={[{ name: 'name', label: 'Group name', required: true }]}/>
+    {(groups.data?.items ?? []).filter(group => !group.departmentId).map(group =>
+      <ActionForm key={group.id} title={`Designate a lead for ${group.name}`} path={`/work-groups/${group.id}/members`}
+        defaults={{ lead: true }} submit="Save group lead" onSaved={refreshGroups}
+        fields={[{ name: 'userId', label: 'Group lead', type: 'select', required: true,
+          options: staff.map(member => ({ value: member.id, label: member.name })) }]}/>)}
+  </section>;
+}
+
 const usd = (cents: unknown) => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(cents)/100);
 export function BillingSettings() {
   const plan = useRemote<RecordValue | null>('/billing/plan'), budget = useRemote<RecordValue | null>('/intelligence/budget'), mutation=useMutation();

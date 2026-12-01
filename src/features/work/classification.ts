@@ -2,12 +2,13 @@ import {ticketHistory} from './work-history';
 import {readHistoryEvent} from '../history/event';
 import { workDepartmentStaff, workPrivateReadable } from './scope';
 import { departmentWorkBatch } from './department-spaces';
-import { routeUnplaced } from './desk-routing';
+import { prepareClassificationRouting, routeUnplaced } from './desk-routing';
+import { latestWorkflowVersionSql } from './ticket-workflow';
 import { bindSlaPolicy } from './sla-policies';
 import { ApiError, id, now, requiredString } from '../../platform/http';
 import { callModel, objectSchema, textSchema } from '../intelligence/models';
 import { conversation, getWork, operator, permit, type WorkContext, type WorkRecord } from './core';
-import { categories, levels, priorityMatrix, ticketTypes, type ClassificationProposal, type ClassificationSnapshot, type TicketClassification } from './classification-policy';
+import { categories, levels, priorities, priorityMatrix, ticketTypes, type ClassificationProposal, type ClassificationSnapshot, type TicketClassification } from './classification-policy';
 
 interface Row { revision: number; state: string; current_json: string | null; proposal_json: string | null; reason: string | null; error: string | null; }
 async function row(ctx: WorkContext, workId: string) {
@@ -20,7 +21,7 @@ function classification(input: any): TicketClassification {
       !levels.includes(input.impact) || !levels.includes(input.urgency))
     throw new ApiError(422, 'invalid_classification', 'Choose a ticket type, matching category and subcategory, impact and urgency');
   const computed = priorityMatrix[input.impact as typeof levels[number]][input.urgency as typeof levels[number]];
-  if (input.priority !== undefined && !['P1', 'P2', 'P3', 'P4'].includes(input.priority))
+  if (input.priority !== undefined && !priorities.includes(input.priority))
     throw new ApiError(422, 'invalid_priority', 'Priority must be P1, P2, P3 or P4');
   return { type: input.type, category: input.category, subcategory: input.subcategory, impact: input.impact, urgency: input.urgency, priority: input.priority ?? computed };
 }
@@ -37,19 +38,23 @@ export async function readClassification(ctx: WorkContext, workId: string): Prom
 async function apply(ctx: WorkContext, work: WorkRecord, expected: number, after: TicketClassification, reason: string, proposal?: ClassificationProposal, token?: string, messageCount?: number) {
   const saved = await row(ctx, work.id), before = saved?.current_json ? JSON.parse(saved.current_json) : null;
   const t = now(), db = ctx.env.DB, p = ctx.principal;
+  const workflow = before === null ? await prepareClassificationRouting(ctx, work, after, t) : null;
   const result = await departmentWorkBatch(ctx,work,[
     db.prepare(`UPDATE work_records SET kind=?,impact=?,revision=revision+1,updated_at=? WHERE workspace_id=? AND id=? AND revision=?
       AND EXISTS(SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1 ${proposal ? '' : "AND (EXISTS(SELECT 1 FROM json_each(roles_json) WHERE value IN ('owner','operator')))"})
       AND COALESCE((SELECT revision FROM work_classifications WHERE workspace_id=? AND work_id=?),0)=?
-      ${token ? "AND EXISTS(SELECT 1 FROM work_classifications WHERE workspace_id=? AND work_id=? AND proposal_token=? AND proposal_until>?) AND (SELECT COUNT(*) FROM work_messages WHERE workspace_id=? AND work_id=? AND visibility='public')=?" : ''}`)
+      ${token ? "AND EXISTS(SELECT 1 FROM work_classifications WHERE workspace_id=? AND work_id=? AND proposal_token=? AND proposal_until>?) AND (SELECT COUNT(*) FROM work_messages WHERE workspace_id=? AND work_id=? AND visibility='public')=?" : ''}
+      ${workflow ? `AND (${latestWorkflowVersionSql})=?` : ''}`)
       .bind(after.type === 'service_request' ? 'request' : after.type, after.impact, t, p.workspaceId, work.id, work.revision,
-        p.workspaceId, p.userId, p.workspaceId, work.id, expected, ...(token ? [p.workspaceId, work.id, token, t, p.workspaceId, work.id, messageCount!] : [])),
+        p.workspaceId, p.userId, p.workspaceId, work.id, expected, ...(token ? [p.workspaceId, work.id, token, t, p.workspaceId, work.id, messageCount!] : []),
+        ...(workflow ? [p.workspaceId, workflow.version] : [])),
     db.prepare(`INSERT INTO work_classifications(workspace_id,work_id,revision,state,current_json,proposal_json,reason,updated_at)
       SELECT ?,?,1,?,?,?,?,? WHERE changes()=1 ON CONFLICT(workspace_id,work_id) DO UPDATE SET revision=revision+1,state=excluded.state,current_json=excluded.current_json,proposal_json=COALESCE(excluded.proposal_json,proposal_json),reason=excluded.reason,error=NULL,proposal_token=NULL,proposal_until=NULL,updated_at=excluded.updated_at`)
       .bind(p.workspaceId, work.id, proposal ? 'proposed' : 'overridden', JSON.stringify(after), proposal ? JSON.stringify(proposal) : null, reason, t),
     ticketHistory(ctx,work,proposal?'work.classification_proposed':'work.classification_overridden',{...before,reason:saved?.reason??null},{...after,reason},t,{actor:proposal?{kind:'agent',id:p.userId,name:'Linen',initiatedBy:p.userId}:undefined,originalLabels:{category:{before:before&&Object.hasOwn(categories,before.category)?before.category:null,after:after.category},subcategory:{before:before&&Object.hasOwn(categories,before.category)&&(categories[before.category as keyof typeof categories] as readonly string[]).includes(before.subcategory)?before.subcategory:null,after:after.subcategory}}}),
+    ...(workflow?.statements ?? []),
   ],proposal?'read':'staff');
-  if (!result[0].meta.changes) throw new ApiError(409, 'classification_conflict', 'Work, classification or current authority changed; refresh before applying');
+  if (!result[0].meta.changes) throw new ApiError(409, 'classification_conflict', 'Work, classification, routing policy or current authority changed; refresh before applying');
   await bindSlaPolicy(ctx, work, after);
   // DESK-003: a classified ticket still without an accountable group is routed by its category.
   await routeUnplaced(ctx, work.id, 'classified');

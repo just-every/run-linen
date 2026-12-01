@@ -6,7 +6,7 @@ export const portabilityPolicy={
  product:'runeditrun/linen',
  replaceableTables:['platform_auth_policy'],
  // Retain relay memberships and policy and roster suppression digests.
- excludeTables:['svc_software_guards','work_bi_checkpoints','configuration_masked_epochs','configuration_masked_records','configuration_sandboxes','history_service_rewrite_permits','history_archive_origin','history_write_guards','work_approval_mail_subscriptions','platform_archive_recovery','sessions','login_limits','platform_auth_session_proofs','platform_auth_links','platform_auth_steps','platform_auth_limits','platform_auth_guard','oa_owner_signins','agent_door_replay_aliases','execution_secrets'],
+ excludeTables:['svc_software_guards','work_bi_checkpoints','configuration_masked_epochs','configuration_masked_records','configuration_sandboxes','history_service_rewrite_permits','history_archive_origin','history_write_guards','work_approval_mail_subscriptions','platform_archive_recovery','sessions','login_limits','platform_auth_session_proofs','platform_auth_links','platform_auth_steps','platform_auth_limits','platform_auth_guard','oa_owner_signins','agent_door_replay_aliases','execution_secrets','work_ticket_workflow_notices'],
  secretColumns:{svc_development_bindings:['secret_ciphertext'],connections:['secret_ciphertext'],intelligence_engineering_jobs:['claim_token_hash']},
  requiredConfiguration:['OWNER_EMAIL','SESSION_SECRET','SETUP_TOKEN','AUTH_ORIGIN','ENCRYPTION_KEY','MAIL_PROVIDER','MAIL_FROM'],
  buckets:{ATTACHMENTS:{}},
@@ -25,6 +25,7 @@ export const portabilityPolicy={
    ['work_report_schedules','active IS NOT 0'],
    ['work_bi_exports',"active IS NOT 0 OR credential_cipher IS NOT NULL AND credential_cipher IS NOT ''"],
    ['notification_rules','enabled IS NOT 0 OR consented_by IS NOT NULL'],
+   ['work_ticket_workflow_versions','published_by IS NOT NULL OR lead_id IS NOT NULL'],
    ['notification_branding','sender_connection_id IS NOT NULL OR sender_domain IS NOT NULL'],
    ['work_access_policies','active IS NOT 0'],
    ['work_department_roles','active IS NOT 0'],
@@ -99,6 +100,7 @@ export const portabilityPolicy={
   if(table==='work_bi_runs')return {...row,state:'restored-inert',snapshot_json:'[]'}
   if(table==='work_report_deliveries')return {...row,state:'restored-inert'}
   if(table==='notification_rules')return {...row,enabled:0,consented_by:null}
+  if(table==='work_ticket_workflow_versions')return {...row,published_by:null,lead_id:null}
   if(table==='notification_branding')return {...row,sender_connection_id:null,sender_connection_revision:null,sender_domain:null}
   if(table==='notification_deliveries')return {...row,state:'restored-inert'}
   if(table==='work_access_policies')return {...row,active:0}

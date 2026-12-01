@@ -15,6 +15,7 @@ export const settingsSections = [
   ["grants", "Standing authority"],
   ["operations", "Effects & takeover"],
   ["plans", "Execution plans"],
+  ["ticket-workflow", "Ticket workflow"],
   ["notifications", "Delivery & notifications"],
   ["imports", "Existing desk & backups"],
 ] as const;
@@ -115,9 +116,10 @@ export function RailNav({ section }: { section: string }) {
 
 /** Settings pages share one sub-navigation under their heading. */
 export function SettingsTabs({ section }: { section: string }) {
+  const owner = useSession().session.principal.roles.includes('owner');
   return (
     <nav className="tabs" aria-label="Settings">
-      {settingsSections.map(([key, label]) => (
+      {settingsSections.filter(([key]) => key !== 'ticket-workflow' || owner).map(([key, label]) => (
           <a key={key} href={`#/${key}`} className={section === key ? "active" : ""} aria-current={section === key ? "page" : undefined}>
             {label}
         </a>
