@@ -1,4 +1,3 @@
-import { Buffer } from 'node:buffer';
 import type { Env } from '../../platform/types';
 
 const path = '/freshservice-attachments/';
@@ -13,6 +12,6 @@ export async function attachmentObject(env: Env, workspaceId: string, key: strin
   const stored = await env.DB.prepare('SELECT base64 FROM work_attachment_bytes WHERE workspace_id=? AND attachment_id=?')
     .bind(workspaceId, key.slice(prefix.length)).first<{base64:string}>();
   if (!stored) return null;
-  const body = Uint8Array.from(Buffer.from(stored.base64, 'base64')).buffer;
+  const body = Uint8Array.from(atob(stored.base64), character => character.charCodeAt(0)).buffer;
   return { body, size: body.byteLength, arrayBuffer: async () => body };
 }

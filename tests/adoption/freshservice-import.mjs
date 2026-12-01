@@ -19,6 +19,16 @@ async function snapshot(){
  return JSON.stringify(rows);
 }
 async function complete(id,owner){let result;for(let i=0;i<8;i++){result=await ok(`${base}/${id}/resume`,'POST',{},owner);if(result.state==='completed')return result;}assert.fail(JSON.stringify(result));}
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const jsonBytes = value => Buffer.from(JSON.stringify(value)).toString('base64');
+async function checkDownload(file, bytes, auth) {
+ const response = await request('/attachments/'+file.id, 'GET', undefined, auth);
+ assert.equal(response.status, 200);
+ assert.equal(response.headers.get('content-disposition'), `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+ assert.equal(file.size, bytes.length);
+ assert.equal(file.sha256, hash(bytes));
+ assert.equal(hash(Buffer.from(await response.arrayBuffer())), file.sha256);
+}
 try{
  await h.start();
  const setup=await request('/setup','POST',{email:'owner@example.test',name:'Owner',password:'fixture owner password',workspaceName:'Freshservice Test'});assert.equal(setup.status,201,await setup.clone().text());
@@ -29,14 +39,51 @@ try{
  const employeeAuth=await login('alex@example.test','fixture employee password');
  const stranger=await ok('/members','POST',{email:'stranger@example.test',name:'Stranger',password:'fixture stranger password',roles:['employee']},owner,201);
  const strangerAuth=await login('stranger@example.test','fixture stranger password');
- const input={account:'documented-fixture',identities:{'alex@example.test':employee.id},files:[{name:'tickets.csv',format:'tickets-csv',base64:(await readFile('tests/adoption/fixtures/freshservice/tickets.csv')).toString('base64')},{name:'conversations-101.json',format:'conversations-json',ticketId:'101',base64:(await readFile('tests/adoption/fixtures/freshservice/conversations-101.json')).toString('base64')}]};
- const privateBytes=Buffer.alloc(42,0xff);
- input.files.push({name:'diagnostic.txt',format:'attachment-file',ticketId:'101',conversationId:'802',attachmentId:'901',base64:privateBytes.toString('base64')});
+ const directory = 'tests/adoption/fixtures/freshservice/';
+ const pages = JSON.parse(await readFile(directory+'conversations-101.json', 'utf8'));
+ const ticket = JSON.parse(await readFile(directory+'ticket-103.json', 'utf8'));
+ const privateBytes = Buffer.alloc(42, 0xff);
+ const replyBytes = Buffer.from('Public replacement details');
+ const ticketBytes = Buffer.alloc(260 * 1024, 0xa9);
+ pages.conversations[0].attachments = [
+  {id:902, name:'replacement.txt', content_type:'text/plain', size:replyBytes.length},
+  {id:904, name:'missing.txt', content_type:'text/plain', size:1},
+ ];
+ Object.assign(ticket.ticket, {id:104, requester_id:78, attachments:[
+  {id:903, name:'printer scan.bin', content_type:'application/octet-stream', size:ticketBytes.length},
+ ]});
+ const input = {account:'documented-fixture', identities:{'alex@example.test':employee.id,'user:78':employee.id}, files:[
+  {name:'tickets.csv', format:'tickets-csv', base64:(await readFile(directory+'tickets.csv')).toString('base64')},
+  {name:'conversations-101.json', format:'conversations-json', ticketId:'101', base64:jsonBytes(pages)},
+  {name:'ticket-104.json', format:'ticket-json', base64:jsonBytes(ticket)},
+  {name:'diagnostic.txt', format:'attachment-file', ticketId:'101', conversationId:'802', attachmentId:'901', base64:privateBytes.toString('base64')},
+  {name:'replacement.txt', format:'attachment-file', ticketId:'101', conversationId:'801', attachmentId:'902', base64:replyBytes.toString('base64')},
+  {name:'saved-ticket-scan.bin', format:'attachment-file', ticketId:'104', attachmentId:'903', base64:ticketBytes.toString('base64')},
+ ]};
  const before=await snapshot(),review=await ok(`${base}/dry-run`,'POST',{input},owner,200,{'X-Test-Read-Only':'1'});
- assert.equal(await snapshot(),before,'Dry-run changed persistent state');assert.equal(review.counts.input,2);assert.equal(review.counts.effects,2);assert.ok(review.records.every(r=>r.omissions.length>=3));
+ assert.equal(await snapshot(),before,'Dry-run changed persistent state');
+ assert.equal(review.counts.input,3);assert.equal(review.counts.effects,3);assert.equal(review.counts.attachments,3);
+ assert.ok(review.records.every(r=>r.omissions.length>=3));
+ const ticketReview = review.records.find(r => r.sourceId === '101');
+ assert.deepEqual(ticketReview.attachments.map(file => [file.conversationId,file.visibility,file.sha256]), [
+  ['801','public',hash(replyBytes)], ['802','private',hash(privateBytes)],
+ ]);
+ assert.ok(ticketReview.omissions.some(item => item.field === 'attachments' && item.reason.startsWith('1 attachment')));
+ assert.ok(!JSON.stringify(review).includes(privateBytes.toString('base64')));
  assert.equal((await request(`${base}/dry-run`,'POST',{input},employeeAuth)).status,403);
+ for (const change of [{conversationId:'801'}, {ticketId:'102'}, {base64:'AA=='}]) {
+  const invalid = structuredClone(input);
+  Object.assign(invalid.files.find(file => file.attachmentId === '901'), change);
+  assert.equal((await request(`${base}/dry-run`,'POST',{input:invalid},owner)).status,422);
+ }
+ const duplicate = structuredClone(input);
+ duplicate.files.push({...input.files.find(file => file.attachmentId === '901'), name:'duplicate.txt'});
+ assert.equal((await request(`${base}/dry-run`,'POST',{input:duplicate},owner)).status,422);
  const changed=structuredClone(input);changed.account='changed-account';
  const rejected=await request(base,'POST',{input:changed,reviewedFingerprint:review.fingerprint,operationKey:'changed',acceptOmissions:true},owner);assert.equal(rejected.status,409,await rejected.clone().text());
+ const changedFile = structuredClone(input);
+ changedFile.files.find(file => file.attachmentId === '901').base64 = Buffer.alloc(42, 1).toString('base64');
+ assert.equal((await request(base,'POST',{input:changedFile,reviewedFingerprint:review.fingerprint,operationKey:'changed-bytes',acceptOmissions:true},owner)).status,409);
  assert.equal(await snapshot(),before,'Changed review persisted a job');
  console.log('PASS SELECT-only dry-run, explicit omissions, current-role denial and changed-review rejection');
  const create={input,reviewedFingerprint:review.fingerprint,operationKey:'first-import',acceptOmissions:true};
@@ -58,23 +105,43 @@ try{
  const job=await ok(base,'POST',create,owner,201);assert.equal((await ok(base,'POST',create,owner,201)).id,job.id);
  const partial=await ok(`${base}/${job.id}/apply`,'POST',{},owner);assert.equal(partial.checkpoint,1);assert.equal(partial.state,'applying');
  await h.stop();await h.start();await complete(job.id,owner);await complete(job.id,owner);
- const workId=review.records.find(r=>r.sourceId==='101').targets[0].id;
- const native=await ok('/work/'+workId,'GET',undefined,owner);assert.equal(native.work.state,'paused');assert.equal(native.messages.length,3);assert.ok(native.messages.some(m=>m.visibility==='private'&&m.body.includes('PRIVATE diagnostic')));assert.equal(native.attachments.length,1);
- const [privateFile]=native.attachments, download=await request('/attachments/'+privateFile.id,'GET',undefined,owner);
+ const workId=ticketReview.targets[0].id;
+ const native=await ok('/work/'+workId,'GET',undefined,owner);assert.equal(native.work.state,'paused');assert.equal(native.messages.length,3);assert.ok(native.messages.some(m=>m.visibility==='private'&&m.body.includes('PRIVATE diagnostic')));
+ assert.equal(native.attachments.length,2);
+ const privateFile=native.attachments.find(file=>file.name==='diagnostic.txt'), replyFile=native.attachments.find(file=>file.name==='replacement.txt');
  assert.equal(privateFile.visibility,'private');
- assert.equal(download.status,200);
- assert.equal(privateFile.sha256,createHash('sha256').update(privateBytes).digest('hex'));
- assert.equal(createHash('sha256').update(Buffer.from(await download.arrayBuffer())).digest('hex'),privateFile.sha256);
+ assert.equal(replyFile.visibility,'public');
+ await checkDownload(privateFile, privateBytes, owner);
+ await checkDownload(replyFile, replyBytes, employeeAuth);
  assert.equal((await request('/attachments/'+privateFile.id,'GET',undefined,employeeAuth)).status,404);
  const employeeRead=await ok('/work/'+workId,'GET',undefined,employeeAuth);assert.equal(employeeRead.messages.length,2);assert.ok(!JSON.stringify(employeeRead).includes('PRIVATE diagnostic'));
- assert.equal(employeeRead.attachments.length,0);
+ assert.deepEqual(employeeRead.attachments.map(file=>file.id),[replyFile.id]);
+ const ticketId=review.records.find(r=>r.sourceId==='104').targets[0].id;
+ const ticketRead=await ok('/work/'+ticketId,'GET',undefined,employeeAuth);
+ assert.equal(ticketRead.attachments.length,1);
+ const [ticketFile]=ticketRead.attachments;
+ assert.equal(ticketFile.name,'printer scan.bin');
+ assert.equal(ticketFile.visibility,'public');
+ await checkDownload(ticketFile, ticketBytes, employeeAuth);
  assert.equal((await request('/work/'+workId,'GET',undefined,strangerAuth)).status,404);
  assert.equal((await request(`${base}/${job.id}/artifacts/0`,'GET',undefined,employeeAuth)).status,404);
  const artifacts=await ok(`${base}/${job.id}/artifacts`,'GET',undefined,owner);assert.equal(artifacts.artifacts.length,input.files.length);
  for(const [i,artifact] of artifacts.artifacts.entries()){const response=await request(`${base}/${job.id}/artifacts/${i}`,'GET',undefined,owner);assert.equal(response.status,200);assert.deepEqual(Buffer.from(await response.arrayBuffer()),Buffer.from(input.files.find(f=>f.name===artifact.name).base64,'base64'));}
- assert.equal((await ok(`${base}/${job.id}/history`,'GET',undefined,owner)).records.length,2);
+ assert.equal((await ok(`${base}/${job.id}/history`,'GET',undefined,owner)).records.length,3);
+ const archive=await ok('/exports','POST',{idempotencyKey:'attachment-history'},owner,201);
+ let manifest;
+ for (let i=0; i<8; i++) {
+  manifest=await ok(`/exports/${archive.id}/advance`,'POST',{},owner);
+  if (manifest.state==='ready') break;
+ }
+ assert.equal(manifest.state,'ready');
+ const scanChunk=manifest.chunks.find(chunk=>chunk.kind==='attachment'&&chunk.attachmentId===ticketFile.id);
+ assert.equal(scanChunk.fullSha256,ticketFile.sha256);
+ const exported=await request(`/exports/${archive.id}/chunks/${scanChunk.ordinal}`,'GET',undefined,owner);
+ assert.equal(exported.status,200);
+ assert.equal(hash(Buffer.from(await exported.arrayBuffer())),ticketFile.sha256);
  const db=await h.db();for(const table of ['execution_grants','execution_plans','execution_outbox','work_intake_events','work_obligations'])assert.equal((await db.prepare(`SELECT count(*) n FROM ${table}`).first()).n,0,table+' must stay inert');
- console.log('PASS durable partial apply/restart/resume, idempotence, native relational readback, private-note fences, exact retained artifacts and inert import');
+ console.log('PASS partial apply/restart/resume leaves one copy per saved ticket and conversation file, exact SHA-256 and original visibility through native downloads, exact retained artifacts and inert import');
  // Real native edit has no importer special case; undo must preserve it.
  await ok(`/work/${workId}/messages`,'POST',{body:'Later native private correction',visibility:'private',sourceMessageId:'native-after-import'},owner,201);
  let undo;for(let i=0;i<4;i++){undo=await request(`${base}/${job.id}/undo`,'POST',{},owner);if(undo.status!==200)break;assert.equal((await undo.json()).state,'undoing');}assert.equal(undo.status,409,await undo.clone().text());
@@ -84,12 +151,16 @@ try{
  let undone;for(let i=0;i<5;i++){undone=await ok(`${base}/${undoJob.id}/undo`,'POST',{},owner);if(undone.state==='undone')break;}assert.equal(undone.state,'undone');assert.equal((await request('/work/'+freshReview.records[0].targets[0].id,'GET',undefined,owner)).status,404);
  const rollbackInput={...input,account:'rollback-fixture'},rollbackReview=await ok(`${base}/dry-run`,'POST',{input:rollbackInput},owner);
  const rollbackJob=await ok(base,'POST',{input:rollbackInput,reviewedFingerprint:rollbackReview.fingerprint,operationKey:'rollback-partial',acceptOmissions:true},owner,201);await ok(`${base}/${rollbackJob.id}/apply`,'POST',{},owner);
+ const appliedWork=await ok('/work/'+rollbackReview.records[0].targets[0].id,'GET',undefined,owner);
+ assert.ok(appliedWork.attachments.length>0);
  assert.equal((await ok(`${base}/${rollbackJob.id}/rollback`,'POST',{},owner)).state,'rolled_back');
+ for (const file of appliedWork.attachments) assert.equal((await request('/attachments/'+file.id,'GET',undefined,owner)).status,404);
  console.log('PASS conflict-safe undo preserves later native edits; unchanged import undo and partial rollback remove only owned data');
  // A foreign tenant is a D1 fixture of existing platform identities, not an application mock.
  const foreignUser=await ok('/members','POST',{email:'foreign@example.test',name:'Foreign owner',password:'fixture foreign password',roles:['owner']},owner,201);
  const foreignWorkspace=crypto.randomUUID();await db.batch([db.prepare('INSERT INTO workspaces VALUES(?,?,?)').bind(foreignWorkspace,'Foreign',new Date().toISOString()),db.prepare('UPDATE memberships SET workspace_id=? WHERE user_id=?').bind(foreignWorkspace,foreignUser.id)]);
  const foreign=await login('foreign@example.test','fixture foreign password');assert.equal((await request(`${base}/${job.id}`,'GET',undefined,foreign)).status,404);assert.equal((await request('/work/'+workId,'GET',undefined,foreign)).status,404);
+ assert.equal((await request('/attachments/'+replyFile.id,'GET',undefined,foreign)).status,404);
  const invalidMapping={...input,identities:{'alex@example.test':foreignUser.id}};assert.equal((await request(`${base}/dry-run`,'POST',{input:invalidMapping},owner)).status,422);
  const peerBytes=await readFile('tests/adoption/fixtures/freshservice/ticket-103.json');
  const peerInput={account:'unrelated-peer',files:[{name:'ticket-103.json',format:'ticket-json',base64:peerBytes.toString('base64')}]};
@@ -98,7 +169,10 @@ try{
  assert.equal((await request('/session','GET',undefined,employeeAuth)).status,401);
  const after=await snapshot();assert.ok(!after.includes('PRIVATE diagnostic'),'Private source remains after erasure');assert.ok(!after.includes('Public update: a replacement dock'),'Retained original still contains erased source');
  assert.equal((await request(`${base}/${job.id}/artifacts/0`,'GET',undefined,owner)).status,410);
- assert.equal((await request('/attachments/'+privateFile.id,'GET',undefined,owner)).status,404);
+ for (const file of [privateFile,replyFile,ticketFile]) {
+  assert.equal((await request('/attachments/'+file.id,'GET',undefined,owner)).status,404);
+  assert.equal(await db.prepare('SELECT 1 FROM work_attachment_bytes WHERE attachment_id=?').bind(file.id).first(),null);
+ }
  const replay=await request(`${base}/dry-run`,'POST',{input},owner);assert.ok([409,422].includes(replay.status),await replay.clone().text());
  // A retained pre-bridge session has no issued version proof and cannot
  // authorize the owner; a fresh sign-in retains access to the same import.

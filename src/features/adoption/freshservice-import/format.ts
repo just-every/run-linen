@@ -49,7 +49,8 @@ function linkAttachments(tickets: Map<string, Ticket>, files: { file: SavedFile;
       sourceId, conversationId, name: safeFileName(metadata.name),
       contentType: safeContentType(typeof metadata.content_type === 'string' ? metadata.content_type : ''),
       visibility: conversation?.private ? 'private' : 'public',
-      createdAt: conversation ? timestamp(conversation.created_at) : ticket.created, size, sha256, base64: file.base64,
+      createdAt: metadata.created_at !== undefined ? timestamp(metadata.created_at) : conversation ? timestamp(conversation.created_at) : ticket.created,
+      size, sha256, base64: file.base64,
     });
   }
   for (const ticket of tickets.values()) {

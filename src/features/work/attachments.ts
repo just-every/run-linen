@@ -66,6 +66,7 @@ export async function readAttachment(ctx: WorkContext, attachmentId: string) {
       visibility: string;
       blob_key: string;
       name: string;
+      sha256: string;
     }>();
   if (!row) throw new ApiError(404, "not_found", "Attachment not found");
   // The generic attachment door applies the quote reader rules too.
@@ -82,8 +83,8 @@ export async function readAttachment(ctx: WorkContext, attachmentId: string) {
     );
   const current=await getWork(ctx,row.work_id);
   if(!workAttachmentAllowed(ctx.principal,current,row.visibility==='private'))throw new ApiError(404,'not_found','Attachment not found');
-  const present = await ctx.env.DB.prepare('SELECT 1 FROM work_attachments WHERE workspace_id=? AND id=? AND work_id=? AND visibility=? AND blob_key=?')
-    .bind(ctx.principal.workspaceId, attachmentId, row.work_id, row.visibility, row.blob_key).first();
+  const present = await ctx.env.DB.prepare('SELECT 1 FROM work_attachments WHERE workspace_id=? AND id=? AND work_id=? AND visibility=? AND blob_key=? AND sha256=?')
+    .bind(ctx.principal.workspaceId, attachmentId, row.work_id, row.visibility, row.blob_key, row.sha256).first();
   if (!present) throw new ApiError(404, 'not_found', 'Attachment not found');
   return { blob, name: row.name };
 }

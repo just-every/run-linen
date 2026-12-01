@@ -12,14 +12,16 @@ export function mapping(parsed: ParsedExport, destination: string, namespace: st
     const unmapped = [
       { reason: 'Imported work is paused historical data. Incumbent status is retained; no verified completion, approval, execution, notification or SLA is imported.' },
       { reason: 'Conversation completeness and pagination cannot be proven from saved files. CSV omits complete history; only supplied separate conversation pages are included.' },
-      { reason: 'Embedded files, service-request item fields, assets, problems, changes, approvals, workflows and custom relationships are not mapped. Original supplied files are retained for owner review.' },
+      { reason: `${system === 'freshservice' ? 'Embedded files' : 'Attachment bytes, embedded files'}, service-request item fields, assets, problems, changes, approvals, workflows and custom relationships are not mapped. Original supplied files are retained for owner review.` },
       ...(!parsed.identities[t.requester] ? [{field:'requester',reason:'Unresolved historical requester; no account created and record remains owner-only.'}] : []),
     ];
     const raw = t.raw as any;
-    for (const key of Object.keys(raw)) if (!['Ticket Id','Subject','Description','Status','Requester Email','Created Time','Last Updated Time','Type','id','subject','description','requester','created_at','updated_at','comments','description_text','status','type','requester_id','created_at','updated_at','attachments'].includes(key)) unmapped.push({field:key,reason:'Retained in original/source history only; no native semantics or authority assigned.'});
-    const declaredFiles = [raw, ...t.conversations].reduce((count, parent) => count + (Array.isArray(parent.attachments) ? parent.attachments.length : 0), 0);
-    const missingFiles = declaredFiles - (t.attachments?.length ?? 0);
-    if (missingFiles > 0) unmapped.push({field:'attachments', reason:`${missingFiles} attachment(s) have metadata but no supplied bytes. Their metadata stays in source history.`});
+    for (const key of Object.keys(raw)) if (!(key === 'attachments' && system === 'freshservice') && !['Ticket Id','Subject','Description','Status','Requester Email','Created Time','Last Updated Time','Type','id','subject','description','requester','created_at','updated_at','comments','description_text','status','type','requester_id'].includes(key)) unmapped.push({field:key,reason:'Retained in original/source history only; no native semantics or authority assigned.'});
+    if (system === 'freshservice') {
+      const declaredFiles = [raw, ...t.conversations].reduce((count, parent) => count + (Array.isArray(parent.attachments) ? parent.attachments.length : 0), 0);
+      const missingFiles = declaredFiles - (t.attachments?.length ?? 0);
+      if (missingFiles > 0) unmapped.push({field:'attachments', reason:`${missingFiles} attachment(s) have metadata but no supplied bytes. Their metadata stays in source history.`});
+    }
     if (!kind) return {effects:[],unmapped,rejection:'Unsupported ticket type; retained source only'};
     const messages = [{ id: stableId(workId,'description'), workspace_id:destination, work_id:workId, author_id:requester, visibility:'public',body:t.description,source_key:system+':description',created_at:t.created }, ...t.conversations.map(c => ({id:stableId(workId,'conversation',String(c.id)),workspace_id:destination,work_id:workId,author_id:parsed.identities[`user:${c.user_id}`] ?? stableId(namespace,`user:${c.user_id}`),visibility:c.private ? 'private' : 'public',body:c.body_text,source_key:`${system}:conversation:${c.id}`,created_at:new Date(c.created_at).toISOString()}))].sort((a,b)=>a.id.localeCompare(b.id));
     const identities = [...new Set([t.requester,requester,...t.conversations.flatMap(c => [`user:${c.user_id}`,parsed.identities[`user:${c.user_id}`]]).filter(Boolean)])].map(value=>sha256(String(value))).sort();
