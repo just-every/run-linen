@@ -20,7 +20,10 @@ function group<T>(rows:T[], key:(row:T)=>string) {
 export async function searchDocuments(ctx: WorkContext): Promise<SearchDocument[]> {
   const {env,principal:p}=ctx, db=env.DB, w=p.workspaceId, out:SearchDocument[]=[];
   const [work, messages, people, members, assets, repairs, duties, catalog, services, articles] = await Promise.all([
-    db.prepare(`SELECT w.*,u.name requester_name FROM work_records w LEFT JOIN users u ON u.id=w.requester_id WHERE w.workspace_id=?`).bind(w).all<WorkRecord & {requester_name:string}>(),
+    db.prepare(`SELECT w.*,u.name requester_name,d.name department_name
+      FROM work_records w LEFT JOIN users u ON u.id=w.requester_id
+      LEFT JOIN work_departments d ON d.workspace_id=w.workspace_id AND d.id=w.department_id
+      WHERE w.workspace_id=?`).bind(w).all<WorkRecord & {requester_name:string|null;department_name:string|null}>(),
     db.prepare('SELECT work_id,body,visibility FROM work_messages WHERE workspace_id=?').bind(w).all<{work_id:string;body:string;visibility:string}>(),
     db.prepare('SELECT id,name,member_id,binding_id,active,merged_into FROM work_people WHERE workspace_id=?').bind(w).all<{id:string;name:string;member_id:string|null;binding_id:string|null;active:number;merged_into:string|null}>(),
     db.prepare('SELECT u.id,u.name FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.workspace_id=? AND m.active=1').bind(w).all<{id:string;name:string}>(),
@@ -45,8 +48,8 @@ export async function searchDocuments(ctx: WorkContext): Promise<SearchDocument[
       ...strings(context.assetId),
     ]);
     const related=[...linkedIds].flatMap(id=>{const a=devices.get(id);return a?strings(a.serial,a.asset_tag):[];});
-    out.push({id:row.id,type:'ticket',title:row.title,summary:`${row.state} · ${row.requester_name || 'Requester unavailable'}`,
-      href:`#/work/${encodeURIComponent(row.id)}`,fields:strings(row.id,row.title,row.requester_name,...content,...related)});
+    out.push({id:row.id,type:'ticket',title:row.title,summary:strings(row.state,row.requester_name || 'Requester unavailable',row.department_name).join(' · '),
+      href:`#/work/${encodeURIComponent(row.id)}`,fields:strings(row.id,row.title,row.requester_name,row.department_name,...content,...related)});
   }
   if(!p.roles.some(r=>['owner','operator','hr'].includes(r)))return out;
   for (const a of deviceRows) out.push({id:a.id,type:'asset',title:a.serial,summary:strings(a.asset_tag,a.state,a.location).join(' · '),

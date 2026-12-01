@@ -100,6 +100,11 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
     assert.equal((await call('/search?q='+work.id,undefined,agent)).total,0);
   }
   assert.ok((await call('/search?q='+ticket.id,undefined,agent)).items.some(item=>item.type==='ticket'&&item.id===ticket.id));
+  const departmentSearch = async name => call('/search?type=ticket&q='+encodeURIComponent(name),undefined,agent);
+  const matchingDepartment = await departmentSearch(facilities.name);
+  assert.deepEqual(matchingDepartment.items.map(item=>item.id),[ticket.id]);
+  assert.ok(matchingDepartment.items[0].summary.includes(facilities.name));
+  assert.ok(!(await departmentSearch(it.name)).items.some(item=>item.id===hidden[0].id),'Searching by workspace name cannot discover a hidden ticket');
   assert.equal((await call('/search?q='+privateText,undefined,agent)).total,0,'A read-only role cannot match hidden private text');
   assert.equal((await call('/search?q='+requesterId+'&type=person',undefined,agent)).total,0,'Scoped agents acquire no global people discovery');
   await call('/people',undefined,agent,403);

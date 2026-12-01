@@ -26,6 +26,10 @@ export async function departmentReportChecks(api,db) {
   assert.equal(staff.resolutions.denominator,1,'Resolution counts exclude other department tickets before aggregation');
   assert.equal(staff.effort.groups.reduce((sum,row)=>sum+row.activeMinutes,0),12);
   assert.equal(staff.effort.byRequestType.reduce((sum,row)=>sum+row.incoming,0),1);
+  const definition={source:'tickets',columns:['id','departmentId','departmentName'],filters:{departmentName:facilities.name}};
+  const departmentReport=check(await api('/reports/preview',definition,agent));
+  assert.deepEqual(departmentReport.rows,[{id:tickets[0].id,departmentId:facilities.id,departmentName:facilities.name}]);
+  assert.deepEqual(check(await api('/reports/preview',{...definition,filters:{departmentName:finance.name}},agent)).rows,[]);
   const owner=check(await api(`/reports/work?${range}`));
   assert.equal(owner.resolutions.denominator,2);
   assert.equal(owner.effort.groups.reduce((sum,row)=>sum+row.activeMinutes,0),35);

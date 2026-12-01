@@ -11,6 +11,8 @@ export const reportSources = {
   changes: ['id','title','state','changeType','serviceId','ownerId','revision','createdAt','updatedAt'],
   lifecycle: ['id','workId','personId','kind','effectiveAt','timezone','revision','cancelledAt'],
 } as const;
+// The custom builder adds named columns independently of fixed BI schemas.
+export const customReportSources = {...reportSources,tickets:[...reportSources.tickets,'departmentName']};
 export type ReportSource = keyof typeof reportSources;
 export type ReportCell = string | number | null;
 export type ReportRow = Record<string, ReportCell>;
@@ -21,7 +23,7 @@ export async function reportReader(ctx: WorkContext) {
 }
 export function reportDefinition(input: unknown): ReportDefinition {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ApiError(422,'report_definition','Report definition required');
-  const q = input as ReportDefinition, fields = Object.hasOwn(reportSources,q.source) ? reportSources[q.source] as readonly string[] : null;
+  const q = input as ReportDefinition, fields = Object.hasOwn(customReportSources,q.source) ? customReportSources[q.source] as readonly string[] : null;
   if (!fields || !Array.isArray(q.columns) || !q.columns.length || q.columns.length > fields.length || q.columns.some(c=>typeof c!=='string'||!fields.includes(c)) || new Set(q.columns).size!==q.columns.length)
     throw new ApiError(422,'report_columns','Choose a source and distinct supported columns');
   if(q.groupBy!==undefined && (typeof q.groupBy!=='string'||!fields.includes(q.groupBy))) throw new ApiError(422,'report_group','Choose a supported grouping field');
@@ -30,7 +32,7 @@ export function reportDefinition(input: unknown): ReportDefinition {
   return {source:q.source,columns:q.columns,filters:q.filters??{},...(q.groupBy?{groupBy:q.groupBy}:{})};
 }
 /** Report population is separate from capped conversational lists and never projects private context. */
-export async function reportRows(ctx: WorkContext, source: ReportSource): Promise<ReportRow[]> {
+export async function reportRows(ctx: WorkContext, source: ReportSource, options: { includeDepartmentName?: boolean } = {}): Promise<ReportRow[]> {
   await reportReader(ctx);
   const db=ctx.env.DB,w=ctx.principal.workspaceId;
   let rows: ReportRow[];
@@ -39,8 +41,11 @@ export async function reportRows(ctx: WorkContext, source: ReportSource): Promis
     const result=await db.prepare(`SELECT w.id,w.title,w.kind,w.state,
       (SELECT json_extract(c.current_json,'$.priority') FROM work_classifications c WHERE c.workspace_id=w.workspace_id AND c.work_id=w.id) priority,
       CASE WHEN json_type(w.context_json,'$.location')='text' THEN json_extract(w.context_json,'$.location') ELSE NULL END location,
-      w.department_id departmentId,w.assignee_id assigneeId,w.revision,w.created_at createdAt,MAX(w.updated_at,COALESCE((SELECT MAX(m.created_at) FROM work_messages m WHERE m.workspace_id=w.workspace_id AND m.work_id=w.id AND m.visibility='public'),w.updated_at)) updatedAt,w.closed_at closedAt
-      FROM work_records w WHERE w.workspace_id=? AND w.sensitivity='normal' AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=w.workspace_id AND e.person_id IN(w.requester_id,w.beneficiary_id)) AND ${departmentNotHrSql('w')} AND ${scope.sql} ORDER BY w.id LIMIT 10001`)
+      w.department_id departmentId,
+      ${options.includeDepartmentName ? '(SELECT d.name FROM work_departments d WHERE d.workspace_id=w.workspace_id AND d.id=w.department_id) departmentName,' : ''}
+      w.assignee_id assigneeId,w.revision,w.created_at createdAt,MAX(w.updated_at,COALESCE((SELECT MAX(m.created_at) FROM work_messages m WHERE m.workspace_id=w.workspace_id AND m.work_id=w.id AND m.visibility='public'),w.updated_at)) updatedAt,w.closed_at closedAt
+      FROM work_records w
+      WHERE w.workspace_id=? AND w.sensitivity='normal' AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=w.workspace_id AND e.person_id IN(w.requester_id,w.beneficiary_id)) AND ${departmentNotHrSql('w')} AND ${scope.sql} ORDER BY w.id LIMIT 10001`)
       .bind(w,...scope.bindings).all<ReportRow>();
     rows=result.results;
   } else if(source==='assets') {
@@ -59,7 +64,7 @@ export async function reportRows(ctx: WorkContext, source: ReportSource): Promis
 }
 export async function buildReport(ctx: WorkContext, input: unknown) {
   const definition=reportDefinition(input);
-  const source=await reportRows(ctx,definition.source);
+  const source=await reportRows(ctx,definition.source,{includeDepartmentName:true});
   const matching=source.filter(row=>Object.entries(definition.filters??{}).every(([k,v])=>row[k]===v));
   let columns=definition.columns, rows:ReportRow[];
   if(definition.groupBy) {
