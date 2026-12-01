@@ -110,14 +110,33 @@ export async function monitoringJourney({page,api,base,out}) {
   const connection=await api('/connections',{provider:'monitoring-webhook',name:'Signed SSO monitoring',config:{},secret:JSON.stringify({signingSecret})});
   const checked=await api(`/connections/${connection.id}/test`,{revision:1});assert.equal(checked.status,'inbound-unobserved');
   const service=await api('/services',{name:'Monitored SSO',description:'New employee sign-ins',businessImpact:'Employees cannot sign in',source:'Owner register',observedAt:new Date().toISOString()});
-  const monitor=await api('/monitors',{name:'SSO HTTPS check',source:'uptime',externalMonitorId:'synthetic-linen-802',priority:'P1',serviceId:service.id,connectionId:connection.id,freshnessMs:60000,cohorts:[owner]});
+  const failureMode='Employee sign-ins fail';
+  const monitorInput={priority:'P1',serviceId:service.id,connectionId:connection.id,freshnessMs:60000,cohorts:[owner]};
+  const monitor=await api('/monitors',{...monitorInput,name:'SSO HTTPS check',source:'uptime',externalMonitorId:'synthetic-linen-802'});
+  const relay=await api('/monitors',{...monitorInput,name:'SSO sign-in probe',source:'datadog',externalMonitorId:'synthetic-linen-805',failureMode});
+  await page.goto(base+'/app#/services/'+service.id);
+  await page.getByText('Monitoring failure modes',{exact:true}).click();
+  await page.getByText('SSO HTTPS check',{exact:true}).click();
+  const grouping=page.locator(`[data-action-path="/monitors/${monitor.id}"]`);
+  await grouping.getByLabel('Failure mode').fill(failureMode);
+  const saved=page.waitForResponse(r=>r.url().endsWith('/monitors/'+monitor.id)&&r.request().method()==='PATCH');
+  await grouping.getByRole('button',{name:'Save',exact:true}).click();
+  assert.equal((await saved).status(),200);
   await api('/oncall-rotations',{serviceId:service.id,startsAt:new Date(Date.now()-60000).toISOString(),endsAt:new Date(Date.now()+3600000).toISOString(),recipientIds:[owner]});
   const send=async(kind,id,observedAt)=>{const body=JSON.stringify({schemaVersion:2,id,monitorId:'synthetic-linen-802',kind,observedAt}),timestamp=String(Math.floor(Date.now()/1000));const response=await fetch(base+`/api/v1/webhooks/monitoring/${monitor.id}`,{method:'POST',headers:{'Content-Type':'application/json','x-lamp-timestamp':timestamp,'x-lamp-signature':createHmac('sha256',signingSecret).update(timestamp+'.'+body).digest('base64url')},body});assert.equal(response.status,200,await response.clone().text());return response.json();};
   const failedAt=Date.now()-1000;await send('trigger','synthetic-linen-803',failedAt);assert.equal((await send('trigger','synthetic-linen-803',failedAt)).duplicate,true);
+  const relayBody=JSON.stringify({id:'synthetic-linen-806',source:'datadog',monitorId:'synthetic-linen-805',status:'failed',priority:'P1',observedAt:new Date(failedAt+1).toISOString()});
+  const timestamp=String(Math.floor(Date.now()/1000));
+  const relayed=await fetch(base+`/api/v1/webhooks/monitoring/${relay.id}`,{method:'POST',headers:{'Content-Type':'application/json','x-linen-timestamp':timestamp,'x-linen-signature':createHmac('sha256',signingSecret).update(timestamp+'.'+relayBody).digest('hex')},body:relayBody});
+  assert.equal(relayed.status,200,await relayed.clone().text());
   await api('/services/process-due',{});
-  const incident=(await api('/incidents')).items.find(i=>i.data.monitorId===monitor.id);assert.ok(incident);
+  const incidents=(await api('/incidents')).items.filter(i=>i.data.serviceId===service.id);assert.equal(incidents.length,1);
+  const [incident]=incidents;
   await page.goto(base+'/app#/incidents/'+incident.id);
-  await page.getByRole('heading',{name:'SSO HTTPS check: failed',exact:true}).waitFor();
+  await page.getByRole('heading',{name:failureMode+': failed',exact:true}).waitFor();
+  const timeline=page.getByRole('region',{name:'Monitoring timeline'});
+  await timeline.getByText('SSO HTTPS check · Failed').waitFor();
+  await timeline.getByText('SSO sign-in probe · Failed').waitFor();
   await page.getByText('Sources, observations and complete record',{exact:true}).click();
   await page.getByText('synthetic-linen-803',{exact:false}).last().waitFor();
   for(const width of [1440]) {
@@ -135,12 +154,14 @@ export async function monitoringJourney({page,api,base,out}) {
     process.env.LINEN_CAPTURE && await page.screenshot({path:`${out}/INC-002-tooltip-focus-${width}.png`});
   }
   await captureJourney(page,{path:out+'/INC-002-signed-failure.png',fullPage:true});
-  await send('recovery','synthetic-linen-804',failedAt+1);await api('/services/process-due',{});
-  const recovered=await api('/incidents/'+incident.id);assert.equal(recovered.data.monitorRecovery.id,'synthetic-linen-804');assert.equal(recovered.data.status,'investigating');
+  await send('recovery','synthetic-linen-804',failedAt+2);await api('/services/process-due',{});
+  const recovered=await api('/incidents/'+incident.id);assert.equal(recovered.data.monitorEvents.at(-1).id,'synthetic-linen-804');assert.equal(recovered.data.monitorRecovery,undefined);assert.equal(recovered.data.status,'investigating');
   await page.reload();await page.getByRole('heading',{name:'What is known about recovery',exact:true}).waitFor();
+  await timeline.getByText('SSO HTTPS check · Recovered').waitFor();
+  await timeline.getByText('Monitoring alerts are still open.').waitFor();
   await page.getByText('Sources, observations and complete record',{exact:true}).click();
   await page.getByText('synthetic-linen-804',{exact:false}).last().waitFor();
   await page.getByText('No fresh independently admitted recovery evidence',{exact:true}).waitFor();
   await captureJourney(page,{path:out+'/INC-002-source-recovery-unverified.png',fullPage:true});
-  console.log('PASS INC-002 native 1440: signed Uptime failure, duplicate, incident source evidence, source recovery and independent-recovery boundary');
+  console.log('PASS INC-002 native 1440: owner grouping, signed Uptime and relay alerts on one timeline, source recovery and independent-recovery boundary');
 }

@@ -3,6 +3,7 @@ import { queueNotification } from './notification-history';
 import { currentPrincipal } from '../work/identity';
 import { workReadable, workDepartmentScoped } from '../work/scope';
 import { recurrenceContext } from './recurrence-context';
+import type { MonitorEvidence } from './monitoring-source';
 import type { Principal } from '../../platform/types';
 import { ApiError, id, now, requiredString } from '../../platform/http';
 import { create, getService, list, mutate, number, strings, type ServiceRecord } from './store';
@@ -20,11 +21,21 @@ export interface RecoveryEvidence {
     executionId: string;
     source: string;
 }
-export async function newIncident(db: D1Database, p: Principal, b: Record<string, any>, observedAt = now()) {
+export async function newIncident(db: D1Database, p: Principal, b: Record<string, any>, monitoring?: {
+    monitorId: string;
+    monitorEventKey: string;
+    monitorEpisodeKey: string;
+    monitorStartedAt: string;
+    monitorAlertKey: string;
+    monitorFailureMode: string | null;
+    monitorEvents: MonitorEvidence[];
+}) {
     if (b.major !== undefined && typeof b.major !== 'boolean') throw new ApiError(400, 'major', 'Major designation must be boolean');
     const priority = b.priority === undefined ? 'unspecified' : requiredString(b.priority, 'priority', 100);
     const service = await getService(db, p, requiredString(b.serviceId, 'serviceId'), 'service');
-    return create(db, p, 'incident', { suspectedChanges: await suspectedChanges(db, p, service.id, observedAt), priority, major: b.major === true, acknowledgedAt: null, acknowledgedBy: null, title: requiredString(b.title, 'title'), serviceId: service.id, impact: requiredString(b.impact, 'impact'), cohorts: strings(b.cohorts, 'cohorts'), status: 'investigating', followupWindowMs: number(b.followupWindowMs ?? 604800000, 'followupWindowMs', 60000), monitorEventKey: b.monitorEventKey || null, monitorId: b.monitorId || null, monitorEpisodeKey: b.monitorEpisodeKey || null, monitorStartedAt: b.monitorStartedAt || null, monitorAlertKey: b.monitorAlertKey || null, context: recurrenceContext(b.context), commander: p.userId, cadenceMs: number(b.cadenceMs ?? 1800000, 'cadenceMs', 60000), nextUpdateAt: now(), links: [], diagnostics: [], recoveries: [], updates: [] }, { visibility: b.visibility || service.visibility, participants: b.participants }); }
+    const cadenceMs = number(b.cadenceMs ?? 1800000, 'cadenceMs', 60000);
+    const nextUpdateAt = monitoring ? new Date(Date.now() + cadenceMs).toISOString() : now();
+    return create(db, p, 'incident', { suspectedChanges: await suspectedChanges(db, p, service.id, monitoring?.monitorStartedAt ?? now()), priority, major: b.major === true, acknowledgedAt: null, acknowledgedBy: null, title: requiredString(b.title, 'title'), serviceId: service.id, impact: requiredString(b.impact, 'impact'), cohorts: strings(b.cohorts, 'cohorts'), status: 'investigating', followupWindowMs: number(b.followupWindowMs ?? 604800000, 'followupWindowMs', 60000), monitorEventKey: b.monitorEventKey || null, monitorId: b.monitorId || null, monitorEpisodeKey: b.monitorEpisodeKey || null, monitorStartedAt: b.monitorStartedAt || null, monitorAlertKey: b.monitorAlertKey || null, ...monitoring, context: recurrenceContext(b.context), commander: p.userId, cadenceMs, nextUpdateAt, links: [], diagnostics: [], recoveries: [], updates: [] }, { visibility: b.visibility || service.visibility, participants: b.participants }); }
 /** First acknowledgement is a server-recorded operator event, not receipt or restoration. */
 export async function acknowledgeIncident(db: D1Database, p: Principal, r: ServiceRecord, b: Record<string, any>) {
     if (b.revision !== r.revision) throw new ApiError(409, 'revision_conflict', 'Reload the current revision');

@@ -811,6 +811,12 @@
     },
     {
       "binding": "DB",
+      "name": "0921_monitor_failure_modes.sql",
+      "sha256": "5704fb9e592106b6878dcc1d789612a62291f07fccfff36431124a6ecb49bcd6",
+      "sql": "-- A service has one current telemetry outage per configured failure mode.\nCREATE UNIQUE INDEX svc_monitor_failure_mode_open ON svc_records(\n workspace_id, json_extract(data_json, '$.serviceId'), json_extract(data_json, '$.monitorFailureMode')\n)\nWHERE kind = 'incident' AND json_extract(data_json, '$.monitorFailureMode') IS NOT NULL\n AND json_extract(data_json, '$.monitorRecovery') IS NULL\n AND COALESCE(json_extract(data_json, '$.adoption.historical'), 0) = 0;\n"
+    },
+    {
+      "binding": "DB",
       "name": "0921_portal_localization.sql",
       "sha256": "2a620b456369d060a75beb8c828c49a40cd6cddd793df39f688008681f000122",
       "sql": "CREATE TABLE work_portal_preferences (\n  workspace_id TEXT NOT NULL,\n  user_id TEXT NOT NULL,\n  locale TEXT NOT NULL CHECK(locale IN ('en-US', 'es-US')),\n  PRIMARY KEY(workspace_id,user_id),\n  FOREIGN KEY(workspace_id,user_id) REFERENCES memberships(workspace_id,user_id) ON DELETE CASCADE\n);\n\nCREATE TRIGGER work_portal_preferences_erased AFTER INSERT ON work_erasure BEGIN\n  DELETE FROM work_portal_preferences WHERE workspace_id=NEW.workspace_id AND user_id=NEW.person_id;\nEND;\n\nALTER TABLE work_catalog ADD COLUMN name_es_us TEXT;\nALTER TABLE work_knowledge ADD COLUMN title_es_us TEXT;\nALTER TABLE work_knowledge ADD COLUMN body_es_us TEXT\n  CHECK((title_es_us IS NULL AND body_es_us IS NULL) OR\n        (title_es_us IS NOT NULL AND body_es_us IS NOT NULL AND length(trim(title_es_us))>0 AND length(trim(body_es_us))>0));\n"

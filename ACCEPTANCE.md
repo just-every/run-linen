@@ -1838,9 +1838,10 @@ Core · target · **partial** · Cites BASE-OPS-003
 6. Uptime schema version 2 is verified by its timestamped body HMAC and PagerDuty v3 by its native body HMAC; a Datadog or Spool event is accepted only when signed (through an explicitly configured relay that signs the Linen envelope until its native adapter exists); unsigned events and mismatched targets are refused.
 7. Each alert episode carries original failure and recovery references; source recovery records telemetry only: it never closes an employee ticket or certifies usable-work recovery.
 8. Rotation routing queues one accountable notification per outage, which does not by itself prove live Oncall delivery.
+9. An owner assigns the same failure mode to two monitors for one service. Overlapping signed alerts share one incident timeline and one rotation page per responder. An unrelated monitor opens a separate incident. Recovery from one source leaves the other source alert and independent employee recovery checks open.
 
-**Evidence.** `src/features/services/integrations.ts`, `tests/services/run.mjs`
-**Gap.** Native signed Uptime and PagerDuty intake, owner-bound signed Datadog and Spool relay envelopes, per-alert outage deduplication, rotation queueing and recovery-without-ticket-closure are proved. Gap: native Datadog and Spool adapters, cross-source incident correlation, live Oncall paging and owner confirmation of the conservative named-source binding semantic; relay labels do not prove native provider acceptance.
+**Evidence.** `src/features/services/integrations.ts`, `tests/services/run.mjs`, `tests/ui/service-notice-journey.mjs`
+**Gap.** Local coverage includes native signed Uptime and PagerDuty intake, signed Datadog and Spool relays, deduplication, service-scoped failure-mode grouping, a shared timeline and rotation queue, and source recovery with employee recovery checks still open. Native Datadog and Spool adapters, live Oncall paging and owner confirmation of named-source binding remain open.
 
 #### INC-003 — Status communication
 

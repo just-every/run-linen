@@ -3,6 +3,7 @@ import { softwareLicenseChecks } from './software-license-cases.mjs';
 import { templateChecks } from './template-cases.mjs';
 import { calendarChecks } from './calendar-cases.mjs';
 import { dependencyChecks } from './dependency-cases.mjs';
+import { monitoringCorrelationChecks } from './monitoring-correlation-cases.mjs';
 import { applyMigrations } from '../sql-migrations.mjs';
 import assert from 'node:assert/strict'
 import {createHash,createHmac,randomUUID} from 'node:crypto'
@@ -165,6 +166,7 @@ try{
   const pages=(await ok('GET','/service-notifications')).items.filter(n=>observed.some(i=>i.id===n.record_id)&&n.kind==='oncall-page');
   assert.equal(pages.length,2,'Each outage pages its rotation once');assert.ok(observed.some(i=>i.id===episodeId));
  }
+ await monitoringCorrelationChecks({ request, ok, db });
  const publicCause=await ok('POST','/incidents',{title:'Public interruption',serviceId:service.id,impact:'Public service interruption',cohorts:['employee'],visibility:'workspace'});
  const employeeCause=await ok('GET','/incidents/'+publicCause.id,undefined,{'x-user':'employee','x-roles':'["employee"]'});
  assert.ok(!Object.hasOwn(employeeCause.data,'suspectedChanges')&&!Object.hasOwn(employeeCause.data,'changeCause')&&!Object.hasOwn(employeeCause.data,'monitorEvents')&&!Object.hasOwn(employeeCause.data,'monitorId')&&!Object.hasOwn(employeeCause.data,'monitorAlertKey'),'Employee projection excludes internal monitoring and causal evidence');
