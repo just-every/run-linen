@@ -6808,7 +6808,7 @@
       "executable": false
     },
     "tests/adoption/freshservice-import-harness.mjs": {
-      "sha256": "2958032f93ed5c5d27261c76d79c1d2fffd7caa2b0012930aaf93450744a1f8e",
+      "sha256": "6285dd6ec6f880155a8340a10ff86348f79450764f86529afa7429a29ea6e8d4",
       "executable": false
     },
     "tests/adoption/freshservice-import-worker.ts": {

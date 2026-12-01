@@ -29,5 +29,11 @@ print(json.dumps(out))`],{input:JSON.stringify(sources),encoding:'utf8'});
   await mf.ready;
   if(!initialized){const db=await mf.getD1Database('DB');for(const sql of JSON.parse(parsed.stdout))await db.prepare(sql).run();initialized=true;}
  }
- return {start,stop:()=>mf.dispose(),db:()=>mf.getD1Database('DB'),artifacts:()=>mf.getR2Bucket('ATTACHMENTS'),fetch:(...args)=>mf.dispatchFetch(...args),close:async()=>{if(mf)await mf.dispose();await rm(dir,{recursive:true,force:true});}};
+ function fetch(input, init) {
+  // Keep a paused streaming import separate from the requests that revoke its session.
+  const headers = new Headers(init?.headers);
+  headers.set('Connection', 'close');
+  return mf.dispatchFetch(input, {...init, headers});
+ }
+ return {start,stop:()=>mf.dispose(),db:()=>mf.getD1Database('DB'),artifacts:()=>mf.getR2Bucket('ATTACHMENTS'),fetch,close:async()=>{if(mf)await mf.dispose();await rm(dir,{recursive:true,force:true});}};
 }
