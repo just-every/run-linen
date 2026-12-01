@@ -176,6 +176,14 @@ export async function operationsKpiJourney({browser,page,api,base,out}) {
   await page.getByRole('button',{name:'Acknowledge incident',exact:true}).waitFor({state:'detached'});
   assert.equal(await page.getByRole('button',{name:'Acknowledge incident',exact:true}).count(),0,'REPORT-005 acknowledgement has a stable completed end state');
   await captureJourney(page,{path:`${out}/REPORT-005-incident-acknowledged.png`,fullPage:true});
+  await page.getByText('Hand off incident command',{exact:true}).waitFor();
+  await action(page,'Hand off incident command',{commanderId:operator.id},'/command-handoff','Hand off command');
+  const commander = page.locator('.facts div').filter({has:page.getByText('Incident commander',{exact:true})});
+  await commander.getByText('Casey Ng',{exact:true}).waitFor();
+  await page.getByText('Service activity',{exact:true}).click();
+  const history = page.getByRole('list',{name:'Service activity'});
+  await history.getByText(/Incident command handed off/).waitFor();
+  await history.getByText('Commander: Morgan Hayes → Casey Ng',{exact:true}).waitFor();
   // Native physical assets, financial refresh indicators and coverage expiries
   // join the service asset report without broadening the existing auditor door.
   const native=await api('/assets',{serial:'DEN-LAPTOP-4821',source:'Dell purchase order 4821',location:'Denver'});

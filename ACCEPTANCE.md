@@ -1810,16 +1810,16 @@ Core · target · **partial**
 
 Core · target · **partial** · Rules D-2
 
-**Requirement.** Declare a major incident, assign an incident commander, open a Slack or Teams war room, page responders through Oncall, PagerDuty or Opsgenie, and keep a timeline and update cadence.
+**Requirement.** Declare a major incident, assign an incident commander, open a Slack or Teams war room, page responders through Oncall, PagerDuty or Opsgenie, and keep a timeline and update cadence. The current commander or a workspace owner can hand off command to an active responder with incident access.
 
 **Acceptance.**
 1. Declare a P1 for SSO and a Slack channel opens.
 2. Oncall is paged.
-3. The commander is recorded.
-4. A missed update cadence prompts the commander.
+3. The commander is visible on the incident, with transfers recorded in its timeline. Stale or unauthorized handoffs are refused.
+4. A missed update cadence prompts the current commander, including after a handoff.
 
-**Evidence.** `src/features/services/incidents.ts`, `tests/services/run.mjs`
-**Gap.** No war room or Oncall/PagerDuty connector.
+**Evidence.** `src/features/services/incidents.ts`, `src/features/services/integrations.ts`, `src/ui/service-space.tsx`, `tests/services/incident-command-cases.mjs`, `tests/ui/operations-console-journeys.mjs`
+**Gap.** Local API and browser cases cover scoped command handoff, its history and overdue reminders to the new commander. Live Slack or Teams war rooms and external on-call paging remain unproven.
 
 #### INC-002 — Monitoring and alert intake
 

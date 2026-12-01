@@ -71,7 +71,7 @@ export async function create(db: D1Database, p: Principal, kind: Kind, data: Rec
     await db.batch([db.prepare('INSERT INTO svc_records VALUES(?,?,?,?,?,?,?,1,?,?)').bind(key, p.workspaceId, kind, owner, visibility, JSON.stringify(participants), JSON.stringify(data), t, t), serviceEvent(db,p,{id:key,kind,visibility,ownerId:owner,participants},{},serviceSnapshot({data,ownerId:owner,visibility,participants}),'created',t)]);
     return getService(db, p, key);
 }
-export async function mutate(db: D1Database, p: Principal, r: ServiceRecord, revision: unknown, data: Record<string, any>, event: string, domainAuthorized = false) {
+export async function mutate(db: D1Database, p: Principal, r: ServiceRecord, revision: unknown, data: Record<string, any>, event: string, domainAuthorized = false, fence?: { sql: string; bindings: string[] }) {
     if (!domainAuthorized && !writable(p, r))
         throw new ApiError(403, 'forbidden', 'Record owner or scoped operator required');
     if (revision !== r.revision)
@@ -82,7 +82,10 @@ export async function mutate(db: D1Database, p: Principal, r: ServiceRecord, rev
         return current;
     }
     const t = now();
-    const result = await db.batch([db.prepare('UPDATE svc_records SET data_json=?,revision=revision+1,updated_at=? WHERE workspace_id=? AND id=? AND revision=?').bind(JSON.stringify(data), t, p.workspaceId, r.id, r.revision), serviceEvent(db,p,r,serviceSnapshot(r),serviceSnapshot({...r,data}),event,t)]);
+    const update = 'UPDATE svc_records SET data_json=?,revision=revision+1,updated_at=? WHERE workspace_id=? AND id=? AND revision=?';
+    const result = await db.batch([db.prepare(fence ? `${update} AND (${fence.sql})` : update)
+        .bind(JSON.stringify(data), t, p.workspaceId, r.id, r.revision, ...(fence?.bindings ?? [])),
+        serviceEvent(db,p,r,serviceSnapshot(r),serviceSnapshot({...r,data}),event,t)]);
     if (result[0].meta.changes !== 1)
         throw new ApiError(409, 'revision_conflict', 'Concurrent update');
     return getService(db, p, r.id);

@@ -27,7 +27,7 @@ import { detectProblemProposals } from './problem-detection';
 import { listProblemProposals, getProblemProposal, decideProblemProposal, problemEvidence } from './problem-proposals';
 import { newConfigurationItem } from './configuration';
 import { dependencyImpact } from './dependency-impact';
-import { diagnosticFinding, incidentFollowup, newIncident, acknowledgeIncident, linkIncident, updateIncident, assignDiagnostic, incidentCandidates, recordVerifiedRecovery, type RecoveryEvidence } from './incidents';
+import { diagnosticFinding, incidentFollowup, newIncident, acknowledgeIncident, handoffIncidentCommand, linkIncident, updateIncident, assignDiagnostic, incidentCandidates, recordVerifiedRecovery, type RecoveryEvidence } from './incidents';
 import { newChange, editChange, authorizeChange, dispatchChange, verifyChange } from './changes';
 import { supplierObservation,reviewSupplierOutcome,assignAsset, returnAsset, recordCharge, newSupplier, supplierCommitment, supplierHandoff, acceptHandoff, supplierBreaches, newAsset, assetTransition, assetUsage, reclamationDecision, serviceReport } from './economics';
 import { newProblem, knownError, linkPrevention } from './problems';
@@ -103,6 +103,11 @@ export function registerServiceRoutes(app: Hono<AppEnv>) {
     app.post('/incidents', async (c) => c.json(await newIncident(c.env.DB, requireRole(c, 'owner', 'operator'), await jsonBody(c)), 201));
     app.post('/incidents/:id/change-cause', async c => { const p = requireRole(c, 'owner', 'operator'); return c.json(await reviewChangeCause(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'incident'), await jsonBody(c))); });
     app.post('/incidents/:id/acknowledge', async c => { const p = requireRole(c, 'owner', 'operator'); return c.json(await acknowledgeIncident(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'incident'), await jsonBody(c))); });
+    app.post('/incidents/:id/command-handoff', async c => {
+        const p = requireRole(c, 'owner', 'operator');
+        const incident = await handoffIncidentCommand(c.env.DB, p, c.req.param('id'), await jsonBody(c));
+        return c.json(await presentRecord(c.env, p, incident));
+    });
     app.get('/incidents/candidates/:serviceId', async (c) => c.json({ items: await incidentCandidates(c.env.DB, c.get('principal'), c.req.param('serviceId')) }));
     app.post('/incidents/:id/link', async (c) => {
         const p = c.get('principal'), b = await jsonBody(c), workId = requiredString(b.employeeIncidentId, 'employeeIncidentId');

@@ -9,7 +9,7 @@ import { assertAdoptionEffectAllowed } from '../adoption/authority';
 import type { Env, Principal } from '../../platform/types';
 import { ApiError, id, now, requiredString } from '../../platform/http';
 import { decryptSecret, hashToken } from '../../platform/crypto';
-import { create, getService, mutate, readable, dto, type RecordRow } from './store';
+import { create, getService, mutate, readable, staff, dto, type RecordRow, type ServiceRecord } from './store';
 import { advanceDecision } from './decisions';
 import { newIncident } from './incidents';
 async function connection(env: Env, p: Principal, key: string, provider: string) {
@@ -89,6 +89,24 @@ function endpoint(config: any) {
         throw new ApiError(403, 'endpoint', 'Notification host not allowed');
     return u;
 }
+function incidentReminder(r: ServiceRecord) {
+    if (r.kind !== 'incident' || r.data.adoption?.historical || ['restored', 'closed'].includes(r.data.status) || !r.data.nextUpdateAt)
+        return null;
+    // A new commander inherits the due date. If it has passed, their reminder
+    // is due immediately and gets its own outbox slot for this assignment.
+    const at = r.data.commandAssignedAt > r.data.nextUpdateAt ? r.data.commandAssignedAt : r.data.nextUpdateAt;
+    return { at, recipient: r.data.commander || r.ownerId };
+}
+
+// Fence the outbox claim against a handoff or update published during the sweep.
+const currentIncidentReminder = `EXISTS (
+    SELECT 1 FROM svc_records r WHERE r.workspace_id=svc_outbox.workspace_id AND r.id=svc_outbox.record_id AND r.kind='incident'
+    AND COALESCE(json_extract(r.data_json,'$.adoption.historical'),0)=0
+    AND COALESCE(json_extract(r.data_json,'$.status'),'') NOT IN ('restored','closed')
+    AND COALESCE(NULLIF(json_extract(r.data_json,'$.commander'),''),r.owner_id)=svc_outbox.recipient_id
+    AND MAX(COALESCE(json_extract(r.data_json,'$.commandAssignedAt'),''),json_extract(r.data_json,'$.nextUpdateAt'))=svc_outbox.next_at
+)`;
+
 export async function deliverNotifications(env: Env, p: Principal) {
     const out = await env.DB.prepare("SELECT * FROM svc_outbox WHERE workspace_id=? AND state='pending' AND kind!='employee-notice' AND next_at<=? ORDER BY next_at LIMIT 50").bind(p.workspaceId, now()).all<any>();
     const results = [];
@@ -97,14 +115,27 @@ export async function deliverNotifications(env: Env, p: Principal) {
             roles_json: string;
         }>();
         const raw = await env.DB.prepare('SELECT * FROM svc_records WHERE workspace_id=? AND id=?').bind(p.workspaceId, job.record_id).first<RecordRow>();
+        const record = raw && dto(raw);
+        const updateDue = job.kind === 'update-due';
+        if (updateDue && record) {
+            const reminder = incidentReminder(record);
+            if (reminder?.recipient !== job.recipient_id || reminder?.at !== job.next_at) {
+                await env.DB.batch([
+                    env.DB.prepare(`UPDATE svc_outbox SET state='superseded',error=NULL
+                        WHERE id=? AND workspace_id=? AND state='pending' AND NOT ${currentIncidentReminder}`).bind(job.id, p.workspaceId),
+                    notificationEvent(env.DB, p, record, job, 'pending', 'superseded'),
+                ]);
+                continue;
+            }
+        }
         const recipient: Principal = { userId: job.recipient_id, workspaceId: p.workspaceId, roles: member ? JSON.parse(member.roles_json) : [] };
-        if (!member || !raw || !readable(recipient, dto(raw))) {
+        if (!member || !record || !readable(recipient, record) || (updateDue && !staff(recipient))) {
             const writes=[env.DB.prepare("UPDATE svc_outbox SET state='access_revoked',error='Recipient access unavailable' WHERE id=? AND workspace_id=? AND state='pending'").bind(job.id,p.workspaceId)];
-            if(raw)writes.push(notificationEvent(env.DB,p,dto(raw),job,'pending','access_revoked'));
+            if(record)writes.push(notificationEvent(env.DB,p,record,job,'pending','access_revoked'));
             await env.DB.batch(writes);
             continue;
         }
-        if(!readable(p,dto(raw)))continue;const sender=await env.DB.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(p.workspaceId,p.userId).first<{roles_json:string}>();if(!sender||!JSON.parse(sender.roles_json).some((role:string)=>['owner','operator'].includes(role)))throw new ApiError(403,'sender_revoked','Current service sender authority required');
+        if(!readable(p,record))continue;const sender=await env.DB.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(p.workspaceId,p.userId).first<{roles_json:string}>();if(!sender||!JSON.parse(sender.roles_json).some((role:string)=>['owner','operator'].includes(role)))throw new ApiError(403,'sender_revoked','Current service sender authority required');
         const settings = await env.DB.prepare('SELECT settings_json FROM workspace_settings WHERE workspace_id=?').bind(p.workspaceId).first<{
             settings_json: string;
         }>();
@@ -126,8 +157,12 @@ export async function deliverNotifications(env: Env, p: Principal) {
             continue;
         }
         await assertAdoptionEffectAllowed({ env, principal: p }, { resource: job.record_id, action: 'notification.send' });
-        const claimed = await env.DB.batch([env.DB.prepare("UPDATE svc_outbox SET state='sending',attempts=attempts+1,connection_id=? WHERE id=? AND workspace_id=? AND state='pending'").bind(connectionId,job.id,p.workspaceId),
-          notificationEvent(env.DB,p,dto(raw),job,'pending','sending')]);
+        const claim = "UPDATE svc_outbox SET state='sending',attempts=attempts+1,connection_id=? WHERE id=? AND workspace_id=? AND state='pending'";
+        const claimed = await env.DB.batch([env.DB.prepare(updateDue ? `${claim} AND ${currentIncidentReminder}
+            AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id=svc_outbox.workspace_id
+                AND m.user_id=svc_outbox.recipient_id AND m.active=1 AND m.roles_json=?)` : claim)
+            .bind(connectionId,job.id,p.workspaceId,...(updateDue ? [member.roles_json] : [])),
+          notificationEvent(env.DB,p,record,job,'pending','sending')]);
         if (!claimed[0].meta.changes)
             continue;
         let state = 'unknown', error: string | null = null, ref: string | null = null;
@@ -152,7 +187,7 @@ export async function deliverNotifications(env: Env, p: Principal) {
             error = 'Transport outcome unknown; reconciliation required';
         }
         await env.DB.batch([env.DB.prepare("UPDATE svc_outbox SET state=?,error=?,provider_ref=? WHERE id=? AND workspace_id=? AND state='sending'").bind(state,error,ref,job.id,p.workspaceId),
-          notificationEvent(env.DB,p,dto(raw),job,'sending',state)]);
+          notificationEvent(env.DB,p,record,job,'sending',state)]);
         results.push({ id: job.id, state });
     }
     return results;
@@ -241,8 +276,9 @@ export async function processDueServices(env: Env, p: Principal) {
                 for (const update of r.data.updates || [])
                     for (const recipient of update.audience)
                         await env.DB.batch(queueNotification(env.DB,p,r,recipient,'incident-update:'+update.id,{message:update.message},update.at));
-            if (r.kind === 'incident' && !['restored', 'closed'].includes(r.data.status) && Date.parse(r.data.nextUpdateAt) <= Date.now())
-                due.push({ kind: 'update-due', owner: r.ownerId, at: r.data.nextUpdateAt, message: 'Incident update is due' });
+            const reminder = incidentReminder(r);
+            if (reminder && Date.parse(reminder.at) <= Date.now())
+                due.push({ kind: 'update-due', owner: reminder.recipient, at: reminder.at, message: 'Incident update is due' });
             if (r.kind === 'decision' && ['needs-decision', 'deferred'].includes(r.data.state) && Date.parse(r.data.nextDueAt) <= Date.now())
                 due.push({ kind: 'decision-due', owner: r.data.holderId, at: r.data.nextDueAt, message: 'Business decision follow-up is due' });
             if (r.kind === 'supplier')

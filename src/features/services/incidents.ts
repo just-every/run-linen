@@ -5,7 +5,7 @@ import { workReadable, workDepartmentScoped } from '../work/scope';
 import { recurrenceContext } from './recurrence-context';
 import type { Principal } from '../../platform/types';
 import { ApiError, id, now, requiredString } from '../../platform/http';
-import { create, getService, list, mutate, number, strings, type ServiceRecord } from './store';
+import { create, getService, list, mutate, number, readable, staff, strings, type ServiceRecord } from './store';
 export interface RecoveryEvidence {
     evidenceId: string;
     incidentId: string;
@@ -30,6 +30,39 @@ export async function acknowledgeIncident(db: D1Database, p: Principal, r: Servi
     if (b.revision !== r.revision) throw new ApiError(409, 'revision_conflict', 'Reload the current revision');
     if (r.data.acknowledgedAt) return r;
     return mutate(db, p, r, b.revision, { ...r.data, acknowledgedAt: now(), acknowledgedBy: p.userId }, 'incident-acknowledged');
+}
+export async function handoffIncidentCommand(db: D1Database, p: Principal, incidentId: string, b: Record<string, unknown>) {
+    p = await currentPrincipal(db, p);
+    if (!staff(p))
+        throw new ApiError(403, 'forbidden', 'Active service operator required');
+    const r = await getService(db, p, incidentId, 'incident');
+    const owner = p.roles.includes('owner');
+    if (b.revision !== r.revision)
+        throw new ApiError(409, 'revision_conflict', 'Reload the current revision');
+    if (!owner && r.data.commander !== p.userId)
+        throw new ApiError(403, 'incident_command', 'Current incident commander or workspace owner required');
+    if (r.data.major !== true || r.data.adoption?.historical || ['restored', 'closed'].includes(r.data.status))
+        throw new ApiError(409, 'incident_command', 'An active major incident is required');
+
+    const commander = requiredString(b.commanderId, 'commanderId');
+    const member = await db.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1')
+        .bind(p.workspaceId, commander).first<{ roles_json: string }>();
+    const responder: Principal = { workspaceId: p.workspaceId, userId: commander, roles: member ? JSON.parse(member.roles_json) : [] };
+    if (!member || !staff(responder))
+        throw new ApiError(400, 'commander', 'Active owner or operator required');
+    if (!readable(responder, r))
+        throw new ApiError(403, 'scope', 'Responder lacks incident access');
+    if (commander === r.data.commander)
+        throw new ApiError(409, 'incident_command', 'Choose a different commander');
+
+    const assignedAt = new Date(Math.max(Date.now(), (Date.parse(r.data.commandAssignedAt) || 0) + 1)).toISOString();
+    return mutate(db, p, r, b.revision, { ...r.data, commander, commandAssignedAt: assignedAt }, 'incident-command-handed-off', false, {
+        sql: `EXISTS (SELECT 1 FROM memberships m, json_each(m.roles_json) role
+                WHERE m.workspace_id=svc_records.workspace_id AND m.user_id=? AND m.active=1 AND role.value=?)
+              AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id=svc_records.workspace_id
+                AND m.user_id=? AND m.active=1 AND m.roles_json=?)`,
+        bindings: [p.userId, owner ? 'owner' : 'operator', commander, member.roles_json],
+    });
 }
 export async function linkIncident(db: D1Database, p: Principal, incidentId: string, revision: number, employeeIncidentId: string, correction = false) {
     p = await currentPrincipal(db, p);
