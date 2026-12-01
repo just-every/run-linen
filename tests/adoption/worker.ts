@@ -61,6 +61,25 @@ api.get('/fixtures/approval-archive',async c=>{
  return c.json({decisions:await history('work_approval_decisions'),mail:await history('work_approval_mail'),liveDecisions:await count('work_approval_decisions'),tokens:await count('work_approval_tokens'),configs:await count('work_approval_mail_config'),subscriptions:await count('work_approval_mail_subscriptions')});
 });
 api.get('/fixtures/schema',async c=>{const tables=(await c.env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '_cf_%'").all<{name:string}>()).results.map(x=>x.name);return c.json({unclassified:tables.filter(t=>!(nativeTables as readonly string[]).includes(t)&&!(t in excludedTables)),missing:nativeTables.filter(t=>!tables.includes(t)),history:[...historyOnly]})});
+api.post('/fixtures/closed-review/:id', async c => {
+    const { incidentId, monitorId } = await c.req.json<{ incidentId: string; monitorId: string }>();
+    const at = now(), healthEvidence = { checkedAt: at, windowMs: 86400000, checks: [
+        { id: monitorId, revision: 3, eventIds: ['archive-green'], from: '2031-02-01T01:05:00Z', through: '2031-02-02T01:05:00Z' },
+    ] };
+    const review = {
+        summary: 'Portable post-implementation review', closedAt: at, implementationRevision: 1, outcome: 'failed', healthEvidence,
+        incidentIds: [incidentId], incidentSources: [{ id: incidentId, revision: 1, monitorEvents: [
+            { id: 'archive-failure', status: 'failed', observedAt: '2031-02-01T01:03:00Z', source: 'uptime' },
+            { id: 'archive-green', status: 'healthy', observedAt: '2031-02-01T01:05:00Z', source: 'uptime' },
+        ] }],
+        backoutOutcome: 'recorded', backouts: [{ invocationId: 'archive-backout', state: 'verified', evidenceIds: ['archive-backout-verification'] }],
+    };
+    await c.env.DB.prepare(`UPDATE svc_records SET data_json=json_set(data_json,'$.state','compensated',
+        '$.reviewState','closed','$.healthEvidence',json(?),'$.postImplementationReview',json(?))
+        WHERE workspace_id=? AND id=? AND kind='change'`)
+        .bind(JSON.stringify(healthEvidence), JSON.stringify(review), c.get('principal').workspaceId, c.req.param('id')).run();
+    return c.json(review);
+});
 api.post('/fixtures', async (c) => {
     const p = c.get('principal'), ctx = { env: c.env, principal: p }, w = p.workspaceId, t = now(), person = id();
     const work = await createWork(ctx, { title: 'Restricted laptop fault', body: 'Employee public message', deduplicationKey: 'fixture-work' });
