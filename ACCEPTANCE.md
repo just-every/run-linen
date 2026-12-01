@@ -2585,8 +2585,8 @@ Core · target · **partial** · Rules D-2
 3. The employee receives the reply in Spanish marked as translated.
 4. An article with no Spanish version shows in English with a notice.
 
-**Evidence.** `tests/ui/portal-localization-journey.mjs` via `tests/ui/browser.mjs`
-**Gap.** At 390 px an employee saves US Spanish per workspace membership, reloads, submits the same catalog item and canonical answer through Spanish controls, and reads reviewed knowledge in Spanish or in English with a fallback notice. Owners supply the Spanish catalog and knowledge copy. IdP/HRIS locale, chat, notifications, surveys, assistant and conversation translation remain gaps.
+**Evidence.** `tests/ui/portal-localization-journey.mjs` via `tests/ui/browser.mjs`, `tests/adoption/knowledge-draft-cases.mjs` via `tests/adoption/runtime.mjs`
+**Gap.** At 390 px an employee saves US Spanish per workspace membership, reloads, submits the same catalog item and canonical answer through Spanish controls, and reads reviewed knowledge in Spanish or in English with a fallback notice. Owners supply the Spanish catalog and knowledge copy. Review renewal preserves translations of unchanged text. Workspace restore preserves translated articles and versions, and erasure removes source-derived translations. Other employee screens and messages, IdP and HRIS locale selection, chat, notifications, surveys, assistant and conversation translation remain gaps.
 
 #### SANDBOX-001 — Sub-production workspace and configuration promotion
 

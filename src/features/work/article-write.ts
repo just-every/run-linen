@@ -5,27 +5,39 @@ import { currentWorkPrincipal } from './identity';
 import { permit, type WorkContext } from './core';
 export interface ArticleInput {
   id?: string; revision?: number; departmentId?: string|null; title: string; body: string;
-  titleEsUS?: string; bodyEsUS?: string;
+  titleEsUS?: string | null; bodyEsUS?: string | null;
   scope: 'employees' | 'operators' | 'hr'; expiresAt: string; review: boolean;
 }
 export async function validateArticle(ctx: WorkContext, input: ArticleInput) {
   await currentWorkPrincipal(ctx);
   permit(ctx, input.scope === 'hr' ? ['owner', 'hr'] : ['owner', 'operator']);
-  if(input.id){
-    const saved=await ctx.env.DB.prepare('SELECT department_id FROM work_knowledge WHERE workspace_id=? AND id=?').bind(ctx.principal.workspaceId,input.id).first<{department_id:string|null}>();
-    if(!saved)throw new ApiError(404,'not_found','Article unavailable');
-    await requireDepartmentStaff(ctx,saved.department_id);
-    if(!Object.hasOwn(input,'departmentId'))input.departmentId=saved.department_id;
-    else if(input.departmentId!==saved.department_id)input.departmentId=await assertDepartmentConfig(ctx,input.departmentId);
-  }
-  else if(input.departmentId!=null)input.departmentId=await assertDepartmentConfig(ctx,input.departmentId);
   if (!['employees', 'operators', 'hr'].includes(input.scope) || typeof input.title !== 'string' || !input.title.trim() || typeof input.body !== 'string' || !input.body.trim()
     || !Number.isFinite(Date.parse(input.expiresAt)) || Date.parse(input.expiresAt) <= Date.now())
     throw new ApiError(422, 'invalid_article', 'Valid content, scope and future expiry required');
-  if (input.titleEsUS !== undefined || input.bodyEsUS !== undefined) {
+  const translationOmitted = input.titleEsUS === undefined && input.bodyEsUS === undefined;
+  const translationRemoved = input.titleEsUS === null && input.bodyEsUS === null;
+  if (!translationOmitted && !translationRemoved) {
     if (typeof input.titleEsUS !== 'string' || !input.titleEsUS.trim() || input.titleEsUS.length > 200 ||
         typeof input.bodyEsUS !== 'string' || !input.bodyEsUS.trim() || input.bodyEsUS.length > 50000)
       throw new ApiError(422, 'invalid_article_translation', 'Provide both a Spanish title (up to 200 characters) and body (up to 50000 characters).');
+  }
+  if (input.id) {
+    const saved = await ctx.env.DB.prepare('SELECT department_id,title,body,title_es_us,body_es_us FROM work_knowledge WHERE workspace_id=? AND id=?')
+      .bind(ctx.principal.workspaceId, input.id).first<{
+        department_id: string | null; title: string; body: string; title_es_us: string | null; body_es_us: string | null;
+      }>();
+    if (!saved) throw new ApiError(404, 'not_found', 'Article unavailable');
+    await requireDepartmentStaff(ctx, saved.department_id);
+    if (!Object.hasOwn(input, 'departmentId')) input.departmentId = saved.department_id;
+    else if (input.departmentId !== saved.department_id) input.departmentId = await assertDepartmentConfig(ctx, input.departmentId);
+    // A review renewal keeps the translation of the same text. Changed source
+    // text needs a fresh translation before it can appear on the employee page.
+    if (translationOmitted && input.title === saved.title && input.body === saved.body && saved.title_es_us !== null) {
+      input.titleEsUS = saved.title_es_us;
+      input.bodyEsUS = saved.body_es_us;
+    }
+  } else if (input.departmentId != null) {
+    input.departmentId = await assertDepartmentConfig(ctx, input.departmentId);
   }
 }
 /** Shared native article write; an optional internal predicate makes publication part of its source transaction. */

@@ -52,7 +52,7 @@ export async function saveArticle(
     t = now();
   if (input.id) {
     await assertKnowledgeArticleSources(ctx, input.id);
-    const result = await ctx.env.DB.prepare(
+    const update = ctx.env.DB.prepare(
       `UPDATE work_knowledge SET title=?,body=?,title_es_us=?,body_es_us=?,scope=?,expires_at=?,department_id=?,revision=revision+1,reviewer_id=?,reviewed_at=?,updated_at=? WHERE workspace_id=? AND id=? AND revision=? AND (scope<>? OR ?=1) AND EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=work_knowledge.workspace_id AND m.user_id=? AND m.active=1 AND ${departmentStaffSql('work_knowledge','m')} AND EXISTS(SELECT 1 FROM json_each(m.roles_json) WHERE value IN (${input.scope==='hr'?"'owner','hr'":"'owner','operator'"})))`,
     )
       .bind(
@@ -61,7 +61,7 @@ export async function saveArticle(
         input.titleEsUS??null,
         input.bodyEsUS??null,
         input.scope,
-        input.expiresAt,
+        new Date(input.expiresAt).toISOString(),
         input.departmentId??null,
         input.review ? ctx.principal.userId : null,
         input.review ? t : null,
@@ -72,8 +72,10 @@ export async function saveArticle(
         "hr",
         Number(ctx.principal.roles.some((r) => ["hr", "owner"].includes(r))),
         ctx.principal.userId,
-      )
-      .run();
+      );
+    const version = ctx.env.DB.prepare("INSERT INTO work_article_versions SELECT ?,?,?,?,? WHERE changes()=1")
+      .bind(ctx.principal.workspaceId, articleId, (input.revision || 0) + 1, JSON.stringify(input), t);
+    const [result] = await ctx.env.DB.batch([update, version]);
     if (!result.meta.changes)
       throw new ApiError(
         409,
@@ -85,17 +87,6 @@ export async function saveArticle(
     if(!saved[0].meta.changes)throw new ApiError(409,'article_authority_changed','Current article configuration authority changed; reload');
     return { id: articleId, revision: 1 };
   }
-  await ctx.env.DB.prepare(
-    "INSERT INTO work_article_versions VALUES(?,?,?,?,?)",
-  )
-    .bind(
-      ctx.principal.workspaceId,
-      articleId,
-      (input.revision || 0) + 1,
-      JSON.stringify(input),
-      t,
-    )
-    .run();
   return { id: articleId, revision: (input.revision || 0) + 1 };
 }
 export async function escalateKnowledge(

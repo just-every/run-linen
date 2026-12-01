@@ -89,7 +89,7 @@ export function RailNav({ section }: { section: string }) {
           <li key={key}>
             <a href={`#/${key}`} className={current === key ? "active" : ""} aria-current={current === key ? "page" : undefined}>
               <Icon name={icon} size={20} />
-              <span>{label}</span>
+              <span lang={spanish && ["work", "decisions", "incidents", "knowledge"].includes(key) ? "es-US" : undefined}>{label}</span>
               {Boolean(count) && <span className={`rail-count ${index === 0 ? "strong" : ""}`}>{count}</span>}
             </a>
           </li>

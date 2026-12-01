@@ -60,15 +60,15 @@ export function TopBar({ onSignOut, query }: { onSignOut: () => void; query: str
         }}
       >
         <Icon name="search" size={20} />
-        <input key={query} name="q" type="search" defaultValue={query} aria-label={searchAgent ? "Search workspace" : spanish ? "Buscar en la base de conocimientos" : "Search knowledge"} placeholder={searchAgent ? "Search your workspace…" : spanish ? "Buscar artículos revisados…" : "Search reviewed knowledge…"} />
+        <input key={query} name="q" type="search" defaultValue={query} lang={searchAgent ? "en-US" : locale} aria-label={searchAgent ? "Search workspace" : spanish ? "Buscar en la base de conocimientos" : "Search knowledge"} placeholder={searchAgent ? "Search your workspace…" : spanish ? "Buscar artículos revisados…" : "Search reviewed knowledge…"} />
       </form>
       {operator && <ConnectionDots />}
       <div className="account">
-        <button className="profile" aria-label={spanish ? "Tu espacio de trabajo y tu cuenta" : "Your workspace and account"} data-tip={spanish ? "Tu cuenta" : "Your account"} aria-expanded={profile} onClick={() => setProfile(!profile)}>
+        <button className="profile" lang={locale} aria-label={spanish ? "Tu espacio de trabajo y tu cuenta" : "Your workspace and account"} data-tip={spanish ? "Tu cuenta" : "Your account"} aria-expanded={profile} onClick={() => setProfile(!profile)}>
           <span className="avatar">{initials(session.user.name)}</span>
           <span className="who">
             <strong>{session.user.name}</strong>
-            <small>{roleList(JSON.stringify(session.principal.roles))}</small>
+            <small lang="en-US">{roleList(JSON.stringify(session.principal.roles))}</small>
           </span>
           <Icon name="chevron" size={18} />
         </button>

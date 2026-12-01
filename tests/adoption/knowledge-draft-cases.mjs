@@ -27,7 +27,8 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth) {
   published=await ok(`/knowledge-drafts/${published.id}/publish`,'POST',{revision:published.revision,review:true,scope:'operators',expiresAt:new Date(Date.now()+86400000).toISOString()},source);
   assert.ok(published.modelAttemptId);
   const firstArticle=(await ok('/knowledge?q=Network','GET',undefined,source)).items.find(a=>a.id===published.articleId),generatedBody=firstArticle.body;
-  await ok('/knowledge','POST',{id:firstArticle.id,revision:firstArticle.revision,title:firstArticle.title,body:firstArticle.body+'\nReviewer follow-up: record whether access returned.',scope:firstArticle.scope,expiresAt:firstArticle.expires_at,review:true},source,201);
+  const translation={title:'Recuperar el acceso',body:'Inicia una sesión nueva y comprueba que se haya restaurado el acceso.'};
+  await ok('/knowledge','POST',{id:firstArticle.id,revision:firstArticle.revision,title:firstArticle.title,body:firstArticle.body+'\nReviewer follow-up: record whether access returned.',scope:firstArticle.scope,expiresAt:firstArticle.expires_at,review:true,titleEsUS:translation.title,bodyEsUS:translation.body},source,201);
   const publishedBody=(await ok('/knowledge?q=Network','GET',undefined,source)).items.find(a=>a.id===published.articleId).body;
   assert.ok((await ok('/fixtures/records','GET',undefined,source)).articleVersions.filter(v=>v.article_id===published.articleId).some(v=>JSON.parse(v.content_json).body===generatedBody),'KB-004 a superseded article version exists before erasure');
   const exp=await ok('/exports','POST',{idempotencyKey:'knowledge-draft-native'},source,201);
@@ -55,6 +56,12 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth) {
   const portablePublished=drafts.find(d=>d.group.value==='portable published guidance');assert.equal(portablePublished.state,'published');assert.equal(portablePublished.modelAttemptId,null);
   const restoredArticle=(await ok('/knowledge?q=Network','GET',undefined,dest)).items.find(a=>a.id===portablePublished.articleId);
   assert.equal(restoredArticle.body,publishedBody);assert.equal(restoredArticle.sources.length,3);
+  const restoredSpanish=(await ok('/knowledge?locale=es-US&q=Recuperar','GET',undefined,dest)).items.find(a=>a.id===portablePublished.articleId);
+  assert.deepEqual(restoredSpanish?.translation,translation,'Workspace restore retains searchable Spanish content');
+  const versions=(await ok('/fixtures/records','GET',undefined,dest)).articleVersions.filter(v=>v.article_id===portablePublished.articleId);
+  const restoredVersion=JSON.parse(versions.find(v=>v.revision===restoredSpanish.revision).content_json);
+  assert.equal(restoredVersion.titleEsUS,translation.title);
+  assert.equal(restoredVersion.bodyEsUS,translation.body);
   assert.ok(restoredArticle.sources.every(s=>!publishedTickets.some(t=>s.href.includes(t.id))),'KB-004 published source links remap to destination records');
   assert.equal((await ok('/connections','GET',undefined,dest)).some(c=>c.provider==='openai'),false,'KB-004 restore does not recreate model connection authority');
   const scanned=(await ok('/knowledge-drafts/detect','POST',{},dest)).items;
@@ -70,6 +77,8 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth) {
   const derived=[...custody.knowledge.filter(r=>r.id===published.articleId),...custody.articleVersions.filter(r=>r.article_id===published.articleId),...custody.knowledgeDrafts.filter(r=>r.id===published.id)];
   assert.equal(JSON.stringify(derived).includes(publishedBody),false,'KB-004 public erasure removes published prose and every historical article version');
   assert.equal(JSON.stringify(derived).includes(generatedBody),false,'KB-004 public erasure also removes the superseded generated version');
+  assert.equal(JSON.stringify(derived).includes(translation.title),false,'Public erasure clears the translated article and versions');
+  assert.equal(JSON.stringify(derived).includes(translation.body),false);
   assert.equal(JSON.stringify(derived).includes('Knowledge Archive Person'),false,'KB-004 erasure removes retained source snapshots');
   const suppressed=custody.knowledgeDrafts.find(r=>r.id===published.id);assert.equal(suppressed.state,'erased');assert.ok(suppressed.semantic_key);
   console.log('PASS KB-004 native archive: generated rejection and reviewed article restore, remapped source links, no model authority, and erased text/snapshots/article versions after public erasure in real D1 custody');

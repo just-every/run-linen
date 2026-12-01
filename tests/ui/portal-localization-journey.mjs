@@ -37,10 +37,14 @@ export async function portalLocalizationJourney({ browser, page, api, base }) {
   await action(page, 'Publish reviewed knowledge', {
     ...reviewed, title: 'Return a loaner monitor', body: 'Return the monitor to the service desk.',
   }, '/knowledge', 'Save', 201);
-  await action(page, 'Publish reviewed knowledge', {
+  const translatedArticle = await action(page, 'Publish reviewed knowledge', {
     ...reviewed, title: 'Connect a loaner monitor', body: 'Connect the display cable.',
     titleEsUS: 'Conectar el monitor de préstamo', bodyEsUS: 'Conecta el cable de video.',
   }, '/knowledge', 'Save', 201);
+  await api('/knowledge', {
+    ...translatedArticle, scope: 'employees', expiresAt: new Date(Date.now() + 2 * 86400000).toISOString(), review: true,
+    title: 'Connect a loaner monitor', body: 'Connect the display cable.',
+  });
   await api('/knowledge', {
     title: 'Internal monitor codes', body: 'Internal guide for operators.', scope: 'operators', review: true,
     titleEsUS: 'Códigos internos', bodyEsUS: 'Guía interna del equipo de servicio.',
@@ -101,12 +105,21 @@ export async function portalLocalizationJourney({ browser, page, api, base }) {
     await fallback.getByRole('status').getByText(/aún no está disponible en español/).waitFor();
     const translated = employee.locator('article').filter({has: employee.getByRole('heading', {name: 'Conectar el monitor de préstamo'})});
     await translated.getByText('Conecta el cable de video.', {exact: true}).waitFor();
+    assert.equal(await translated.getByRole('heading').evaluate(el => el.closest('[lang]').lang), 'es-US');
     assert.equal(await translated.getByRole('status').count(), 0);
     assert.equal(await employee.getByRole('heading', {name: 'Códigos internos'}).count(), 0);
     await employee.getByRole('searchbox', {name: 'Buscar artículos revisados'}).fill('cable de video');
     await employee.getByRole('button', {name: 'Buscar', exact: true}).click();
     await fallback.waitFor({state: 'detached'});
     await translated.getByRole('heading', {name: 'Conectar el monitor de préstamo'}).waitFor();
+
+    await employee.getByRole('button', {name: 'Tu espacio de trabajo y tu cuenta'}).click();
+    await employee.getByRole('link', {name: 'Idioma del portal', exact: true}).click();
+    await savedPreference.selectOption('en-US');
+    await employee.getByRole('button', {name: 'Guardar idioma'}).click();
+    await employee.getByRole('status').getByText('Portal language saved.').waitFor();
+    await employee.reload();
+    assert.equal(await preference.inputValue(), 'en-US');
   } finally {
     await context.close();
   }
