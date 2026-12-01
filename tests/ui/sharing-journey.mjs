@@ -160,8 +160,10 @@ export async function scopedMentionJourney({browser,api,base,errors}) {
   const role=async(name,permissions)=>api('/department-roles',{name,departmentId:department.id,permissions});
   const grant=async(role,userId,active=true,revision=0)=>api(`/department-roles/${role.id}/members`,{roleRevision:role.revision,userId,active,revision});
   const reader=await role('Facilities private reader',['ticket.read','ticket.private.read']);
+  const publicReader=await role('Facilities public reader',['ticket.read']);
   const writer=await role('Facilities private writer',['ticket.read','ticket.private.read','ticket.reply','ticket.private.reply']);
   const readerGrant=await grant(reader,colleague.id);
+  const publicGrant=await grant(publicReader,colleague.id);
   await grant(writer,sender.id);
 
   const contexts=[];
@@ -194,7 +196,8 @@ export async function scopedMentionJourney({browser,api,base,errors}) {
     assert.equal(await status(senderPage,endpoint,{...input,consent:false}),422);
     assert.equal(await status(senderPage,endpoint,{...input,mentions:[requester.id]}),422,'The requester is only a public reader');
 
-    await senderPage.goto(base+'/app#'+path);
+    await senderPage.goto(base+'/app#/work');
+    await senderPage.getByRole('table',{name:'Your conversations'}).getByText(title,{exact:true}).click();
     const summary=senderPage.locator('summary').getByText('Private collaboration',{exact:true});
     await summary.click();
     const panel=senderPage.locator('details').filter({has:summary});
@@ -236,8 +239,11 @@ export async function scopedMentionJourney({browser,api,base,errors}) {
     const assignment=readerGrant.members.find(member=>member.userId===colleague.id);
     await grant(reader,colleague.id,false,assignment.revision);
     assert.ok(!(await colleagueApi('/collaboration/inbox')).items.some(item=>item.message_id===note.id),'Withdrawing the grant hides the notice');
-    assert.equal(await status(colleaguePage,path),404,'A notice cannot confer ticket access');
+    assert.ok(!(await colleagueApi(path)).messages.some(message=>message.id===note.id),'The remaining public grant cannot read the private note');
     assert.equal(await status(senderPage,endpoint,input),422,'A stale recipient choice cannot send a note');
+    const publicAssignment=publicGrant.members.find(member=>member.userId===colleague.id);
+    await grant(publicReader,colleague.id,false,publicAssignment.revision);
+    assert.equal(await status(colleaguePage,path),404,'A notice cannot confer ticket access');
   } finally { for(const context of contexts)await context.close(); }
   console.log('PASS DESK-007 browser: a department-scoped agent sends a private mention, the colleague opens it from the inbox, and requester privacy and recipient revocation hold');
 }

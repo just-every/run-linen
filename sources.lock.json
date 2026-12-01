@@ -3176,7 +3176,7 @@
       "executable": false
     },
     "src/features/work/collaboration.ts": {
-      "sha256": "02cd2541f763169336ab435c79a641cad6c5b448c956e9e065f66528a538c4e2",
+      "sha256": "c8cae3c15f1127eb3d88098212b1ede22007718d7de90e5bf62aa772e9189749",
       "executable": false
     },
     "src/features/work/contact-points.ts": {
@@ -3228,7 +3228,7 @@
       "executable": false
     },
     "src/features/work/department-role-authority.ts": {
-      "sha256": "2757dc812da6f48d9dd7be5cb6234e6bf6b3915ce9688b5afb04e8c96a810cb9",
+      "sha256": "333d182509ab7c218e5c33047a7dec51212d484cdfd6e67cbad860e165cc716c",
       "executable": false
     },
     "src/features/work/department-role-routes.ts": {
@@ -7184,7 +7184,7 @@
       "executable": false
     },
     "tests/ui/sharing-journey.mjs": {
-      "sha256": "e979fc3b1b62472e7677f9e55ce4503a617ec80382ce1c191196e61c70613a6e",
+      "sha256": "fabc6885ab2d5db03104ef61b5c4184f9bdb2d8891876a819fd55c2751367d11",
       "executable": false
     },
     "tests/ui/software-license-boundary.ts": {
@@ -7424,7 +7424,7 @@
       "executable": false
     },
     "tests/work/relationship-cases.mjs": {
-      "sha256": "bad35476073d46b2dbba4edfb3741adfa65303d4eba121333ebff67d68a4e9ac",
+      "sha256": "b91eb328c45e2681742134064e1aa36ec8c73e2813297a830c95dd4b2a95e4a3",
       "executable": false
     },
     "tests/work/report-cases.mjs": {

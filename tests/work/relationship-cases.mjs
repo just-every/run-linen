@@ -238,10 +238,24 @@ export async function collaborationChecks(api,db) {
   const note={...consent,body:'synthetic-linen-9007 private diagnosis',mentions:['synthetic-linen-9001'],sourceMessageId:'synthetic-linen-9008'};
   check(await api(base+'/mentions',{...note,consent:false}),422);
   check(await api(base+'/mentions',{...note,mentions:['employee']}),422);
-  const mention=check(await api(base+'/mentions',note),201);
-  assert.equal(check(await api(base+'/mentions',note),201).id,mention.id,'DESK-007 replay does not duplicate mention or note');
+  const foreignUser='synthetic-linen-9040-foreign',foreignWorkspace='synthetic-linen-9041';
+  const foreign={'x-user':foreignUser,'x-workspace':foreignWorkspace};
+  await db.batch([
+    db.prepare("INSERT INTO workspaces VALUES(?,'Foreign desk','2026-01-01')").bind(foreignWorkspace),
+    db.prepare("INSERT INTO users VALUES(?,'desk-007-foreign@example.test','Foreign owner','unused','2026-01-01')").bind(foreignUser),
+    db.prepare(`INSERT INTO memberships VALUES(?,?,'["owner"]',1)`).bind(foreignWorkspace,foreignUser),
+  ]);
+  assert.ok(!check(await api(base+'/mentions',undefined,staff)).readers.some(reader=>reader.id===foreignUser));
+  check(await api(base+'/mentions',{...note,mentions:[foreignUser]},staff),422);
+  check(await api(base+'/mentions',undefined,foreign),404);
+  check(await api(base+'/mentions',note,foreign),404);
+  assert.deepEqual(check(await api('/collaboration/inbox',undefined,foreign)).items,[]);
+  const [first,second]=await Promise.all([api(base+'/mentions',note),api(base+'/mentions',note)]);
+  const mention=check(first,201);
+  assert.deepEqual(check(second,201),mention,'DESK-007 concurrent retry returns the same private note');
+  assert.deepEqual(check(await api(base+'/mentions',note),201),mention,'DESK-007 replay returns the same response');
   check(await api(base+'/mentions',{...note,body:'synthetic-linen-9009'}),409);
-  assert.ok(check(await api('/collaboration/inbox',undefined,staff)).items.some(n=>n.message_id===mention.id&&n.kind==='mention'),'DESK-007 mentioned colleague is notified');
+  assert.equal(check(await api('/collaboration/inbox',undefined,staff)).items.filter(n=>n.message_id===mention.id&&n.kind==='mention').length,1,'DESK-007 sends one notice');
   assert.ok(check(await api(base,undefined,staff)).messages.some(m=>m.id===mention.id&&m.visibility==='private'));
   assert.ok(!JSON.stringify(check(await api(base,undefined,employee))).includes(note.body),'DESK-007 employee cannot see private mentions');
   check(await api(base+'/watchers',{...consent,userId:'stranger'}),422);
@@ -299,9 +313,9 @@ export async function collaborationChecks(api,db) {
   assert.deepEqual(check(await api('/collaboration/inbox',undefined,employee)).items,[]);
   const restricted=check(await api('/work',{title:'synthetic-linen-9037',body:'synthetic-linen-9038',sensitivity:'restricted',deduplicationKey:'synthetic-linen-9039'}),201);
   check(await api('/work/'+restricted.id+'/side-conversations',{...mail,conversationId:'synthetic-linen-9040'}),403);
-  const cross=await api(base+'/collaboration',undefined,{'x-workspace':'synthetic-linen-9041'});assert.ok([403,404].includes(cross.status));
+  const cross=await api(base+'/collaboration',undefined,foreign);assert.ok([403,404].includes(cross.status));
   const audits=(await db.prepare("SELECT action,detail_json FROM audit_events WHERE workspace_id='a' AND target=? AND action LIKE 'work.collaboration.%'").bind(ticket.id).all()).results;
-  assert.ok(audits.some(a=>a.action==='work.collaboration.mentioned'&&JSON.parse(a.detail_json).reason===consent.reason));
+  assert.equal(audits.filter(a=>a.action==='work.collaboration.mentioned'&&JSON.parse(a.detail_json).reason===consent.reason).length,1);
   assert.ok(audits.some(a=>a.action==='work.collaboration.email_consented'));
   check(await api(base+'/watchers',{...consent,userId:'employee'}));
   check(await api(base+'/messages',{body:'synthetic-linen-9053',visibility:'public',sourceMessageId:'synthetic-linen-9054'}),201);

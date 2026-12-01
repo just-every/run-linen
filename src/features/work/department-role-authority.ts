@@ -28,7 +28,7 @@ export function scopedTicketPermission(p:Principal,row:WorkScope,permission:Tick
     p.departmentRoles?.some(r=>r.departmentId===row.department_id&&r.permissions.includes(permission))===true;
 }
 export function scopedTicketSql(work:string,member:string,permission:TicketPermission) {
-  return `(${work}.sensitivity='normal' AND json_array_length(${work}.protected_departments_json)=0 AND EXISTS(
+  return `(${work}.sensitivity='normal' AND ${work}.protected_departments_json='[]' AND EXISTS(
     SELECT 1 FROM work_department_roles cr JOIN work_department_role_members cg ON cg.workspace_id=cr.workspace_id AND cg.role_id=cr.id AND cg.role_revision=cr.revision
     JOIN work_departments cd ON cd.workspace_id=cr.workspace_id AND cd.id=cr.department_id
     JOIN memberships cm ON cm.workspace_id=cg.workspace_id AND cm.user_id=cg.user_id
