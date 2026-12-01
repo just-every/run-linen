@@ -6,6 +6,7 @@ import { sendApprovalMail } from "./approval-mail";
 import { processDueRecurrences } from './recurrence';
 import { processFollowups } from './escalations';
 import { resumeFulfilmentAmendment } from "./fulfilment-amend-execution";
+import { reserveSoftwareSeats, softwareDutyMatch } from './software-seat-waitlist';
 import { currentWorkPrincipal } from "./identity";
 import { now } from "../../platform/http";
 import { permit, type WorkContext } from "./core";
@@ -49,8 +50,16 @@ export async function processDueWork(
   // Recovery uses the current scheduler principal and the recorded actor/grants;
   // it never asks the model or requester to repeat consent.
   await Promise.allSettled(prepared.results.map(row => resumeFulfilmentAmendment(ctx,row)));
+  await reserveSoftwareSeats(ctx);
   const rows = await ctx.env.DB.prepare(
-    `SELECT o.* FROM work_obligations o WHERE o.workspace_id=? AND o.kind<>'task.manual' AND o.due_at<=? AND o.state IN ('pending','blocked','executing','unknown') AND COALESCE(o.last_error,'') NOT LIKE 'Restored held obligation%' AND (o.depends_on IS NULL OR EXISTS(SELECT 1 FROM work_obligations d WHERE d.id=o.depends_on AND d.workspace_id=o.workspace_id AND d.state='verified')) ORDER BY o.due_at LIMIT 100`,
+    `SELECT o.* FROM work_obligations o WHERE o.workspace_id=? AND o.kind<>'task.manual' AND o.due_at<=? AND o.state IN ('pending','blocked','executing','unknown') AND COALESCE(o.last_error,'') NOT LIKE 'Restored held obligation%' AND (o.depends_on IS NULL OR EXISTS(SELECT 1 FROM work_obligations d WHERE d.id=o.depends_on AND d.workspace_id=o.workspace_id AND d.state='verified'))
+      AND (o.operation_id IS NOT NULL OR NOT EXISTS(
+        SELECT 1 FROM work_fulfilments f JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id
+        WHERE ${softwareDutyMatch} AND c.kind='software' AND c.capacity IS NOT NULL
+        AND (NOT EXISTS(SELECT 1 FROM work_catalog_reservations r WHERE r.workspace_id=f.workspace_id AND r.catalog_id=c.id
+          AND r.work_id=f.work_id AND r.beneficiary_id=f.beneficiary_id AND r.released_at IS NULL)
+          OR NOT EXISTS(SELECT 1 FROM work_execution_bindings b WHERE b.workspace_id=o.workspace_id AND b.obligation_id=o.id))))
+      ORDER BY o.due_at LIMIT 100`,
   )
     .bind(ctx.principal.workspaceId, at)
     .all<Obligation>();

@@ -9,6 +9,8 @@ import { getWork, type WorkContext, type WorkRecord } from './core';
 import { resolveManager } from './delegation';
 import type { Step } from '../execution/types';
 import { chainStatus, managerRejected, stagesOf,activateStageStatements } from './approval-chain';
+import { checkFulfilmentReadiness } from './fulfilment-readiness';
+import { reserveSoftwareSeats, softwareDutyMatch } from './software-seat-waitlist';
 
 /** Business approval is separate from the provider action grant; neither manufactures the other. */
 type FulfilmentFacts = { id?: string; revision?: number; beneficiary_id: string; purpose: string; expires_at: string | null };
@@ -75,15 +77,27 @@ export async function assertWorkFulfilmentAuthority(ctx: WorkContext, step: Step
     await db.prepare('SELECT work_id,context_type FROM execution_plans WHERE workspace_id=? AND id=?').bind(w,planId).first<any>();
   if(pendingWork?.context_type==='work' && await db.prepare(`SELECT 1 FROM work_records r JOIN work_pending_people h ON h.workspace_id=r.workspace_id AND h.id=r.pending_person_id JOIN work_people p ON p.workspace_id=h.workspace_id AND p.id=h.id WHERE r.workspace_id=? AND r.id=? AND (h.state<>'bound' OR p.member_id IS NULL OR p.member_id<>r.beneficiary_id OR p.binding_id IS NULL)`).bind(w,pendingWork.work_id).first())
     throw new ApiError(409,'pending_person_unbound','Pending person services cannot execute before verified account binding');
+  if(!pendingWork || pendingWork.context_type!=='work')return;
+  // Execution uses the plan's workspace and originating work. The actor need not be a ticket reader.
+  const work=await db.prepare('SELECT * FROM work_records WHERE workspace_id=? AND id=?').bind(w,pendingWork.work_id).first<WorkRecord>();
+  if(!work)return;
+  const software = (await db.prepare(`SELECT c.id,o.id obligation_id,f.expires_at FROM work_catalog c
+    LEFT JOIN work_fulfilments f ON f.workspace_id=c.workspace_id AND f.catalog_id=c.id AND f.work_id=?
+    LEFT JOIN work_obligations o ON ${softwareDutyMatch} AND o.state NOT IN ('waived','cancelled')
+    WHERE c.workspace_id=? AND c.target=? AND c.kind='software' AND c.capacity IS NOT NULL
+      AND (?='license.add' OR f.id IS NOT NULL)`)
+    .bind(work.id,w,step.target,step.action).all<{id:string;obligation_id:string|null;expires_at:string|null}>()).results;
+  if (software.length) {
+    const recorded = software.filter(item => item.obligation_id);
+    if (step.action !== 'license.add' || recorded.length !== 1 || step.localBeneficiaryId !== work.beneficiary_id ||
+      (step.expiresAt || null) !== recorded[0].expires_at)
+      throw new ApiError(403,'software_seat_required','The execution must match the software request and its reserved seat');
+    const gate = await checkFulfilmentReadiness(ctx,work,recorded[0].id);
+    if (!gate.ready) throw new ApiError(403,'software_seat_required',gate.reason || 'The software request is not ready');
+  }
   const requiresManager=await db.prepare(`SELECT 1 FROM work_catalog WHERE workspace_id=? AND target=? AND kind=? AND (requires_manager=1 OR approvals_json<>'[]' OR EXISTS(SELECT 1 FROM work_fulfilments f WHERE f.workspace_id=work_catalog.workspace_id AND f.catalog_id=work_catalog.id AND (json_extract(f.catalog_snapshot_json,'$.requiresManager')=1 OR EXISTS(SELECT 1 FROM configuration_catalog_versions v WHERE v.workspace_id=f.workspace_id AND v.catalog_id=f.catalog_id AND v.revision=json_extract(f.catalog_snapshot_json,'$.revision') AND v.requires_manager=1))) OR EXISTS(SELECT 1 FROM work_fulfilments f JOIN work_approval_stages s ON s.workspace_id=f.workspace_id AND s.fulfilment_id=f.id WHERE f.workspace_id=work_catalog.workspace_id AND f.catalog_id=work_catalog.id)) LIMIT 1`)
     .bind(w,step.target,kind).first();
   if(!requiresManager)return;
-  const plan=planId.startsWith('work:')?{work_id:planId.slice(5),context_type:'work'}:
-    await db.prepare('SELECT work_id,context_type FROM execution_plans WHERE workspace_id=? AND id=?').bind(w,planId).first<any>();
-  if(!plan || plan.context_type!=='work')return;
-  // The caller is an execution actor; ACL for the originating requester was checked by dispatch.
-  const work=await db.prepare('SELECT * FROM work_records WHERE workspace_id=? AND id=?').bind(w,plan.work_id).first<WorkRecord>();
-  if(!work)return;
   const rows=(await db.prepare(`SELECT c.*,f.id fulfilment_id,f.revision fulfilment_revision,f.beneficiary_id,f.purpose,f.expires_at
     FROM work_fulfilments f JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id
     WHERE f.workspace_id=? AND f.work_id=? AND c.target=? AND c.kind=? AND f.beneficiary_id=?`)
@@ -109,6 +123,7 @@ export async function approveFulfilment(ctx: WorkContext, workId: string, input:
     throw new ApiError(409,'bundle_decision_required','Approve a bundle with one decision covering every item that needs approval');
   const prepared=await prepareFulfilmentApproval(ctx,workId,input);
   if(prepared.statements.length)await ctx.env.DB.batch(prepared.statements);
+  await reserveSoftwareSeats(ctx, input.catalogId);
   return {id:prepared.approvalId,state:'approved' as const};
 }
 /** Checks one manager approval and returns its guarded writes, so a bundle can record several in one atomic batch (CATALOG-004). */

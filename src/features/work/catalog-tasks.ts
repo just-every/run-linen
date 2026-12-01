@@ -7,6 +7,7 @@ import { currentWorkPrincipal } from './identity';
 import { getWork, permit, type WorkContext } from './core';
 import { groupMember } from './desk-groups';
 import { getFulfilmentReadiness } from './fulfilment-readiness';
+import { softwareSeatHasExecution } from './software-seat-waitlist';
 import { normalizeTaskPlan, type CatalogTask } from './catalog-task-plan';
 import { mayDoTask } from './lifecycle-tasks';
 
@@ -98,8 +99,10 @@ export async function waiveObligation(ctx: WorkContext, workId: string, obligati
   const [result] = await departmentWorkBatch(ctx,work,[ctx.env.DB.prepare(`UPDATE work_obligations SET state='waived',waived_by=?,waived_at=?,revision=revision+1
     WHERE workspace_id=? AND id=? AND revision=? AND state IN ('pending','blocked','failed')`).bind(ctx.principal.userId, t, w, obligationId, input.revision),
     obligationHistory(ctx,row,'work.obligation_waived',{state:row.state,waivedBy:row.waived_by??null,waivedAt:row.waived_at??null,revision:row.revision,reason:null},{state:'waived',waivedBy:ctx.principal.userId,waivedAt:t,revision:Number(input.revision)+1,reason:input.reason.trim()},t),
-    ctx.env.DB.prepare(`UPDATE work_catalog_reservations SET released_at=? WHERE workspace_id=? AND work_id=? AND released_at IS NULL AND changes()=1
-      AND catalog_id IN (SELECT id FROM work_catalog WHERE workspace_id=? AND target=?)`).bind(t, w, workId, w, row.target),
+    ctx.env.DB.prepare(`UPDATE work_catalog_reservations AS r SET released_at=? WHERE r.workspace_id=? AND r.work_id=? AND r.released_at IS NULL AND changes()=1
+      AND EXISTS(SELECT 1 FROM work_catalog c WHERE c.workspace_id=r.workspace_id AND c.id=r.catalog_id AND c.target=?
+        AND (c.kind<>'software' OR (?='access.grant' AND (? IS NULL OR c.id=?) AND NOT ${softwareSeatHasExecution})))`)
+      .bind(t, w, workId, row.target, row.kind, row.catalog_id, row.catalog_id),
     ctx.env.DB.prepare("UPDATE work_records SET updated_at=? WHERE workspace_id=? AND id=? AND EXISTS(SELECT 1 FROM work_obligations WHERE workspace_id=? AND id=? AND state='waived')").bind(t, w, workId, w, obligationId)],workDepartmentScoped(work)?'staff':'read');
   if (!result.meta.changes) throw new ApiError(409, 'revision_conflict', 'Responsibility changed; refresh before waiving it');
   return { id: obligationId, state: 'waived', revision: Number(input.revision) + 1 };

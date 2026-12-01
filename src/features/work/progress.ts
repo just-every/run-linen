@@ -1,5 +1,5 @@
 import { getWork, type WorkContext, type WorkRecord } from './core';
-import { getFulfilmentReadiness } from './fulfilment-readiness';
+import { getFulfilmentReadiness, waitingForLicense } from './fulfilment-readiness';
 
 export interface RequestProgress {
   needsAction: boolean; title?: string; dueAt?: string; state: string; happened: string; next: string; ownerId: string | null; ownerLabel: string;
@@ -38,7 +38,7 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
       items.push({needsAction: !['pending','interpreting'].includes(state),state,happened,next,ownerId,ownerLabel:await ownerLabel(ownerId,fallback)});
     }
   }
-  const duties = (await db.prepare('SELECT kind,state,owner_id,target,due_at,title FROM work_obligations WHERE workspace_id=? AND work_id=? ORDER BY due_at,id').bind(w,workId).all<any>()).results;
+  const duties = (await db.prepare('SELECT kind,state,owner_id,target,due_at,title,catalog_id FROM work_obligations WHERE workspace_id=? AND work_id=? ORDER BY due_at,id').bind(w,workId).all<any>()).results;
   for (const duty of duties) {
     let ownerId = duty.owner_id, state = duty.state, unowned = 'Service team — assignment needed';
     let happened = state === 'verified' ? 'Independent evidence verifies this responsibility.' : state === 'blocked' ? 'This responsibility is blocked.' : state === 'failed' ? 'This responsibility failed.' : state === 'cancelled' ? 'This responsibility is cancelled; existing effects remain recorded.' : 'This responsibility remains open.';
@@ -49,13 +49,16 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
       if (state === 'done') { happened = 'The named team recorded this task as done. That is a recorded completion, not independent verification.'; next = 'No acknowledgement is needed. Other responsibilities remain separate.'; }
       else if (!['waived','cancelled'].includes(state)) { happened = 'This team task is open.'; next = 'A member of the named team completes it in this request once the request is ready and its earlier steps are settled, or its owner waives it with a reason.'; }
     }
-    if (['access.grant','device.deliver'].includes(duty.kind) && !['verified','cancelled','failed'].includes(state)) {
-      const catalog = await db.prepare('SELECT id FROM work_catalog WHERE workspace_id=? AND target=? ORDER BY id LIMIT 2').bind(w,duty.target).all<{id:string}>();
+    if (['access.grant','device.deliver'].includes(duty.kind) && !['verified','cancelled','failed','waived'].includes(state)) {
+      const catalog = await db.prepare(`SELECT c.id FROM work_fulfilments f
+        JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id
+        WHERE f.workspace_id=? AND f.work_id=? AND c.target=? AND (? IS NULL OR c.id=?) ORDER BY c.id LIMIT 2`)
+        .bind(w,workId,duty.target,duty.catalog_id,duty.catalog_id).all<{id:string}>();
       if (catalog.results.length === 1) {
         const gate = await getFulfilmentReadiness(ctx,workId,catalog.results[0].id);
         if (!gate.ready) {
           ownerId = gate.ownerId;
-          state = 'blocked';
+          state = gate.reason === waitingForLicense ? 'waiting_for_a_license' : 'blocked';
           const person = gate.reason === 'Missing authoritative manager; owner must resolve authority'
             ? (await db.prepare('SELECT name FROM users WHERE id=?').bind(work.beneficiary_id).first<{name:string}>())?.name || 'this person' : '';
           if (person) unowned = 'Workspace owner';
@@ -63,6 +66,7 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
             'Current scoped manager approval is required': 'This request is waiting for its manager’s decision.',
             'Missing authoritative manager; owner must resolve authority': `No manager is recorded for ${person}.`,
             'Current catalogue capacity and an owned reservation are required': 'Stock or license capacity is not reserved for this request.',
+            [waitingForLicense]: waitingForLicense,
             'Current active beneficiary identity required': 'The beneficiary’s current identity needs review.',
             'Current exact fulfilment beneficiary required': 'The selected service is recorded for a different person than this request.',
             'Requested access expiry has passed': 'The requested access period has ended.',
@@ -70,15 +74,17 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
             'Restored fulfilment is held for source-effect reconciliation': 'This restored request is held while its existing effects are reconciled.',
             'Expiry correction is being reconciled; retain the existing effect': 'The expiry correction is being reconciled with the existing effect.',
             'Work is closed or cancelled': 'The request is closed or cancelled. This responsibility remains recorded.',
+            'The request is paused': 'This request is paused.',
           };
           happened = reasons[gate.reason || ''] || 'This responsibility is waiting for a current prerequisite.';
           next = gate.reason === 'Current scoped manager approval is required' ? 'The named decision holder must review this request in Needs your decision. Provider authority is checked separately.'
+            : gate.reason === waitingForLicense ? 'Linen will reserve the next available seat in request order. You do not need to resend.'
             : person ? `A workspace owner or HR records ${person}’s manager in People; that manager then decides in Needs your decision.` : gate.reason === 'Current exact fulfilment beneficiary required' ? 'The fulfillment owner must confirm who the service is for before this request can continue.' : 'The fulfillment owner must resolve the catalog, identity or capacity prerequisite before this request can continue.';
         }
       }
     }
     const titles: Record<string,string> = {'access.grant':'Requested access','access.revoke':'Access removal','device.deliver':'Device delivery','device.return':'Device return'};
-    if (duty.kind === 'access.grant' && !['verified','cancelled'].includes(duty.state)) {
+    if (duty.kind === 'access.grant' && !['verified','cancelled','waived','waiting_for_a_license'].includes(state)) {
       const pending = await db.prepare(`SELECT p.state,p.error_code FROM intelligence_pending_fulfilments p
         JOIN work_catalog c ON c.workspace_id=p.workspace_id AND c.id=p.catalog_id
         WHERE p.workspace_id=? AND p.work_id=? AND c.target=? ORDER BY p.updated_at DESC LIMIT 1`)
@@ -97,7 +103,7 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
         next = 'The fulfillment owner must review the supported setup. Your request is retained; you do not need to resend.';
       }
     }
-    const needsAction = !['verified','cancelled','done','waived'].includes(state) && !(duty.kind === 'access.revoke' && duty.due_at > new Date().toISOString() && state === 'pending');
+    const needsAction = !['verified','cancelled','done','waived','waiting_for_a_license'].includes(state) && !(duty.kind === 'access.revoke' && duty.due_at > new Date().toISOString() && state === 'pending');
     items.push({needsAction,title:duty.kind === 'task.manual' ? duty.title : titles[duty.kind] || 'Service responsibility',dueAt:duty.due_at,state,happened,next,ownerId,ownerLabel:await ownerLabel(ownerId,unowned)});
   }
   return items;

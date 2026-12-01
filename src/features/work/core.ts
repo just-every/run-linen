@@ -5,6 +5,7 @@ import { workReadable, workPrivateReadable, workDepartmentStaff, workDepartmentS
 import { departmentWorkBatch, requestDepartment, workReadSql, departmentNotHrSql } from './department-spaces';
 import { preparePendingRequest, pendingRequestSnapshot } from './pending-services';
 import { progressFor, requestProgress } from "./progress";
+import { softwareSeatHasExecution } from './software-seat-waitlist';
 import { hashToken } from "../../platform/crypto";
 import { cancelWorkExecution } from "./execution";
 import { pauseCommitmentStatement } from "./calendar";
@@ -513,6 +514,10 @@ export async function transitionWork(
       {state:work.state,assignee:work.assignee_id,closedAt:work.closed_at??null,pausedAt:work.paused_at,pausedMs:Number(work.paused_ms),waitingOn:priorPause?.waiting_on??'none',status:priorPause?.status_id??null,resolutionCode:priorResolution?.code??null,closeNotes:priorResolution?.close_notes??null},
       {state,assignee:assigneeId??work.assignee_id,closedAt:state==='closed'?t:null,pausedAt:state==='paused'?t:null,pausedMs:Number(work.paused_ms)+(work.paused_at?Math.max(0,Date.parse(t)-Date.parse(work.paused_at)):0),waitingOn:command==='pause'?waiting??'none':'none',status:command==='pause'?statusId:null,resolutionCode:command==='close'?desk.resolutionCode??null:priorResolution?.code??null,closeNotes:command==='close'?reason:priorResolution?.close_notes??null},t),
     ...cancelledTasks.flatMap(row=>[ctx.env.DB.prepare("UPDATE work_obligations SET state=?,last_error=?,revision=revision+1 WHERE workspace_id=? AND id=? AND revision=? AND state=? AND operation_id IS ?").bind(row.operation_id?'unknown':'cancelled','Cancellation requested; reconcile every applied or uncertain effect',ctx.principal.workspaceId,row.id,row.revision,row.state,row.operation_id),obligationHistory(ctx,row,'work.obligation_changed',{state:row.state,revision:row.revision},{state:row.operation_id?'unknown':'cancelled',revision:row.revision+1},t)]),
+    ...(command === 'cancel' ? [ctx.env.DB.prepare(`UPDATE work_catalog_reservations AS r SET released_at=?
+      WHERE r.workspace_id=? AND r.work_id=? AND r.released_at IS NULL
+      AND NOT EXISTS(SELECT 1 FROM work_catalog c WHERE c.workspace_id=r.workspace_id AND c.id=r.catalog_id
+        AND c.kind='software' AND ${softwareSeatHasExecution})`).bind(t, ctx.principal.workspaceId, workId)] : []),
     ...(resolution?[resolution]:[]),
     ...(commitment?[commitment]:[]),
     ...(work.paused_at||command==='pause'?slaPauseStatements(ctx,workId,command,waiting,t,statusId):[]),
@@ -530,9 +535,6 @@ export async function transitionWork(
     await ctx.env.DB.batch([
       ctx.env.DB.prepare(`INSERT INTO audit_events SELECT ?||':'||catalog_id,workspace_id,?,'work.pending_service_cancelled',work_id,json_object('catalogId',catalog_id,'personId',person_id),? FROM work_pending_services WHERE workspace_id=? AND work_id=? AND state='held'`).bind(id(),ctx.principal.userId,now(),ctx.principal.workspaceId,workId),
       ctx.env.DB.prepare("UPDATE work_pending_services SET state='cancelled',reason='Request cancelled' WHERE workspace_id=? AND work_id=? AND state='held'").bind(ctx.principal.workspaceId,workId),
-      ctx.env.DB.prepare(
-        "UPDATE work_catalog_reservations SET released_at=? WHERE workspace_id=? AND work_id=?",
-      ).bind(now(), ctx.principal.workspaceId, workId),
     ]);
     pendingCancellation = (await cancelWorkExecution(ctx, workId, reason)).length;
   }

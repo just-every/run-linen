@@ -12,8 +12,9 @@ export function progressException(progress: RequestProgress[] = []) {
   );
 }
 
-/** The status pill: the exception's state while there is one, else the conversation's own. */
-export const requestStatus = (work: WorkRecord, progress = work.progress) => progressException(progress)?.state ?? work.state;
+/** The status pill reflects an exception or a software wait before falling back to ticket state. */
+export const requestStatus = (work: WorkRecord, progress = work.progress) =>
+  progressException(progress)?.state ?? progress?.find(item => item.state === "waiting_for_a_license")?.state ?? work.state;
 
 /** The request's recorded context (who it is for, their team, the place, the date it is needed by). */
 export function requestContext(work: WorkRecord): Record<string, unknown> {

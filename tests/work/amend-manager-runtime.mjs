@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {harness} from './amend-harness.mjs';
 import {bundleChecks} from './bundle-cases.mjs';
 import {catalogTaskChecks} from './catalog-task-cases.mjs';
+import {softwareSeatWaitlistChecks} from './software-seat-waitlist-cases.mjs';
 const h=await harness(),{db,ok,api}=h;const future=ms=>new Date(Date.now()+ms).toISOString();
 try {
   await ok('/test/connections',{});
@@ -107,5 +108,6 @@ try {
   await bundleChecks({ok,api,db,actor,future});
   await catalogTaskChecks({ok,api,db,actor,future});
   await approvalChainChecks({ok,api,db,mf:h.mf});
+  await softwareSeatWaitlistChecks({ok,api,db,future});
   console.log('MANAGER APPROVAL passed: current manager alone/unrelated issuer denied; exact revision-scoped approval and replay; wrong holder denied; manager change invalidates at effect; current manager-issued scoped standing grant proceeds without extra approval.');
 } finally {await h.close();}

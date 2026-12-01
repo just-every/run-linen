@@ -53,9 +53,9 @@ export async function bundleChecks({ ok, api, db, actor, future }) {
       assert.equal(duty.beneficiary_id, submitted.beneficiaryId);
       assert.equal(duty.due_at, submitted.expiresAt, 'the native expiry responsibility retains the submitted expiry');
     }
-    // The first request reserves a device and a licence; the second has stock but no licence; the third has neither.
+    // Stock is reserved on submission. A software seat is reserved only after approval.
     const reserved = round === 0 ? [0, 2] : round === 1 ? [0] : [];
-    for (const index of reserved) expectedReservations.push({ catalog_id: capacityItems[index].id, work_id: requested.workId, beneficiary_id: 'employee', released_at: null });
+    for (const index of reserved.filter(index => index < 2)) expectedReservations.push({ catalog_id: capacityItems[index].id, work_id: requested.workId, beneficiary_id: 'employee', released_at: null });
     const sortedReservations = () => [...expectedReservations].sort((a, b) => a.catalog_id.localeCompare(b.catalog_id) || a.work_id.localeCompare(b.work_id));
     assert.deepEqual(await reservations(), sortedReservations(), 'CATALOG-004 each child reserves only its own remaining stock or licence capacity');
     assert.deepEqual(await executionSnapshot(), existingExecution, 'CATALOG-004 requesting a bundle preserves existing execution grants and dispatch state');
@@ -88,16 +88,17 @@ export async function bundleChecks({ ok, api, db, actor, future }) {
     assert.equal(approvals.length, capacityItems.length);
     for (const approval of approvals) assert.deepEqual(approval, { beneficiary_id: 'employee', purpose: submitted.purpose,
       expires_at: submitted.expiresAt, holder_id: holder, grant_id: null, grant_version: null }, 'business approval binds the child facts without a provider grant');
-    for (const [index, item] of capacityItems.entries()) {
-      const child = await ok(`/work/${requested.workId}/fulfilment`, { ...submitted, catalogId: item.id });
-      assert.equal(child.state, reserved.includes(index) ? 'pending' : 'blocked', 'CATALOG-004 approval cannot borrow another child capacity');
-      assert.equal(child.reason, reserved.includes(index) ? null : index < 2 ? 'No stock; acquisition owner required' : 'No license capacity; license owner required');
-    }
-    assert.deepEqual(await reservations(), sortedReservations(), 'CATALOG-004 approval neither borrows capacity nor reserves a child twice');
     assert.deepEqual(await ok(`/work/${requested.workId}/bundle/approve`, decision, holder), approved,
       'approval replay keeps one bundle decision and the same exact child approval identities');
     assert.deepEqual(await readChildren(), childrenBefore, 'approval replay preserves every submitted child fact');
     assert.deepEqual(await reservations(), sortedReservations(), 'approval replay consumes no extra child capacity');
+    for (const [index, item] of capacityItems.entries()) {
+      const child = await ok(`/work/${requested.workId}/fulfilment`, { ...submitted, catalogId: item.id });
+      assert.equal(child.state, reserved.includes(index) ? 'pending' : 'blocked', 'CATALOG-004 approval cannot borrow another child capacity');
+      assert.equal(child.reason, reserved.includes(index) ? null : index < 2 ? 'No stock; acquisition owner required' : 'Waiting for a license');
+    }
+    for (const index of reserved.filter(index => index >= 2)) expectedReservations.push({ catalog_id: capacityItems[index].id, work_id: requested.workId, beneficiary_id: 'employee', released_at: null });
+    assert.deepEqual(await reservations(), sortedReservations(), 'CATALOG-004 approval neither borrows capacity nor reserves a child twice');
     assert.deepEqual(await executionSnapshot(), existingExecution, 'CATALOG-004 manager approval leaves all existing execution-grant identities and effects unchanged');
   }
   console.log('PASS CATALOG-004 native child facts and capacity: shared submitted person, purpose and expiry; independent stock and licence exhaustion; current-manager approval creates no grant or dispatch');

@@ -1,19 +1,23 @@
-import {fulfilmentRequiresManager,fulfilmentManagerSql} from './fulfilment-configuration';
-import { getWork, type WorkContext } from './core';
+import { fulfilmentRequiresManager } from './fulfilment-configuration';
+import { getWork, type WorkContext, type WorkRecord } from './core';
 import { fulfilmentManagerApproval } from './fulfilment-authority';
 import { now } from '../../platform/http';
-/** Read-only business gate for durable intake resumption. Execution independently checks grants at effects. */
-export async function getFulfilmentReadiness(ctx: WorkContext, workId: string, catalogId: string): Promise<{
-  ready:boolean;reason:string|null;ownerId:string|null;
-}> {
-  const work=await getWork(ctx,workId),db=ctx.env.DB,w=ctx.principal.workspaceId;
+export const waitingForLicense = 'Waiting for a license';
+
+/** Read-only business gate for authorized ticket readers. */
+export async function getFulfilmentReadiness(ctx: WorkContext, workId: string, catalogId: string) {
+  return checkFulfilmentReadiness(ctx, await getWork(ctx,workId), catalogId);
+}
+
+/** Internal gate shared by allocation and execution. Allocation checks prerequisites before owning a seat. */
+export async function checkFulfilmentReadiness(ctx: WorkContext, work: WorkRecord, catalogId: string, allocating = false) {
+  const workId=work.id,db=ctx.env.DB,w=ctx.principal.workspaceId;
   const catalog=await db.prepare('SELECT * FROM work_catalog WHERE workspace_id=? AND id=?').bind(w,catalogId).first<any>();
-  const saved=await db.prepare('SELECT application_json FROM work_fulfilments WHERE workspace_id=? AND work_id=? AND catalog_id=?').bind(w,workId,catalogId).first<{application_json:string|null}>();
-  const ownerId=(saved?.application_json?JSON.parse(saved.application_json).ownerId:null)||catalog?.owner_id||work.assignee_id||work.requester_id;
+  const f=await db.prepare('SELECT * FROM work_fulfilments WHERE workspace_id=? AND work_id=? AND catalog_id=?').bind(w,workId,catalogId).first<any>();
+  const ownerId=(f?.application_json?JSON.parse(f.application_json).ownerId:null)||catalog?.owner_id||work.assignee_id||work.requester_id;
   const blocked=(reason:string,holder:string|null=ownerId)=>({ready:false,reason,ownerId:holder});
   if(!catalog)return blocked('Catalogue item is unavailable; fulfilment owner must review');
   if(['closed','cancelled'].includes(work.state))return blocked('Work is closed or cancelled');
-  const f=await db.prepare('SELECT * FROM work_fulfilments WHERE workspace_id=? AND work_id=? AND catalog_id=?').bind(w,workId,catalogId).first<any>();
   if(!f || f.beneficiary_id!==work.beneficiary_id)return blocked('Current exact fulfilment beneficiary required');
   if(f.expires_at && f.expires_at<=now())return blocked('Requested access expiry has passed');
   const erased=await db.prepare('SELECT 1 FROM work_erasure WHERE workspace_id=? AND person_id=?').bind(w,f.beneficiary_id).first();
@@ -28,7 +32,9 @@ export async function getFulfilmentReadiness(ctx: WorkContext, workId: string, c
     return blocked('Missing authoritative manager; owner must resolve authority',null);
   if(!manager.allowed && manager.pendingStage)return blocked(`Approval stage "${manager.pendingStage}" is waiting for its decision`);
   if(!manager.allowed)return blocked('Current scoped manager approval is required',manager.holderId);
-  if(catalog.capacity!==null) {
+  const software = catalog.kind === 'software' && catalog.capacity !== null;
+  if (software && work.state === 'paused') return blocked('The request is paused');
+  if(catalog.capacity!==null && !software) {
     const reservation=await db.prepare(`SELECT 1 FROM work_catalog_reservations WHERE workspace_id=? AND catalog_id=?
       AND work_id=? AND beneficiary_id=? AND released_at IS NULL`).bind(w,catalogId,workId,f.beneficiary_id).first();
     const count=await db.prepare('SELECT COUNT(*) n FROM work_catalog_reservations WHERE workspace_id=? AND catalog_id=? AND released_at IS NULL')
@@ -41,5 +47,14 @@ export async function getFulfilmentReadiness(ctx: WorkContext, workId: string, c
   if(held)return blocked('Restored fulfilment is held for source-effect reconciliation');
   const prepared=await db.prepare("SELECT 1 FROM work_fulfilment_amendments WHERE workspace_id=? AND work_id=? AND state='prepared'").bind(w,workId).first();
   if(prepared)return blocked('Expiry correction is being reconciled; retain the existing effect');
+  if (software && !allocating) {
+    const seat = await db.prepare(`SELECT 1 FROM work_catalog_reservations r
+      JOIN work_catalog c ON c.workspace_id=r.workspace_id AND c.id=r.catalog_id
+      WHERE r.workspace_id=? AND r.catalog_id=? AND r.work_id=? AND r.beneficiary_id=? AND r.released_at IS NULL
+      AND c.capacity>0 AND (SELECT COUNT(*) FROM work_catalog_reservations held
+        WHERE held.workspace_id=c.workspace_id AND held.catalog_id=c.id AND held.released_at IS NULL)<=c.capacity`)
+      .bind(w,catalogId,workId,f.beneficiary_id).first();
+    if (!seat) return blocked(waitingForLicense);
+  }
   return {ready:true,reason:null,ownerId};
 }
