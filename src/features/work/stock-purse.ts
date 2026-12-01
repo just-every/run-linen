@@ -108,9 +108,9 @@ export async function purseDraftSender(env: Env, connection: PurseConnection) {
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Idempotency-Key": `linen-stock-${purchaseId}` },
         body,
       });
-      if ([400, 401, 403, 422].includes(response.status)) {
+      if (!response.ok) {
         await response.body?.cancel();
-        return null;
+        return [400, 401, 403, 422].includes(response.status) ? null : undefined;
       }
       const result = await safeJson(response);
       const draft = result?.request;
@@ -119,6 +119,6 @@ export async function purseDraftSender(env: Env, connection: PurseConnection) {
     } catch {
       // Any unconfirmed response leaves the exact original request available for replay.
     }
-    throw new ApiError(502, "purse_unconfirmed", "Purse did not confirm the draft. Check the connection and retry this request.");
+    return undefined;
   };
 }

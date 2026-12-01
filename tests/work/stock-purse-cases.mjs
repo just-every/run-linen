@@ -65,6 +65,22 @@ export async function purseStockChecks(api, personId) {
     assert.equal(ok(await api(`/stock-lines/${line.id}`)).openPurchase.purse_reference, created.request.id);
     assert.equal(ok(await retry(pending)).openPurchase.purse_reference, created.request.id);
     assert.equal(purse.attempts.length, 3, 'An already confirmed draft is not sent again');
+    if (!purse.actual) {
+      purse.rejectNextRequest();
+      const rejected = ok(await allocate(ok(await create('Rejected draft cable'), 201))).line.openPurchase;
+      assert.deepEqual([rejected.sent, rejected.purse_unconfirmed, rejected.purse_rejected], [false, false, true]);
+      assert.equal(purse.drafts.size, 2);
+      ok(await api(connection, purse.config, {}, 'PUT'));
+      assert.equal(ok(await retry(rejected)).openPurchase.sent, true, 'A definitive refusal allows the connection to be corrected');
+
+      purse.dropNextResponse();
+      const unknown = ok(await allocate(ok(await create('Monitor with unknown delivery'), 201))).line.openPurchase;
+      assert.equal(unknown.purse_unconfirmed, true);
+      ok(await api(connection, purse.config, {}, 'PUT'));
+      assert.equal((await retry(unknown)).status, 409, 'A replacement connection cannot replay an unresolved request');
+      assert.equal(purse.attempts.length, 5);
+      assert.equal(purse.drafts.size, 4);
+    }
     assert.deepEqual(purse.errors, []);
     console.log(`PASS ASSET-005 Purse ${purse.actual ? 'local instance' : 'HTTP fixture'}: automatic draft, exact replay after loss, one draft and a persisted reference`);
   } finally {

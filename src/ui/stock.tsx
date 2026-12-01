@@ -86,9 +86,10 @@ function PurchaseRequest({ line, purchase, purseConfigured, onChanged }: { line:
     {raised && !purse && <Notice>Not sent to {purchase.buyer}. Place the order with the buyer and record its reference here.</Notice>}
     {raised && purse && purchase.purse_rejected && <Notice>Purse declined the draft. Check the connection and purchasing codes, then send it again.</Notice>}
     {raised && purse && !purseConfigured && !purchase.purse_reference && <Notice>An owner can connect Purse to send this request.</Notice>}
-    {purchase.purse_unconfirmed && <Notice>Check Purse for the draft. Retrying through this request uses the original request identity.</Notice>}
+    {purchase.purse_unconfirmed && <Notice>Check Purse for the draft. {raised && "Retrying this request uses the original request identity."}</Notice>}
     {raised && purse && purseConfigured && !purchase.purse_reference && <ActionForm title={purchase.purse_unconfirmed ? "Retry Purse delivery" : "Send to Purse"}
-      path={`/stock-purchases/${purchase.id}/send`} submit={purchase.purse_unconfirmed ? "Retry delivery" : "Send draft"} fields={[]} onSaved={onChanged} />}
+      path={`/stock-purchases/${purchase.id}/send`} submit={purchase.purse_unconfirmed ? "Retry delivery" : "Send draft"} fields={[]}
+      savedNotice="Purse delivery status updated." onSaved={onChanged} />}
     {raised && <ActionForm title="Record the order" path={`/stock-purchases/${purchase.id}/order`} submit="Record order" onSaved={onChanged}
       fields={[{ name: "orderReference", label: `${purchase.buyer} order reference`, required: true }]} />}
     {purchase.state === "ordered" && <ActionForm title="Receive into stock" path={`/stock-purchases/${purchase.id}/receive`} submit="Receive" onSaved={onChanged}

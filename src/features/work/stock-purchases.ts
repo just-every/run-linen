@@ -59,14 +59,20 @@ export async function sendStockPurchase(ctx: WorkContext, purchaseId: string, au
     WHERE workspace_id=? AND id=? AND buyer='Purse' AND state='raised' AND purse_reference IS NULL
     AND (purse_generation IS NULL OR (purse_generation=? AND purse_body=?))
     AND EXISTS(SELECT 1 FROM work_stock_purse_connection WHERE workspace_id=? AND generation=?)
+    AND EXISTS(SELECT 1 FROM memberships m,json_each(m.roles_json) r
+      WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND r.value IN ('owner','operator'))
+    AND NOT EXISTS(SELECT 1 FROM workspace_settings WHERE workspace_id=? AND json_extract(settings_json,'$.executionHeld')=1)
+    AND NOT EXISTS(SELECT 1 FROM adoption_holds WHERE workspace_id=? AND state='held')
     RETURNING purse_attempts`)
-    .bind(connection.generation, body, w, purchase.id, connection.generation, body, w, connection.generation).first<{ purse_attempts: number }>();
+    .bind(connection.generation, body, w, purchase.id, connection.generation, body, w, connection.generation, w, me, w, w)
+    .first<{ purse_attempts: number }>();
   if (!intent) {
     const current = await loadPurchase(ctx, purchaseId);
     if (current.purse_reference) return current.line_id;
     throw new ApiError(409, "purse_delivery_changed", "The request or Purse connection changed. Reload stock.");
   }
   const reference = await send(purchase.id, body, purchase.estimate_cents);
+  if (reference === undefined) return purchase.line_id;
   if (reference === null) {
     // A definitive refusal can be corrected only when no other attempt might have made the draft.
     if (intent.purse_attempts === 1) {
@@ -74,7 +80,7 @@ export async function sendStockPurchase(ctx: WorkContext, purchaseId: string, au
         WHERE workspace_id=? AND id=? AND purse_generation=? AND purse_reference IS NULL AND purse_attempts=1`)
         .bind(w, purchase.id, connection.generation).run();
     }
-    throw new ApiError(422, "purse_rejected", "Purse declined this delivery attempt. Check the connection and purchasing codes.");
+    return purchase.line_id;
   }
   const at = now();
   await db.batch([
