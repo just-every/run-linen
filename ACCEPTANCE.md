@@ -2994,7 +2994,7 @@ Agent surface · target · **partial**
 6. An oversized body returns 413 with no effect.
 
 **Evidence.** Own 30 October output: the normal rer verify command recorded below using `agent-surface.json` and `tests/platform/base-auth-runtime.mjs` exits 0; 601/601 declared CORE conformance points pass. Both protocol eras, discovery, deterministic lists, Origin/header/body and oversized-request checks pass.
-**Gap.** Resources and prompts are undeclared; the full shared door requirement remains partial.
+**Gap.** Ticket resources are declared. Other record types and prompts remain unexposed.
 
 #### BASE-AGENT-002 — The seed's jobs are tools, through the UI's own actions
 
@@ -3027,8 +3027,8 @@ Agent surface · target · **partial**
 5. Bytes over budget return `budget_exhausted` and no partial content.
 6. Customer-sourced text carries the untrusted marker.
 
-**Evidence.** Own 30 October output: the normal rer verify command recorded below using `agent-surface.json` and `tests/platform/base-auth-runtime.mjs` exits 0; 601/601 declared CORE conformance points pass. The subset advertises an empty resource catalogue and returns typed capability refusals.
-**Gap.** Undeclared family: resources. Eleven ct resource templates remain unexposed.
+**Evidence.** `node tests/platform/base-auth-runtime.mjs` passes ticket template discovery, links on all ticket tools, and create and reply readback. Resource reads match scoped ticket get, mark ticket text untrusted, and return identical errors for missing and inaccessible tickets, including tickets moved out of the credential's queue. `agent-surface.json` declares the ticket URI and its create and reply readback fixtures.
+**Gap.** The ten other record templates, complete parity across UI roles and file byte budgets remain open.
 
 #### BASE-AGENT-004 — Business identity and short-lived, audience-bound tokens
 

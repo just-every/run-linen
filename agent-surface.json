@@ -4,6 +4,7 @@
   "specialist": "IT service desk agent",
   "capabilities": [
     "tools",
+    "resources",
     "policy",
     "pause",
     "audit",
@@ -105,7 +106,9 @@
       "reason": "installation"
     }
   ],
-  "resources": [],
+  "resources": [
+    "linen://workspaces/{workspace}/tickets/{ticket}"
+  ],
   "escalations": [],
   "spend": {
     "none": true
@@ -213,6 +216,16 @@
         }
       },
       "client": "local",
+      "resource": {
+        "uriTemplate": "linen://workspaces/{workspace}/tickets/{ticket}",
+        "state": {
+          "id": {
+            "$from": "create",
+            "pointer": "/id"
+          },
+          "title": "Display cable follow-up"
+        }
+      },
       "expect": [
         {
           "class": "standard",
@@ -261,6 +274,19 @@
         }
       },
       "client": "local",
+      "resource": {
+        "uriTemplate": "linen://workspaces/{workspace}/tickets/{ticket}",
+        "state": {
+          "id": {
+            "$fixture": "ticket",
+            "pointer": "/id"
+          },
+          "revision": {
+            "$from": "reply",
+            "pointer": "/revision"
+          }
+        }
+      },
       "expect": [
         {
           "class": "standard",

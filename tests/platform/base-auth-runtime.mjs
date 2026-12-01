@@ -104,8 +104,9 @@ try {
  assert.equal(legacy.status,200);
  const {result:initialized}=await legacy.json();
  assert.equal(initialized.protocolVersion,legacyVersion,'API-003 negotiates the legacy body version without a version header');
- assert.deepEqual(initialized.capabilities,{tools:{listChanged:false}},'CORE advertises only tools');
- assert.deepEqual((await rpc(credential.secret,'resources/templates/list')).value.result.resourceTemplates,[]);
+ assert.deepEqual(initialized.capabilities,{tools:{listChanged:false},resources:{subscribe:false,listChanged:false}},'MCP advertises tools and resources');
+ const templates=(await rpc(credential.secret,'resources/templates/list')).value.result.resourceTemplates;
+ assert.deepEqual(templates.map(item=>item.uriTemplate),['linen://workspaces/{workspace}/tickets/{ticket}']);
  assert.deepEqual((await rpc(credential.secret,'prompts/list')).value.result.prompts,[]);
  const unsupportedVersion='2025-03-26';
  const oldVersion=await rpc(credential.secret,'tools/list',{}, {'MCP-Protocol-Version':unsupportedVersion});

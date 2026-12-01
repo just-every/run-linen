@@ -9,10 +9,23 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
  const quoted=value=>"'"+String(value).replaceAll("'","''")+"'"
  const value=async(promise,status=200)=>{const r=await promise;equal(r.status,status,'native route status');return r.value}
  const call=(secret,name,args={})=>rpc(secret,'tools/call',ticketCall(name,args))
- const tool=async(secret,name,args={})=>{
+ const toolResult=async(secret,name,args={})=>{
   const r=await call(secret,name,args);equal(r.status,200,'authenticated tool transport')
   equal(r.value.error,undefined,name+' succeeds');equal(r.value.result.isError,false,name+' has a usable result')
-  return r.value.result.structuredContent
+  return r.value.result
+ }
+ const tool=async(secret,name,args={})=>(await toolResult(secret,name,args)).structuredContent
+ const ticketUri=(workId,workspaceId=session.principal.workspaceId)=>`linen://workspaces/${workspaceId}/tickets/${workId}`
+ const resourceLinks=result=>result.content.filter(item=>item.type==='resource_link').map(item=>item.uri)
+ const resource=async(secret,uri)=>{
+  const {status,value}=await rpc(secret,'resources/read',{uri})
+  equal(status,200,'ticket resource transport')
+  equal(value.error,undefined,'ticket resource is readable')
+  equal(value.result.contents.length,1,'ticket resource has one content item')
+  const [content]=value.result.contents
+  equal([content.uri,content.mimeType],[uri,'application/json'],'ticket resource identifies the linked JSON document')
+  equal(content._meta?.['com.runeditrun/untrusted'],true,'ticket resource marks source text as untrusted')
+  return JSON.parse(content.text)
  }
  const refused=async(secret,name,args,code)=>{
   const r=await call(secret,name,args);equal(r.status,200,'tool refusal uses protocol response')
@@ -186,15 +199,22 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
  const allTools=['work.list','work.get','work.search','work.history','work.create','work.comment']
  const full=await mint({name:'Bounded complete ticket tools',scopes:['work.read','work.create','work.comment'],tools:allTools})
  equal(await discover(full.secret),ticketTools,'complete native grant uses the same four-tool registry')
- const listed=await tool(credential.secret,'work.list')
+ const listResult=await toolResult(credential.secret,'work.list')
+ const listed=listResult.structuredContent
  equal(listed.items.map(w=>w.id).sort(),[normal.id,approvalWork.id].sort(),'Hardware queue lists another employee normal work only')
- projected=await tool(credential.secret,'work.get',{workId:normal.id})
+ equal(resourceLinks(listResult),listed.items.map(w=>ticketUri(w.id)),'list links only to tickets on the returned page')
+ const getResult=await toolResult(credential.secret,'work.get',{workId:normal.id})
+ projected=getResult.structuredContent
+ equal(resourceLinks(getResult),[ticketUri(normal.id)],'ticket get returns the resource link')
+ equal(await resource(credential.secret,ticketUri(normal.id)),projected,'resource applies the same scoped projection as ticket get')
  equal(projected.requester,{id:employee.id,name:'Hardware employee'},'requester exposes display identity only')
  equal(projected.beneficiary,{id:employee.id,name:'Hardware employee'},'beneficiary exposes display identity only')
  equal(projected.group.id,hardware,'current group is visible')
  check(projected.messages.some(m=>m.body===publicBody),'public operator reply is readable')
  equal(projected.custom_fields.map(f=>({id:f.id,type:f.type,value:f.value})),[{id:safeField.id,type:'dropdown',value:'DisplayPort'}],'only owner-classified typed nonpersonal field is readable')
- const history=await tool(full.secret,'work.history',{workId:normal.id})
+ const historyResult=await toolResult(full.secret,'work.history',{workId:normal.id})
+ const history=historyResult.structuredContent
+ equal(resourceLinks(historyResult),[ticketUri(normal.id)],'history links to the ticket')
  check(history.items.some(e=>e.changes.some(c=>c.field==='custom_field'&&c.field_id===safeField.id&&c.before==='USB-C'&&c.after==='DisplayPort')),'history retains typed nonpersonal before/after')
  check(history.items.some(e=>e.changes.some(c=>c.field==='priority'&&c.after==='P4')),'history retains bounded native classification changes')
  check(!history.items.some(e=>e.changes.some(c=>c.after==='P1'||c.field_id===textField.id||c.field_id===personalField.id)),'personal field named priority cannot impersonate core history')
@@ -204,8 +224,23 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
  check(!Object.hasOwn(projected,'attachments')&&!Object.hasOwn(projected,'context_json')&&!Object.hasOwn(projected,'quotes')&&!Object.hasOwn(projected,'catalogSnapshot'),'attachment counts, quotes, catalog submissions and native context are excluded')
  for(const query of [...hiddenValues,'mcp-queue-employee@example.test','Network queue confidential marker','Restricted investigation marker','HR accommodation marker'])
   equal((await tool(full.secret,'work.search',{query})).items,[],'search never matches excluded content')
- check((await tool(full.secret,'work.search',{query:'Monitor flickers'})).items.some(w=>w.id===normal.id),'search matches permitted normal ticket text')
+ const searchResult=await toolResult(full.secret,'work.search',{query:'Monitor flickers'})
+ check(searchResult.structuredContent.items.some(w=>w.id===normal.id),'search matches permitted normal ticket text')
+ equal(resourceLinks(searchResult),searchResult.structuredContent.items.map(w=>ticketUri(w.id)),'search links only to matching tickets on the returned page')
  const missing=await refused(credential.secret,'work.get',{workId:'mcp-tools-absent'},'not_found')
+ const missingResource=await rpc(credential.secret,'resources/read',{uri:ticketUri('mcp-tools-absent')})
+ equal(missingResource.status,200,'resource not found uses a protocol response')
+ equal(missingResource.value.error,{code:-32602,message:'Resource unavailable',data:{code:'resource_unavailable'}},'missing ticket returns the resource not found error')
+ for(const uri of [ticketUri(other.id),ticketUri(restricted.id),ticketUri(hr.id),ticketUri(normal.id,'mcp-tools-foreign')]) {
+  const denied=await rpc(credential.secret,'resources/read',{uri})
+  equal(denied.status,missingResource.status,'inaccessible ticket has the same status as a missing ticket')
+  equal(denied.value.error,missingResource.value.error,'inaccessible and missing ticket resources have the same error')
+  equal(denied.value.result,undefined,'inaccessible resource returns no content')
+ }
+ const listOnly=await mint({name:'List-only queue',scopes:['work.read'],tools:['work.list']})
+ const [listLink]=resourceLinks(await toolResult(listOnly.secret,'work.list'))
+ check(listLink,'a list-only credential receives ticket references')
+ equal((await rpc(listOnly.secret,'resources/read',{uri:listLink})).value.error,missingResource.value.error,'a resource link does not widen the selected verb')
  for(const work of [other,restricted,hr])for(const name of ['work.get','work.history','work.comment']) {
   const denied=await refused(name==='work.get'?credential.secret:full.secret,name,{workId:work.id,...(name==='work.comment'?{revision:1,body:'MCP-REFUSED-HIDDEN',deduplicationKey:'API-003-hidden-'+work.id}:{})},'not_found')
   equal(denied,missing,'absent, HR, restricted and other queue share the same not_found response')
@@ -283,8 +318,13 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
  const effectTables=['work_intake_events','execution_outbox','execution_operations','execution_provider_attempts','intelligence_attempts']
  const effects=async()=>Object.fromEntries((await sql(effectTables.map(table=>`SELECT '${table}' table_name,count(*) n FROM ${table} WHERE workspace_id=${quoted(session.principal.workspaceId)}`).join(' UNION ALL '))).map(row=>[row.table_name,row.n]))
  const beforeEffects=(await effects()),beforeComment=await tool(credential.secret,'work.get',{workId:normal.id})
- const commented=await tool(credential.secret,'work.comment',{workId:normal.id,revision:beforeComment.revision,body:ownBody,deduplicationKey:'API-003-own-comment'})
+ const replyResult=await toolResult(credential.secret,'work.comment',{workId:normal.id,revision:beforeComment.revision,body:ownBody,deduplicationKey:'API-003-own-comment'})
+ const commented=replyResult.structuredContent
  equal(commented.revision,beforeComment.revision+1,'comment advances the revision read')
+ equal(resourceLinks(replyResult),[ticketUri(normal.id)],'reply links to the updated ticket')
+ const afterReply=await resource(credential.secret,resourceLinks(replyResult)[0])
+ equal(afterReply.revision,commented.revision,'reply resource has the committed revision')
+ check(afterReply.messages.some(message=>message.body===ownBody),'reply resource includes the committed internal comment for its author')
  equal((await effects()),beforeEffects,'internal comment creates no notification, provider or intake work')
  await refused(credential.secret,'work.comment',{workId:normal.id,revision:beforeComment.revision,body:'MCP-STALE-COMMENT',deduplicationKey:'API-003-stale'},'revision_conflict')
  const ownerView=await value(ownerApi('/work/'+normal.id))
@@ -298,8 +338,13 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
  check((await tool(full.secret,'work.history',{workId:normal.id})).items.some(e=>e.body===ownBody&&e.actor===bot.id&&e.actorKind==='automation'),'filtered history retains own comment with principal identity')
  equal((await tool(full.secret,'work.search',{query:ownBody})).items.map(w=>w.id),[normal.id],'search includes only the principal own private comment')
 
- const own=await tool(full.secret,'work.create',{title:'Desk bot diagnostic cable request',body:'Please obtain a spare display cable.',kind:'request',deduplicationKey:'API-003-own-create'})
+ const createResult=await toolResult(full.secret,'work.create',{title:'Desk bot diagnostic cable request',body:'Please obtain a spare display cable.',kind:'request',deduplicationKey:'API-003-own-create'})
+ const own=createResult.structuredContent
  equal({requester:own.requester.id,beneficiary:own.beneficiary.id,group:own.group},{requester:bot.id,beneficiary:bot.id,group:null},'create files normal own work without chosen queue placement')
+ equal(resourceLinks(createResult),[ticketUri(own.id)],'create returns the new ticket resource link')
+ const createdResource=await resource(full.secret,resourceLinks(createResult)[0])
+ equal(createdResource,own,'following the create link reads back the new ticket')
+ check(createdResource.messages.some(message=>message.body==='Please obtain a spare display cable.'),'the untrusted resource contains the text filed on create')
  equal((await tool(full.secret,'work.get',{workId:own.id})).id,own.id,'own-created normal ticket is get-readable')
  check((await tool(full.secret,'work.search',{query:'Desk bot diagnostic cable request'})).items.some(w=>w.id===own.id),'own-created normal ticket is search-readable')
  check(!(await tool(full.secret,'work.list')).items.some(w=>w.id===own.id),'own-created unplaced ticket is absent from queue list')
@@ -318,6 +363,7 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
  await route(normal.id,network.id)
  check(!(await tool(credential.secret,'work.list')).items.some(w=>w.id===normal.id),'moving out removes ticket on the next list')
  await refused(credential.secret,'work.get',{workId:normal.id},'not_found')
+ equal((await rpc(credential.secret,'resources/read',{uri:ticketUri(normal.id)})).value.error,missingResource.value.error,'an existing link follows live queue access after a move')
  await route(normal.id,hardware)
  const beforeRace=await value(ownerApi('/work/'+normal.id))
  ;(await sql(`CREATE TRIGGER test_mcp_comment_move AFTER INSERT ON work_messages

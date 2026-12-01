@@ -42,8 +42,17 @@ provider. Business tokens can read under native person authority; a mutation
 without the original native automation client grant returns
 `native_client_required`.
 
-The declared capabilities are `tools`, `policy`, `pause`, `audit` and
-`idempotency`. Events, resources, prompts and subscriptions are **undeclared**;
+Successful ticket calls return `resource_link` entries. Discover the ticket
+template `linen://workspaces/{workspace}/tickets/{ticket}` with
+`resources/templates/list`, then pass the link's `uri` to `resources/read`.
+The resource returns the same JSON projection as `linen.tickets.read` with
+`action: get`. Local credentials need `work.read` and the selected `work.get`
+verb. The ticket's content carries `_meta["com.runeditrun/untrusted"]`.
+Missing tickets and tickets outside the caller's access return the same
+resource error.
+
+The declared capabilities are `tools`, `resources`, `policy`, `pause`,
+`audit` and `idempotency`. Events, prompts and subscriptions are **undeclared**;
 their doors return `capability_not_declared`. Unknown native tools return
 `tool_not_found`. There is no built-in `linen.events.list` in this declaration.
 The broader specialist described by the product contract remains a target;

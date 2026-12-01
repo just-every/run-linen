@@ -46,6 +46,12 @@ export function nativeCallAudit(env: Env,c: Credential,tool:string,targets:strin
   return env.DB.prepare('INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)').bind(id(),c.workspace_id,c.principal_id,'mcp.call',c.id,
     JSON.stringify({credentialId:c.id,principalId:c.principal_id,method:'tools/call',tool,targetIds:targets,outcome}),now()).run();
 }
+export async function readTicket(env: Env, c: Credential, workId: string) {
+  const row = await ticket(env, c, 'work.get', workId);
+  const result = await projectTicket(env, c, row);
+  await recheckTicket(env, c, 'work.get', row);
+  return result;
+}
 async function nativeCall(env: Env, c: Credential, params: any, auditTarget: (name: string, ids: string[]) => void, actor?: PreparedBy, approvers: readonly {id:string;name:string}[] = []) {
   const definition = definitions.find(item => item.name === params?.name);
   if (!definition) throw new ApiError(403, 'tool_unavailable', 'Tool unavailable');
@@ -60,9 +66,10 @@ async function nativeCall(env: Env, c: Credential, params: any, auditTarget: (na
     const created = await createTicket(env, c, input, actor, approvers); auditTarget(definition.name, [created.id]); return created;
   }
   if (definition.name === 'work.comment') return commentTicket(env, c, input, actor, approvers);
-  if (definition.name === 'work.get' || definition.name === 'work.history') {
+  if (definition.name === 'work.get') return readTicket(env, c, input.workId);
+  if (definition.name === 'work.history') {
     const row = await ticket(env, c, definition.name, input.workId);
-    const result = definition.name === 'work.get' ? await projectTicket(env, c, row) : await projectHistory(env, c, row);
+    const result = await projectHistory(env, c, row);
     await recheckTicket(env, c, definition.name, row); return result;
   }
   const queue = definition.name === 'work.list';
