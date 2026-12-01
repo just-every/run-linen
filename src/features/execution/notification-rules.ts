@@ -40,7 +40,7 @@ export async function saveNotificationTemplate(ctx:CoreContext,b:Record<string,u
   if(!saved.meta.changes)throw new ApiError(409,'notification_revision_conflict','Template or owner authority changed; reload before saving');
   return after;
 }
-async function conditions(ctx:CoreContext,value:unknown) {
+export async function notificationConditions(ctx:CoreContext,value:unknown) {
   if(value===undefined)return {};
   if (!value || typeof value!=='object' || Array.isArray(value)) refuse('notification_conditions','Conditions must be an object');
   const source=value as Record<string,unknown>,result:Record<string,string>={};
@@ -83,7 +83,7 @@ export async function saveNotificationRule(ctx:CoreContext,b:Record<string,unkno
   const connection=connectionId?await ctx.env.DB.prepare("SELECT revision FROM connections WHERE workspace_id=? AND id=? AND provider='sendgrid' AND status='active' AND secret_ciphertext IS NOT NULL").bind(w,connectionId).first<{revision:number}>():null;
   if(connectionId&&!connection)refuse('notification_connection','Choose a current configured SendGrid connection');
   if(connectionId)await validatedNotificationSender(ctx,connectionId,connection!.revision);
-  const after={id:ruleId,revision:revision+1,name:requiredString(b.name,'name',120),event,conditions:await conditions(ctx,b.conditions),recipients:await selectors(ctx,b.recipients),templateId,channel,connectionId,connectionRevision:connection?.revision??null,mandatory:b.mandatory,enabled:b.enabled,consentedBy:b.enabled?ctx.principal.userId:null};
+  const after={id:ruleId,revision:revision+1,name:requiredString(b.name,'name',120),event,conditions:await notificationConditions(ctx,b.conditions),recipients:await selectors(ctx,b.recipients),templateId,channel,connectionId,connectionRevision:connection?.revision??null,mandatory:b.mandatory,enabled:b.enabled,consentedBy:b.enabled?ctx.principal.userId:null};
   const [saved]=await ctx.env.DB.batch([
     ctx.env.DB.prepare(`INSERT INTO notification_rules SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE COALESCE((SELECT MAX(revision) FROM notification_rules WHERE workspace_id=? AND id=?),0)=? AND ${ownerSql}`)
       .bind(w,after.id,after.revision,after.name,after.event,JSON.stringify(after.conditions),JSON.stringify(after.recipients),templateId,channel,connectionId,after.connectionRevision,Number(after.mandatory),Number(after.enabled),after.consentedBy,ctx.principal.userId,now(),w,ruleId,revision,w,ctx.principal.userId),

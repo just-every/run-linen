@@ -32,9 +32,14 @@ export async function readableNotificationWork(ctx:CoreContext,workId:string,app
   return {...row,approvalProjection:{title:decision.title,requesterName:decision.requesterName}};
 }
 export async function ruleMatches(ctx:CoreContext,rule:NotificationRule,work:WorkRecord) {
-  const c=JSON.parse(rule.conditions_json),classification=await ctx.env.DB.prepare('SELECT current_json FROM work_classifications WHERE workspace_id=? AND work_id=?').bind(ctx.principal.workspaceId,work.id).first<{current_json:string|null}>();
+  const classification=await ctx.env.DB.prepare('SELECT current_json FROM work_classifications WHERE workspace_id=? AND work_id=?').bind(ctx.principal.workspaceId,work.id).first<{current_json:string|null}>();
   const priority=classification?.current_json?JSON.parse(classification.current_json).priority:null;
-  return (!c.priority||c.priority===priority)&&(!c.departmentId||c.departmentId===work.department_id)&&(!c.groupId||c.groupId===work.group_id)&&(!c.kind||c.kind===work.kind)&&(!c.state||c.state===work.state);
+  return notificationConditionsMatch(JSON.parse(rule.conditions_json),{
+    priority,departmentId:work.department_id,groupId:work.group_id,kind:work.kind,state:work.state,
+  });
+}
+export function notificationConditionsMatch(conditions:Record<string,string>,facts:Record<string,string|null|undefined>) {
+  return ['priority','departmentId','groupId','kind','state'].every(key=>!conditions[key]||conditions[key]===facts[key]);
 }
 export async function ruleRecipients(ctx:CoreContext,rule:NotificationRule,work:WorkRecord) {
   const recipients=new Set<string>(),w=ctx.principal.workspaceId;
@@ -85,6 +90,9 @@ export async function renderNotification(ctx:CoreContext,template:NotificationTe
     assert(sla?.resolution.dueAt,'notification_placeholder_unavailable',409);
     values['sla.due_at']=sla.resolution.dueAt;
   }
+  return fillNotification(template,values);
+}
+export function fillNotification(template:Pick<NotificationTemplate,'subject'|'body'>,values:Record<string,string>) {
   const fill=(text:string)=>text.replace(/\{\{\s*([a-z_]+\.[a-z_]+)\s*\}\}/g,(_all,key)=>{
     if(!Object.hasOwn(values,key))throw new ApiError(422,'notification_placeholder','Unsupported or unavailable core placeholder');
     return values[key];

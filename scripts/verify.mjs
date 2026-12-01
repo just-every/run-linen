@@ -40,6 +40,7 @@ const checks = [
   ['software provider browser', process.execPath, ['tests/ui/software-license-run.mjs']],
   ['software license browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/software-license-browser.mjs']],
   ['report builder and exports browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs']],
+  ['sandbox ticket and portal rehearsal browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/sandbox-ticket-browser.mjs']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
 ]
 const shardValue = process.env.LINEN_VERIFY_SHARD
@@ -83,6 +84,7 @@ const measuredSeconds = {
   "Connection and authority browser": 67,
   "software provider browser": 67,
   "notification rules browser": 49,
+  "sandbox ticket and portal rehearsal browser": 49,
   "Employee service desk browser": 180,
   "Service operations": 38,
   "Native transport": 13,

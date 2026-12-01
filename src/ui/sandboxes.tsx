@@ -1,3 +1,5 @@
+import {SandboxTickets} from './sandbox-tickets';
+import type {TicketConfiguration} from '../platform/sandbox-tickets';
 import {SandboxRoutingEditor,SandboxRoutingRehearsal,routingFamilies,routingLabel,type RoutingOptions} from './sandbox-routing';
 import {CatalogApprovalEditor} from './catalog-approval-editor';
 import type {StageDef} from '../features/work/approval-config';
@@ -20,7 +22,7 @@ import {categories} from '../features/work/classification-policy';
 
 type Item={id:string;name:string;revision:number;form:CatalogForm;tasks:CatalogTask[];requiresManager:number;approvals:StageDef[];managerApproval:StageDef|null};
 type ConfigRow=Record<string,string|number|null>&{id:string;revision:number};
-type Sandbox={id:string;name:string;revision:number;state:string;approvedBy:string|null;items:Item[];slas:Sla[];slaConfiguration:Record<string,ConfigRow[]>;differences:{family?:string;catalogId?:string;slaId?:string;configurationId?:string;field:string;before:unknown;after:unknown}[];limits:string};
+type Sandbox={id:string;name:string;revision:number;state:string;approvedBy:string|null;items:Item[];slas:Sla[];slaConfiguration:Record<string,ConfigRow[]>;tickets:TicketConfiguration;needsPortalConsent:boolean;differences:{family?:string;catalogId?:string;slaId?:string;configurationId?:string;field:string;before:unknown;after:unknown}[];limits:string};
 type Choice={id:string;name:string};
 type Options=RoutingOptions&{requesterGroups:Choice[];calendars:Choice[];departments:Choice[];recipients:Choice[]};
 type Run={id:string;catalogId:string;state:string;current:boolean;tasks:(CatalogTask&{state:string})[]};
@@ -41,6 +43,7 @@ export function SandboxSpace({selectedId}:{selectedId?:string}) {
 }
 function SandboxDetail({row,refresh}:{row:Sandbox;refresh:()=>void}) {
  const {session}=useSession(),owner=session.principal.roles.includes('owner'),options=useRemote<Options>(owner?'/sandboxes/'+row.id+'/options':null),runs=useRemote<{items:Run[]}>(owner?'/sandboxes/'+row.id+'/runs':null);
+ const [portalConsent,setPortalConsent]=useState(false);
  const [error,setError]=useState<unknown>(),[pending,setPending]=useState(false),[tested,setTested]=useState(false),[recurringPreview,setRecurringPreview]=useState<string>();
  const values=useRemote<{items:TemplateValue[]}>(owner?'/catalog-values':null),groups=useRemote<{items:TemplateTeam[]}>(owner?'/work-groups':null);
  const path='/sandboxes/'+row.id;
@@ -58,6 +61,8 @@ function SandboxDetail({row,refresh}:{row:Sandbox;refresh:()=>void}) {
  <details className="action-disclosure"><summary>Edit sandbox approval workflow</summary><SandboxApprovals item={item} calendars={row.slaConfiguration.calendar.map(calendar=>({id:calendar.id,name:String(calendar.name),timezone:String(calendar.timezone)}))} save={body=>mutate('/catalog/'+item.id+'/approvals',body,'PUT')}/></details>
  <SandboxRehearsal path={path} revision={row.revision} item={item} onRun={runs.refresh}/>
  </details>)}
+ {options.data&&<SandboxTickets tickets={row.tickets} options={options.data} save={(door,body)=>mutate(door,body,'PUT')}
+  rehearse={body=>request(path+'/test-ticket',{method:'POST',csrf:session.csrfToken,body:{revision:row.revision,...body}})}/>}
  {routingFamilies.some(family=>row.slaConfiguration[family]?.length)&&options.data&&<SandboxRoutingRehearsal path={path} revision={row.revision} csrf={session.csrfToken} options={options.data}/>}
  {!!row.slaConfiguration.lifecycle?.length&&<SandboxLifecycleRehearsal path={path} revision={row.revision} csrf={session.csrfToken} values={values.data?.items??[]} calendars={row.slaConfiguration.calendar.map(calendar=>({id:calendar.id,name:String(calendar.name)}))}/>}
  {recurringPreview&&<Notice>Next recurring occurrence: {recurringPreview}. No tickets or duties were created.</Notice>}
@@ -68,9 +73,9 @@ function SandboxDetail({row,refresh}:{row:Sandbox;refresh:()=>void}) {
  </>}
  {runs.data?.items.map(run=><article className="connection-record" key={run.id}><h3>Team rehearsal · {run.state}</h3>{!run.current&&<Notice>Configuration changed. Start a fresh rehearsal.</Notice>}{run.tasks.map(task=><p key={task.key}>{task.title} · {task.state} {row.state==='draft'&&run.current&&task.state==='ready'&&<button className="action secondary" disabled={pending} onClick={()=>void mutate('/runs/'+run.id+'/complete',{taskKey:task.key}).then(()=>runs.refresh()).catch(()=>{})}>Complete {task.title}</button>}</p>)}</article>)}
  <h3>Complete configuration diff</h3>{!row.differences.length&&<p>No configuration changes.</p>}
- {row.differences.map((diff,i)=><details className="action-disclosure" key={i}><summary>{diff.family??'catalog'} · {diff.family&&routingFamilies.includes(diff.family)?routingLabel(diff.family,Object.values(row.slaConfiguration).flat().find(x=>x.id===diff.configurationId)!,options.data):row.items.find(x=>x.id===diff.catalogId)?.name??row.slas.find(x=>x.id===diff.slaId)?.name??Object.values(row.slaConfiguration).flat().find(x=>x.id===diff.configurationId)?.name??Object.values(row.slaConfiguration).flat().find(x=>x.id===diff.configurationId)?.label??(diff.family==='waiting'?'Awaiting requester':diff.configurationId)} · {diff.field.replaceAll('_',' ')}</summary><h4>Before</h4><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(diff.before,null,2)}</pre><h4>After</h4><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(diff.after,null,2)}</pre></details>)}
+ {row.differences.map((diff,i)=><details className="action-disclosure" key={i}><summary>{diff.family??'catalog'} · {diff.family&&routingFamilies.includes(diff.family)?routingLabel(diff.family,Object.values(row.slaConfiguration).flat().find(x=>x.id===diff.configurationId)!,options.data):row.items.find(x=>x.id===diff.catalogId)?.name??row.slas.find(x=>x.id===diff.slaId)?.name??[...row.tickets.scenarios,...row.tickets.portalRules].find(x=>x.id===diff.configurationId)?.name??Object.values(row.slaConfiguration).flat().find(x=>x.id===diff.configurationId)?.name??Object.values(row.slaConfiguration).flat().find(x=>x.id===diff.configurationId)?.label??(diff.family==='waiting'?'Awaiting requester':diff.configurationId)} · {diff.field.replaceAll('_',' ')}</summary><h4>Before</h4><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(diff.before,null,2)}</pre><h4>After</h4><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(diff.after,null,2)}</pre></details>)}
  {row.state==='review'&&<><Notice>Review every difference above. Approval is refused if you created or edited this package.</Notice><button className="action primary" disabled={pending} onClick={()=>action('/approve')}>Approve reviewed package</button></>}
- {row.state==='approved'&&<><Notice>Promotion rechecks production configuration and the owner and reviewer’s current authority. Existing requests keep their recorded versions.</Notice>{owner&&<button className="action primary" disabled={pending} onClick={()=>action('/promote')}>Promote reviewed configuration</button>}</>}
+ {row.state==='approved'&&<><Notice>Promotion rechecks production configuration and the owner and reviewer’s current authority. Existing requests keep their recorded versions.</Notice>{owner&&<>{row.needsPortalConsent&&<label className="checkbox-field"><input type="checkbox" checked={portalConsent} onChange={e=>setPortalConsent(e.target.checked)}/>I consent to enabling the reviewed portal notifications</label>}<button className="action primary" disabled={pending||(row.needsPortalConsent&&!portalConsent)} onClick={()=>void mutate('/promote',row.needsPortalConsent?{portalConsent}:{}).catch(()=>{})}>Promote reviewed configuration</button></>}</>}
  {owner&&row.state==='promoted'&&<button className="action secondary" disabled={pending} onClick={()=>action('/rollback-package')}>Request reviewed rollback</button>}
  </>;
 }
