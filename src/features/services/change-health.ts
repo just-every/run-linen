@@ -61,7 +61,8 @@ export async function recordObservedVerification(db:D1Database,p:Principal,r:Ser
   const matches=health.checks.map(()=>"EXISTS(SELECT 1 FROM svc_records monitor WHERE monitor.workspace_id=change.workspace_id AND monitor.id=? AND monitor.kind='monitor' AND monitor.revision=? AND EXISTS(SELECT 1 FROM connections connection WHERE connection.workspace_id=monitor.workspace_id AND connection.id=? AND connection.revision=? AND connection.status IN('active','inbound-unobserved')))").join(' AND ');
   const incidentSources=data.postImplementationReview?.incidentSources as {id:string;revision:number}[]|undefined;
   const sourceSql=incidentSources===undefined?'':` AND (SELECT COUNT(*) FROM svc_records incident WHERE incident.workspace_id=change.workspace_id AND incident.kind='incident' AND EXISTS(SELECT 1 FROM json_each(incident.data_json,'$.suspectedChanges') cause WHERE json_extract(cause.value,'$.changeId')=change.id AND json_extract(cause.value,'$.implementationRevision')=json_extract(change.data_json,'$.implementationRevision'))) = json_array_length(?) AND NOT EXISTS(SELECT 1 FROM json_each(?) source WHERE NOT EXISTS(SELECT 1 FROM svc_records incident WHERE incident.workspace_id=change.workspace_id AND incident.id=json_extract(source.value,'$.id') AND incident.revision=json_extract(source.value,'$.revision')))`;
-  const sourceBindings=incidentSources===undefined?[]:[JSON.stringify(incidentSources),JSON.stringify(incidentSources)];
+  const sources=incidentSources===undefined?undefined:JSON.stringify(incidentSources.map(({id,revision})=>({id,revision})));
+  const sourceBindings=sources===undefined?[]:[sources,sources];
   const guard=(key:string,expected:number)=>db.prepare(`INSERT INTO work_fulfilment_link_guards SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM svc_records change WHERE change.workspace_id=? AND change.id=? AND change.revision=? AND NOT (${pendingCause('change')}) AND ${matches} AND EXISTS(SELECT 1 FROM memberships member,json_each(member.roles_json) role WHERE member.workspace_id=change.workspace_id AND member.user_id=? AND member.active=1 AND role.value IN('owner','operator')) ${sourceSql}) THEN 1 ELSE 0 END`)
     .bind(key,p.workspaceId,r.id,expected,...health.checks.flatMap(check=>[check.id,check.revision,check.connectionId,check.connectionRevision]),p.userId,...sourceBindings);
   const next={...data,healthEvidence:health,...(event==='post-implementation-reviewed'?{postImplementationReview:{...data.postImplementationReview,healthEvidence:health}}:{})};
@@ -82,13 +83,13 @@ export async function closeChangeReview(db:D1Database,p:Principal,r:ServiceRecor
   p=await currentPrincipal(db,p);
   if(!p.roles.some(role=>['owner','operator'].includes(role)))throw new ApiError(403,'forbidden','Current service operator required');
   const summary=requiredString(input.summary,'summary',4000);
-  if(!['verified','compensated'].includes(r.data.state)||r.data.invocations.some((i:any)=>!['verified','failed','cancelled'].includes(i.state)))
-    throw new ApiError(409,'change_review_unready','Verified rollout or backout and resolved execution outcomes are required');
-  if(input.revision!==r.revision)throw new ApiError(409,'revision_conflict','Reload the current revision');
   if(r.data.reviewState==='closed'){
     if(r.data.postImplementationReview?.summary!==summary)throw new ApiError(409,'change_review_closed','The recorded review is closed');
     return r;
   }
+  if(!['verified','compensated'].includes(r.data.state)||r.data.invocations.some((i:any)=>!['verified','failed','cancelled'].includes(i.state)))
+    throw new ApiError(409,'change_review_unready','Verified rollout or backout and resolved execution outcomes are required');
+  if(input.revision!==r.revision)throw new ApiError(409,'revision_conflict','Reload the current revision');
   const current=r.data.invocations.filter((i:any)=>i.implementationRevision===r.data.implementationRevision);
   if(!current.some((i:any)=>['rollout','compensate'].includes(i.phase)&&i.state==='verified'&&i.evidenceIds?.length))
     throw new ApiError(409,'change_review_unready','Current implementation requires verified outcome evidence');
@@ -101,7 +102,10 @@ export async function closeChangeReview(db:D1Database,p:Principal,r:ServiceRecor
   const incidentSources=incidents.map(incident=>({
     id:incident.id,
     revision:incident.revision,
-    monitorEvents:r.data.monitorIds?.includes(incident.data.monitorId) ? incident.data.monitorEvents ?? [] : [],
+    // Cite the opening observation and recovery from the fenced incident revision.
+    monitorEvents:r.data.monitorIds?.includes(incident.data.monitorId)
+      ? [incident.data.monitorEvents?.[0],incident.data.monitorRecovery].filter(Boolean)
+      : [],
   }));
   return recordObservedVerification(db,p,r,input.revision,{...r.data,reviewState:'closed',postImplementationReview:{
     summary,closedAt:now(),implementationRevision:r.data.implementationRevision,incidentIds:incidents.map(incident=>incident.id),incidentSources,

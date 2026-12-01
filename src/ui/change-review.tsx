@@ -42,6 +42,8 @@ interface MonitorEvent {
   source: string;
 }
 
+const eventLabels: Record<string, string> = { healthy: "recovery", failed: "failure", degraded: "degradation" };
+
 interface IncidentSource {
   id: string;
   revision?: number;
@@ -70,7 +72,7 @@ function ReviewIncident({ source }: { source: IncidentSource }) {
       <a href={`#/incidents/${source.id}`}>{text(incident.data.data.title)}</a>
       {source.revision !== undefined && <span> · revision {source.revision}</span>}
       {!!source.monitorEvents?.length && <ul>{source.monitorEvents.map(event => <li key={event.id}>
-        {event.source === "uptime" ? "Uptime" : humanize(event.source)} {event.status === "healthy" ? "recovery" : humanize(event.status)} · {date(event.observedAt)} · <code>{event.id}</code>
+        {event.source === "uptime" ? "Uptime" : humanize(event.source)} {eventLabels[event.status] ?? humanize(event.status)} · {date(event.observedAt)} · <code>{event.id}</code>
       </li>)}</ul>}
     </> : <span>Linked incident unavailable</span>}
   </li>;

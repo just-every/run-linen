@@ -2043,8 +2043,8 @@ Core · target · **partial** · From CHANGE-005
 6. Review closure is recorded separately from execution state.
 7. Replay preserves the review, while silent amendment and further dispatch are refused.
 
-**Evidence.** `src/features/services/changes.ts`, `tests/services/integration.mjs`
-**Gap.** The combined failure, recovery and verified-backout PIR journey is unproven, and native review and watching-check editing are unbuilt; existing changes without configured watching checks do not prove a successful post-implementation review.
+**Evidence.** `src/features/services/change-health.ts`, `src/ui/change-review.tsx`, `tests/services/integration.mjs`, `tests/ui/connected-change.mjs` (postImplementationReview via connected-browser)
+**Gap.** The local operator journey covers watching-check selection, red and short-window refusals, signed Uptime failure and recovery, the linked Oncall incident, verified rollback and REPORT-005 attribution. Live provider and representative-duration evidence, unreadable incident refusal, and linked-incident-set race coverage remain open.
 
 #### CHANGE-006 — Development-tool context
 
