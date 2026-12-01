@@ -26,15 +26,15 @@ agents, select **Allow agent provisioning** and send `roles: [{"value":"agent"}]
 for those users. Linen maps them to `operator`. Provisioned people can sign in
 through Linen's email-link flow when outbound mail is configured.
 
-The workspace base URL exposes `POST /Users`, `GET /Users`, `GET /Users/{id}`,
-and `PATCH /Users/{id}` with the bearer credential in the Authorization header.
+Use `POST` or `GET` on `Users` and `GET` or `PATCH` on `Users/{id}`, relative to
+the workspace base URL. Send the bearer credential in the Authorization header.
 For creation, send `userName` and optionally `displayName`, `externalId`, `roles`,
 and `active`. Repeating a create with the same email, external ID and role returns
 the existing SCIM record. Manually created accounts stay under native membership
 management. Use list filters of the form `userName eq "person@example.com"`,
 `externalId eq "employee-123"`, or `id eq "<id>"` to find a SCIM record.
 
-To deactivate someone, send this JSON to `PATCH /Users/{id}` with
+To deactivate someone, send this JSON in a `PATCH` request to `Users/{id}` with
 `Content-Type: application/scim+json`. Their active Linen sessions lose access
 immediately. Set the value to `true` to reactivate the membership and let them
 sign in again.
