@@ -46,7 +46,7 @@ function PhysicalHandoffForm({ id, revision, onSaved }: { id: string; revision: 
       required: true,
       hint: "Use the actual custody event created when the device was received or returned.",
     }]}
-    explanation="Use the receipt or return recorded for this device and person in Devices."
+    explanation="Find the receipt or return ID in the device's custody history."
     onSaved={onSaved}
   />;
 }

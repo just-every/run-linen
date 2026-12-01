@@ -34,7 +34,7 @@ export const joinerDeliveryWriteScope = `EXISTS(
 async function deliveryRows(ctx: WorkContext, field: "lifecycle_id" | "id", value: string | null, manageOnly: boolean) {
   const {workspaceId, userId} = ctx.principal;
   return (await ctx.env.DB.prepare(`SELECT o.id, o.target, o.work_id, o.beneficiary_id, o.owner_id, o.state,
-      o.revision, o.due_at, o.delivery_tracking_number, o.delivery_exception, o.delivery_receipt_id,
+      o.revision, l.effective_at, o.delivery_tracking_number, o.delivery_exception, o.delivery_receipt_id,
       a.serial, p.name AS recipient, c.created_at AS received_at, l.cancelled_at,
       COALESCE(${assignedAsset}, 0) AS assigned, ${deliveryRole("o")} AS can_manage
     FROM work_obligations o
@@ -44,9 +44,9 @@ async function deliveryRows(ctx: WorkContext, field: "lifecycle_id" | "id", valu
       AND c.asset_id=o.target AND c.person_id=o.beneficiary_id AND c.kind='receive'
     WHERE o.workspace_id=? AND o.kind='device.deliver' AND (? IS NULL OR o.${field}=?)
       AND ${personAvailable} AND ${manageOnly ? deliveryRole("o") : workReadSql("r", "m")}
-    ORDER BY o.due_at, o.id`).bind(userId, workspaceId, value, value).all<{
+    ORDER BY l.effective_at, o.id`).bind(userId, workspaceId, value, value).all<{
       id: string; target: string; work_id: string; beneficiary_id: string; owner_id: string | null;
-      state: string; revision: number; due_at: string; serial: string | null; recipient: string;
+      state: string; revision: number; effective_at: string; serial: string | null; recipient: string;
       delivery_tracking_number: string | null; delivery_exception: string | null;
       delivery_receipt_id: string | null; received_at: string | null; cancelled_at: string | null;
       assigned: number; can_manage: number;
@@ -61,7 +61,7 @@ export async function listJoinerDeliveries(ctx: WorkContext, lifecycleId?: strin
     assetId: row.target,
     serial: row.serial,
     recipient: row.recipient,
-    startsAt: row.due_at,
+    startsAt: row.effective_at,
     state: row.state,
     revision: row.revision,
     trackingNumber: row.delivery_tracking_number,

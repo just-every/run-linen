@@ -149,7 +149,8 @@ function AssetHistory({ assetId }: { assetId: string }) {
         return <section key={text(event.id)}>
           <h3>{humanize(event.kind)}</h3>
           <Facts entries={[["Recorded by",personName(event.actor_id)],["When",date(event.created_at)],
-            ["Person",event.person_id],["Evidence",event.evidence]]} />
+            ["Person",event.person_id],["Evidence",event.evidence],
+            ["Receipt or return ID", event.kind === "receive" || event.kind === "return" ? event.id : null]]} />
           {certificate && <p>{text(certificate.partner)} · {text(certificate.standard)} · {" "}
             <a href={text(certificate.reference)} target="_blank" rel="noreferrer">ITAD disposal certificate</a></p>}
         </section>;

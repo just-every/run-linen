@@ -62,7 +62,16 @@ export async function joinerDeliveryJourney(page, api, personId, out) {
       await warning.waitFor();
     }
 
-    const receipt = await receive(laptop, assignment.revision);
+    await it.getByRole("link", { name: /Open device custody/ }).click();
+    await it.getByRole("heading", { name: "BROWSER-JOINER-LAPTOP", exact: true }).waitFor();
+    const receipt = await action(it, "Record a custody change", {
+      command: "receive", evidence: "New hire confirmed physical possession",
+    }, `/assets/${laptop.id}/commands`);
+    await it.getByText(receipt.custodyEventId, { exact: true }).waitFor();
+    await it.reload();
+    await it.getByText("Serial-level custody history", { exact: true }).click();
+    await it.getByText(receipt.custodyEventId, { exact: true }).waitFor();
+    await it.getByRole("link", { name: "People", exact: true }).click();
     await warning.waitFor();
     await action(it, "Record the physical handoff", { custodyEventId: receipt.custodyEventId }, handoffPath);
     await it.getByText(receipt.custodyEventId, { exact: true }).waitFor();

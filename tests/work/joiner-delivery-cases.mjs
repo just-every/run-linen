@@ -34,9 +34,26 @@ export async function joinerDeliveryChecks(api, db) {
   assert.deepEqual((await ok(list, undefined, outside)).items, [], "The other company cannot see the duty");
   assert.equal((await api(`/lifecycle/${lifecycle.lifecycleId}`, undefined, assigned)).status, 403);
   const tracking = `${list}/${duty.id}/tracking`;
+  const handoff = `/obligations/${duty.id}/physical`;
   const update = { revision: duty.revision, trackingNumber: "TEST-TRACK-17", deliveryException: "Held for pickup" };
   assert.equal((await api(tracking, update, assigned)).status, 422, "Tracking requires the device assignment");
-  const assignment = await ok(`/assets/${asset.id}/commands`, { command: "assign", revision: 1, personId: person.id, evidence: "Test allocation" }, assigned, 200);
+  const assetCommand = (command, revision, personId) => ok(`/assets/${asset.id}/commands`, {
+    command, revision, personId, evidence: "Test custody observation",
+  }, assigned, 200);
+  const otherPerson = await ok("/people", {
+    name: "Different laptop recipient", source: "test-hr", sourceId: "laptop-other-recipient", effectiveAt: now, observedAt: now,
+  });
+  const otherAssignment = await assetCommand("assign", 1, otherPerson.id);
+  const otherReceipt = await assetCommand("receive", otherAssignment.revision);
+  assert.equal((await api(handoff, { revision: duty.revision, custodyEventId: otherReceipt.custodyEventId }, assigned)).status, 422,
+    "Receipt for the right laptop but wrong person is refused");
+  const returned = await assetCommand("return", otherReceipt.revision);
+  let assignment = await assetCommand("assign", returned.revision, person.id);
+  const earlierReceipt = await assetCommand("receive", assignment.revision);
+  const returnedAgain = await assetCommand("return", earlierReceipt.revision);
+  assignment = await assetCommand("assign", returnedAgain.revision, person.id);
+  assert.equal((await api(handoff, { revision: duty.revision, custodyEventId: earlierReceipt.custodyEventId }, assigned)).status, 409,
+    "A receipt superseded by return and reassignment is refused");
   assert.equal((await api(tracking, update, other)).status, 404);
   assert.equal((await api(tracking, update, outside)).status, 404);
   assert.equal((await api(tracking, { ...update, trackingNumber: { invalid: true } }, assigned)).status, 400);
@@ -46,12 +63,18 @@ export async function joinerDeliveryChecks(api, db) {
   const current = (await ok(list, undefined, assigned)).items[0];
   assert.equal(current.trackingNumber, update.trackingNumber);
   assert.equal(current.deliveryException, null);
-  const receipt = await ok(`/assets/${asset.id}/commands`, { command: "receive", revision: assignment.revision, evidence: "Test receipt" }, assigned, 200);
+  const receipt = await assetCommand("receive", assignment.revision);
   const evidence = { revision: current.revision, custodyEventId: receipt.custodyEventId };
-  assert.equal((await api(`/obligations/${duty.id}/physical`, evidence, other)).status, 404);
-  assert.equal((await api(`/obligations/${duty.id}/physical`, evidence, outside)).status, 404);
-  const confirmed = await ok(`/obligations/${duty.id}/physical`, evidence, assigned, 200);
+  assert.equal((await api(handoff, evidence, other)).status, 404);
+  assert.equal((await api(handoff, evidence, outside)).status, 404);
+  const confirmed = await ok(handoff, evidence, assigned, 200);
   assert.equal(confirmed.state, "verified");
-  const pack = await ok(`/lifecycle/${lifecycle.lifecycleId}/evidence`);
+  const lifecyclePath = `/lifecycle/${lifecycle.lifecycleId}`;
+  const pack = await ok(`${lifecyclePath}/evidence`);
   assert.equal(pack.duties.find(item => item.id === duty.id).delivery_receipt_id, receipt.custodyEventId);
+  const newStart = new Date(Date.parse(now) + 7 * 86_400_000).toISOString();
+  await ok(`${lifecyclePath}/amend`, { revision: 1, effectiveAt: newStart }, undefined, 200);
+  const amended = (await ok(lifecyclePath)).deliveries[0];
+  assert.equal(amended.startsAt, newStart, "A confirmed delivery displays the plan's amended start");
+  assert.equal(amended.receiptId, receipt.custodyEventId);
 }

@@ -9,6 +9,7 @@ import { knowledgeDraftArchiveChecks } from './knowledge-draft-cases.mjs';
 import { attachArchiveRecurrence, checkArchiveRecurrence } from './recurrence-cases.mjs';
 import { classifyArchiveWork, checkArchiveClassification } from "./classification-cases.mjs";
 import { problemArchiveChecks } from "./problem-cases.mjs";
+import { joinerDeliveryArchiveChecks } from "./joiner-delivery-cases.mjs";
 import { retentionChecks } from './retention-cases.mjs';
 import { attachArchiveContracts, checkArchiveContracts } from "./asset-contract-cases.mjs";
 import assert from 'node:assert/strict'
@@ -58,6 +59,7 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  const member=await ok('/members','POST',{email:'erase-me@test.invalid',name:'Erase Me',password:'erase me secure password',roles:['employee']},source,201);const employee=await auth(await request('/login','POST',{email:'erase-me@test.invalid',password:'erase me secure password'}));const personal=await ok('/fixtures/person-work','POST',{userId:member.id},source);assert.equal((await ok(`/fixtures/object-exists/${personal.workId}/${personal.attachmentId}`,'GET',undefined,source)).exists,true);let erasedMember=await ok('/adoption/erase','POST',{identity:'erase-me@test.invalid'},source);for(let n=0;n<20&&erasedMember.state==='blob_cleanup_pending';n++){await ok('/fixtures/sweep','POST',{},source);erasedMember=await ok(`/adoption/erase/${erasedMember.id}/resume`,'POST',{},source)}assert.equal(erasedMember.state,'completed',JSON.stringify(erasedMember));await ok('/fixtures/sweep','POST',{},source);assert.equal((await ok(`/fixtures/object-exists/${personal.workId}/${personal.attachmentId}`,'GET',undefined,source)).exists,false);assert.equal((await request('/session','GET',undefined,employee)).status,401);const redacted=await ok('/fixtures/records','GET',undefined,source);assert.equal(redacted.work.find(w=>w.id===personal.workId).title,'[erased]');assert.equal((await request('/adoption/erase','POST',{identity:'source@test.invalid'},source)).status,409);
  const erased=await ok('/adoption/erase','POST',{identity:fixture.personId},source);assert.ok(['domain_erasure_pending','blob_cleanup_pending','completed'].includes(erased.state));assert.equal((await request(`/exports/${exp.id}/chunks/${first.ordinal}`,'GET',undefined,source)).status,409);await ok('/fixtures/sweep','POST',{},source);assert.equal((await ok('/fixtures/archive-objects','GET',undefined,source)).count,0);
  await problemArchiveChecks(ok,request,auth,source);
+ await joinerDeliveryArchiveChecks(ok,request,auth,source);
  await knowledgeDraftArchiveChecks(ok,request,auth,source);
  await checkCalendarHistoricalErasure(ok,request,dest);
  await retentionChecks(ok,request,(path,init)=>harness.fetch(origin+'/api/v1'+path,{...init,headers:{Origin:origin,...init.headers}}),auth,source);

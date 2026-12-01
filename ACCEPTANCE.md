@@ -1574,8 +1574,8 @@ Core · target · **partial**
 3. The plan records a tracking number and the delivered state.
 4. The plan flags at T-2 days if delivery is late.
 
-**Evidence.** `tests/ui/joiner-delivery-journey.mjs`, `tests/work/joiner-delivery-cases.mjs`, `tests/ui/custody-journey.mjs`
-**Gap.** Assigned IT records carrier tracking and exceptions. The plan flags the laptop 48 hours before the start time until a matching custody receipt is linked. Zero-touch enrollment and logistics partner integration remain unbuilt.
+**Evidence.** `tests/ui/joiner-delivery-journey.mjs`, `tests/work/joiner-delivery-cases.mjs`, `tests/adoption/joiner-delivery-cases.mjs`, `tests/ui/custody-journey.mjs`
+**Gap.** Assigned IT records carrier tracking and exceptions and links a receipt recorded in Devices. The plan flags the laptop 48 hours before the start time until a matching custody receipt is linked. Native restore retains the tracking number, exception and receipt relationship. Zero-touch enrollment and logistics partner integration remain unbuilt.
 
 #### LIFE-005 — Leaver revocation everywhere
 
