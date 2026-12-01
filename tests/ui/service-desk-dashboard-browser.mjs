@@ -33,12 +33,19 @@ try {
   const network = await api('/work-groups', { name: 'Network' });
   const hardware = await api('/work-groups', { name: 'Hardware' });
   await api(`/work-groups/${network.id}/members`, { userId: agent.id });
+  const urgentPolicy = await api('/sla-policies', {
+    name: 'Urgent resolution', position: 1, priority: 'P1', firstResponseMinutes: 5, nextResponseMinutes: 10, resolutionMinutes: 15,
+  });
   const policy = await api('/sla-policies', {
-    name: 'One hour resolution', position: 1, firstResponseMinutes: 15, nextResponseMinutes: 30, resolutionMinutes: 60,
+    name: 'One hour resolution', position: 2, firstResponseMinutes: 15, nextResponseMinutes: 30, resolutionMinutes: 60, pauseOn: ['requester'],
   });
 
+  const requester = await browser.newContext();
+  const requesterPage = await requester.newPage();
+  await signIn(requesterPage, base, 'dashboard-employee@example.test', password);
+  const requesterApi = apiFor(requesterPage);
   async function create(title, team, assigneeId, sensitivity = 'normal') {
-    const work = await api('/work', { title, body: title, kind: 'question', sensitivity, deduplicationKey: title });
+    const work = await requesterApi('/work', { title, body: title, kind: 'question', sensitivity, deduplicationKey: title });
     if (team) await api(`/work/${work.id}/group`, { groupId: team.id, revision: work.revision, assigneeId });
     return work.id;
   }
@@ -48,12 +55,32 @@ try {
   const pending = await create('New keyboard requested', hardware, null);
   const end = await create('Ticket at the exclusive boundary', null, null);
   const restricted = await create('Restricted investigation', null, null, 'restricted');
-  async function command(id, command) {
+  await requester.close();
+  async function command(id, command, fields = {}) {
     const { work } = await api(`/work/${id}`);
-    await api(`/work/${id}/commands`, { revision: work.revision, command, reason: 'Dashboard test lifecycle' });
+    await api(`/work/${id}/commands`, { revision: work.revision, command, reason: 'Dashboard test lifecycle', ...fields });
   }
+  async function classify(id, priority) {
+    const classification = await api(`/work/${id}/classification`);
+    const { work } = await api(`/work/${id}`);
+    await api(`/work/${id}/classification/override`, {
+      type: 'question', category: 'network', subcategory: 'vpn',
+      impact: priority === 'P1' ? 'high' : 'low', urgency: priority === 'P1' ? 'high' : 'low',
+      priority, revision: classification.revision, workRevision: work.revision, reason: 'Dashboard test classification',
+    });
+  }
+  for (const id of [met, breached, pending, restricted]) {
+    await classify(id, 'P4');
+    assert.equal((await api(`/work/${id}/sla`)).policy.id, policy.id);
+    await api(`/work/${id}/messages`, { visibility: 'public', body: 'An agent is looking into this.', sourceMessageId: 'staff-response' });
+    assert.ok((await api(`/work/${id}`)).work.response_at, 'A staff reply records the first response');
+  }
+  await command(met, 'pause', { waitingOn: 'requester' });
+  await command(met, 'resume');
   await command(met, 'close');
   await command(met, 'reopen');
+  await classify(met, 'P1');
+  assert.equal((await api(`/work/${met}/sla`)).policy.id, urgentPolicy.id);
   await command(breached, 'close');
   await command(carryover, 'close');
   // Give real ticket records and transitions fixed instants around the Los Angeles DST change.
@@ -68,17 +95,33 @@ try {
   const sql = tuples.map(([id, created, response, closed]) => `
     UPDATE work_records SET created_at=${sqlValue(created)},response_at=${sqlValue(response)},closed_at=${sqlValue(closed)} WHERE id=${sqlValue(id)};
   `);
-  const policyJson = JSON.stringify({ name: policy.name, resolutionMinutes: 60, pauseOn: [], hours: 'calendar' });
+  const metClose = '2026-03-08T09:05:00.000Z';
+  const rebind = '2026-03-09T10:00:00.000Z';
   for (const [id, created] of tuples.filter(([id]) => [met, breached, pending, restricted].includes(id))) {
-    sql.push(`INSERT OR REPLACE INTO work_sla_clocks(workspace_id,work_id,policy_id,policy_revision,policy_json,bound_at)
-      VALUES(${sqlValue(session.workspace.id)},${sqlValue(id)},${sqlValue(policy.id)},1,${sqlValue(policyJson)},${sqlValue(created)});`);
+    sql.push(`UPDATE work_sla_clocks SET bound_at=${sqlValue(id === met ? rebind : created)}
+      WHERE workspace_id=${sqlValue(session.workspace.id)} AND work_id=${sqlValue(id)};`);
+    if (id !== met) {
+      sql.push(`UPDATE audit_events SET created_at=${sqlValue(created)} WHERE target=${sqlValue(id)} AND action='work.sla_bound';`);
+    }
   }
+  sql.push(`UPDATE audit_events SET created_at=${sqlValue(tuples[0][1])}
+    WHERE target=${sqlValue(met)} AND action='work.sla_bound' AND rowid=(SELECT min(rowid) FROM audit_events WHERE target=${sqlValue(met)} AND action='work.sla_bound');`);
+  sql.push(`UPDATE audit_events AS a SET created_at=${sqlValue(rebind)},
+    detail_json=json_set(detail_json, (SELECT '$.changes['||key||'].before.boundAt' FROM json_each(a.detail_json,'$.changes')
+    WHERE json_extract(value,'$.field')='resolutionClock'), ${sqlValue(tuples[0][1])})
+    WHERE target=${sqlValue(met)} AND action='work.sla_bound' AND rowid=(SELECT max(rowid) FROM audit_events WHERE target=${sqlValue(met)} AND action='work.sla_bound');`);
+  sql.push(`UPDATE work_sla_pauses SET paused_at='2026-03-08T08:15:00.000Z',resumed_at='2026-03-08T08:45:00.000Z'
+    WHERE work_id=${sqlValue(met)};`);
+  sql.push(`UPDATE audit_events SET created_at='2026-03-08T08:15:00.000Z'
+    WHERE target=${sqlValue(met)} AND action='work.transitioned' AND EXISTS(SELECT 1 FROM json_each(detail_json,'$.changes') WHERE json_extract(value,'$.field')='state' AND json_extract(value,'$.after')='paused');`);
   sql.push(`UPDATE audit_events SET created_at='2026-03-08T08:45:00.000Z'
+    WHERE target=${sqlValue(met)} AND action='work.transitioned' AND EXISTS(SELECT 1 FROM json_each(detail_json,'$.changes') WHERE json_extract(value,'$.field')='state' AND json_extract(value,'$.before')='paused');`);
+  sql.push(`UPDATE audit_events SET created_at=${sqlValue(metClose)}
     WHERE target=${sqlValue(met)} AND action='work.transitioned' AND EXISTS(SELECT 1 FROM json_each(detail_json,'$.changes') WHERE json_extract(value,'$.after')='closed');`);
   sql.push(`UPDATE audit_events AS a SET created_at='2026-03-09T09:00:00.000Z',
     detail_json=json_set(detail_json, (SELECT '$.changes['||key||'].before' FROM json_each(a.detail_json,'$.changes')
-    WHERE json_extract(value,'$.field')='closedAt'), '2026-03-08T08:45:00.000Z')
-    WHERE target=${sqlValue(met)} AND action='work.transitioned' AND EXISTS(SELECT 1 FROM json_each(detail_json,'$.changes') WHERE json_extract(value,'$.after')='open');`);
+    WHERE json_extract(value,'$.field')='closedAt'), ${sqlValue(metClose)})
+    WHERE target=${sqlValue(met)} AND action='work.transitioned' AND EXISTS(SELECT 1 FROM json_each(detail_json,'$.changes') WHERE json_extract(value,'$.field')='state' AND json_extract(value,'$.before')='closed');`);
   for (const [id, closed] of [[breached, tuples[1][3]], [carryover, tuples[2][3]]]) {
     sql.push(`UPDATE audit_events SET created_at=${sqlValue(closed)} WHERE target=${sqlValue(id)} AND action='work.transitioned';`);
   }
@@ -87,8 +130,13 @@ try {
     FROM work_records WHERE id=${sqlValue(met)};`);
   await setupSql(sql.join('\n'), state);
 
+  // April has begun in UTC, but it is still March in the default report zone.
+  await page.clock.setFixedTime(new Date('2026-04-01T01:00:00.000Z'));
   await page.getByRole('link', { name: 'Reports', exact: true }).click();
   const dashboard = page.getByRole('region', { name: 'Service desk dashboard', exact: true });
+  assert.equal(await dashboard.getByLabel('From date').inputValue(), '2026-02-01');
+  assert.equal(await dashboard.getByLabel('Until date (exclusive)').inputValue(), '2026-03-01');
+  assert.equal(await dashboard.getByLabel('Time zone', { exact: true }).inputValue(), 'America/Los_Angeles');
   async function dates(root) {
     await root.getByLabel('From date').fill('2026-03-08');
     await root.getByLabel('Until date (exclusive)').fill('2026-03-09');
@@ -118,6 +166,10 @@ try {
   assert.deepEqual(report.teams.map(team => [team.name, team.metrics.volume.value, team.metrics.backlog.value]), [
     ['Hardware', 1, 2], ['Network', 2, 0],
   ]);
+  const networkMetrics = report.teams.find(team => team.id === network.id).metrics;
+  assert.deepEqual(report.agents.find(row => row.id === agent.id).metrics, networkMetrics);
+  assert.deepEqual(networkMetrics.response, { value: 720000, denominator: 2, missing: 0 });
+  assert.deepEqual(networkMetrics.sla, { value: 50, numerator: 1, denominator: 2, missing: 0 });
 
   function evidence(name, count, group = '') {
     return dashboard.getByRole('region', { name: `${name} tickets${group ? ` · ${group}` : ''} (${count})`, exact: true });
@@ -168,6 +220,8 @@ try {
   const path = '/api/v1/reports/service-desk?from=2026-03-08&until=2026-03-09';
   const status = (target, suffix) => target.evaluate(async url => (await fetch(url)).status, path + suffix);
   assert.equal(await status(page, '&timezone=Mars/Olympus'), 400);
+  assert.equal(await page.evaluate(async () =>
+    (await fetch('/api/v1/reports/service-desk?from=2999-01-01&until=2999-02-01&timezone=UTC')).status), 400);
   const reader = await browser.newContext();
   try {
     const readerPage = await reader.newPage();

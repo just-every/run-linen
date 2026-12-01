@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2577464bd74307d9595102f52b389d23d56e746ea0cf58124b6948ebc3ec491d",
+      "sha256": "6f8f9682d4be65616f1bb3cbad845bb6bdcbea4285e01a28eb1488caab2594c7",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0870dcd08b68ed47071006b66f3c513b9182f7d990002d0e75522b27a275e9e2",
+      "sha256": "d076e3a75ecc221b39d901235977abbd8004ccc390f7f70eaf988142f771b793",
       "executable": false
     },
     "DEMO.md": {
@@ -2948,7 +2948,7 @@
       "executable": false
     },
     "src/features/work/activity.ts": {
-      "sha256": "893605239e4ee70e8b7fb5535c8cb04719f31fcbb7a2f9b17616f1309b2b947f",
+      "sha256": "d66994cdd12901141c4a9655e145d7d0d79e4e5c7e2e699545ca365dcab6646b",
       "executable": false
     },
     "src/features/work/API.md": {
@@ -3632,7 +3632,7 @@
       "executable": false
     },
     "src/features/work/service-desk-dashboard.ts": {
-      "sha256": "e5789d063f863e49c7fdc0a4df80de25cceed851f548aefdaf802014fc6476e8",
+      "sha256": "fc9c90b8c01299d1ed39265124c3324b5ded9d76455fd9bd5d2c6bed5cc51352",
       "executable": false
     },
     "src/features/work/sharing.ts": {
@@ -3652,7 +3652,7 @@
       "executable": false
     },
     "src/features/work/sla-policies.ts": {
-      "sha256": "5c3cb8fdf7ea1ecca338b7b65d7818056c585d5511630961b60286bc60c2d02c",
+      "sha256": "a3889e016bbfc48dca0c42f5ed5ccc1d2626c31cd5eef579be6074e4d514392b",
       "executable": false
     },
     "src/features/work/sla-routes.ts": {
@@ -6308,7 +6308,7 @@
       "executable": false
     },
     "src/ui/service-desk-dashboard.tsx": {
-      "sha256": "01a35c377d27ecdfaf8c25d065f54208b07a51cc185860e0068720d8d7286a45",
+      "sha256": "ef34c328c811f7984ec990e6b963754d51cce94a5830d9d87f9bfda6ffea0393",
       "executable": false
     },
     "src/ui/service-notices.tsx": {
@@ -7164,7 +7164,7 @@
       "executable": false
     },
     "tests/ui/service-desk-dashboard-browser.mjs": {
-      "sha256": "3d655d18370623b9baa69a30bc6167aa671a40da1200c49cd6e429cec7b96901",
+      "sha256": "0053725c61e288779655d40f824ecf2bd1944757db2647a37f77f2821a58f702",
       "executable": false
     },
     "tests/ui/service-notice-journey.mjs": {

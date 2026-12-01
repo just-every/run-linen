@@ -40,7 +40,7 @@ interface DashboardRow {
   id: string; title: string; createdAt: string; responseAt: string | null;
   groupId: string | null; groupName: string | null; assigneeId: string | null; assigneeName: string | null;
   state: string; closedAt: string | null; opened: 0 | 1;
-  policy: string | null; calendar: string | null; pauses: string;
+  clock: string | null; pauses: string;
 }
 
 async function dashboardRows(ctx: WorkContext, start: string, asOf: string) {
@@ -53,12 +53,17 @@ async function dashboardRows(ctx: WorkContext, start: string, asOf: string) {
       WHERE w.workspace_id=? AND julianday(w.created_at)<julianday(?)
         AND w.sensitivity='normal' AND ${departmentNotHrSql('w')} AND ${scope.sql}
         AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=w.workspace_id AND e.person_id IN(w.requester_id,w.beneficiary_id))
-    ), later_transitions AS (
-      SELECT a.target work_id, a.detail_json,
-        ROW_NUMBER() OVER(PARTITION BY a.target ORDER BY a.created_at,a.rowid) position
+    ), later_events AS (
+      SELECT a.target work_id, a.detail_json, a.action,
+        ROW_NUMBER() OVER (
+          PARTITION BY a.target, a.action='work.sla_bound' ORDER BY a.created_at,a.rowid
+        ) position
       FROM audit_events a JOIN scoped w ON w.workspace_id=a.workspace_id AND w.id=a.target
-      WHERE a.workspace_id=? AND a.created_at>=? AND a.action IN ('work.transitioned','work.merged')
-        AND EXISTS(SELECT 1 FROM json_each(a.detail_json,'$.changes') change WHERE json_extract(change.value,'$.field')='state')
+      WHERE a.workspace_id=? AND a.created_at>=? AND (
+        (a.action='work.sla_bound' AND julianday(w.created_at)>=julianday(?)) OR
+        (a.action IN ('work.transitioned','work.merged') AND
+          EXISTS(SELECT 1 FROM json_each(a.detail_json,'$.changes') change WHERE json_extract(change.value,'$.field')='state'))
+      )
     ), snapshot AS (
       SELECT w.*,
         COALESCE(
@@ -70,12 +75,19 @@ async function dashboardRows(ctx: WorkContext, start: string, asOf: string) {
           w.closed_at
         ) closed_at_snapshot,
         julianday(w.created_at)>=julianday(?) opened
-      FROM scoped w LEFT JOIN later_transitions t ON t.work_id=w.id AND t.position=1
+      FROM scoped w LEFT JOIN later_events t ON t.work_id=w.id AND t.position=1 AND t.action<>'work.sla_bound'
     )
     SELECT w.id,w.title,w.created_at createdAt,w.response_at responseAt,w.group_id groupId,g.name groupName,
       w.assignee_id assigneeId,u.name assigneeName,w.state_at state,w.closed_at_snapshot closedAt,w.opened,
-      c.policy_json policy,c.calendar_json calendar,
-      CASE WHEN c.work_id IS NOT NULL THEN (
+      COALESCE(
+        (SELECT json_extract(value,'$.before') FROM json_each(b.detail_json,'$.changes')
+         WHERE json_extract(value,'$.field')='resolutionClock' AND json_extract(value,'$.before.boundAt')<?),
+        CASE WHEN c.work_id IS NOT NULL THEN json_object(
+          'resolutionMinutes',json_extract(c.policy_json,'$.resolutionMinutes'),
+          'pauseOn',json_extract(c.policy_json,'$.pauseOn'),'calendar',json(c.calendar_json)
+        ) END
+      ) clock,
+      CASE WHEN c.work_id IS NOT NULL OR b.work_id IS NOT NULL THEN (
         SELECT json_group_array(json_object('waiting_on',p.waiting_on,'paused_at',p.paused_at,
           'resumed_at',CASE WHEN p.resumed_at<? THEN p.resumed_at END))
         FROM work_sla_pauses p WHERE p.workspace_id=w.workspace_id AND p.work_id=w.id AND p.paused_at<?
@@ -84,10 +96,11 @@ async function dashboardRows(ctx: WorkContext, start: string, asOf: string) {
     LEFT JOIN work_groups g ON g.workspace_id=w.workspace_id AND g.id=w.group_id
     LEFT JOIN memberships m ON m.workspace_id=w.workspace_id AND m.user_id=w.assignee_id
     LEFT JOIN users u ON u.id=m.user_id
+    LEFT JOIN later_events b ON b.work_id=w.id AND b.position=1 AND b.action='work.sla_bound'
     LEFT JOIN work_sla_clocks c ON w.opened AND c.workspace_id=w.workspace_id AND c.work_id=w.id AND c.bound_at<?
     WHERE w.opened OR w.state_at NOT IN ('closed','cancelled')
     ORDER BY w.created_at,w.id LIMIT 10001
-  `).bind(ctx.principal.workspaceId, asOf, ...scope.bindings, ctx.principal.workspaceId, asOf, asOf, start, asOf, asOf, asOf).all<DashboardRow>();
+  `).bind(ctx.principal.workspaceId, asOf, ...scope.bindings, ctx.principal.workspaceId, asOf, start, asOf, start, asOf, asOf, asOf, asOf).all<DashboardRow>();
   if (result.results.length > 10000)
     throw new ApiError(422, 'report_size', 'The selected period and backlog exceed 10,000 tickets.');
   return result.results;
@@ -97,14 +110,13 @@ function ticket(row: DashboardRow, asOf: string) {
   const cutoff = Date.parse(asOf), created = Date.parse(row.createdAt);
   const response = Date.parse(row.responseAt ?? '');
   let sla: ReturnType<typeof targetState>['state'] | null = null;
-  if (row.policy && row.state !== 'cancelled') {
-    const policy: { resolutionMinutes: number; pauseOn: string[] } = JSON.parse(row.policy);
-    const calendar: BusinessCalendar | null = row.calendar ? JSON.parse(row.calendar) : null;
+  if (row.clock && row.state !== 'cancelled') {
+    const clock: { resolutionMinutes: number; pauseOn: string[]; calendar: BusinessCalendar | null } = JSON.parse(row.clock);
     const pauses: SlaPause[] = JSON.parse(row.pauses);
     const closed = Date.parse(row.closedAt ?? '');
     const metAt = row.state === 'closed' && closed >= created && closed < cutoff ? new Date(closed).toISOString() : null;
-    sla = targetState('resolution', new Date(created).toISOString(), policy.resolutionMinutes, metAt, calendar,
-      pauses.filter(pause => pause.waiting_on && policy.pauseOn.includes(pause.waiting_on)), asOf).state;
+    sla = targetState('resolution', new Date(created).toISOString(), clock.resolutionMinutes, metAt, clock.calendar,
+      pauses.filter(pause => pause.waiting_on && clock.pauseOn.includes(pause.waiting_on)), asOf).state;
   }
   return {
     id: row.id, title: row.title, createdAt: row.createdAt, groupId: row.groupId, assigneeId: row.assigneeId,
@@ -118,7 +130,7 @@ export const dashboardDefinitions = {
   volume: { label: 'Ticket volume', definition: 'Tickets opened during the selected dates.' },
   backlog: { label: 'Backlog', definition: 'Tickets still open at the cutoff, including tickets opened before the period. Closed and cancelled tickets are excluded.' },
   response: { label: 'First-response time', definition: 'Mean elapsed time from opening to the first recorded staff response for tickets opened during the period and answered before the cutoff.' },
-  sla: { label: 'Resolution SLA attainment', definition: 'Resolution targets met divided by targets met or breached by the cutoff, for tickets opened during the period. Uses each ticket’s bound calendar and applicable pauses.' },
+  sla: { label: 'Resolution SLA attainment', definition: 'Resolution targets met divided by targets met or breached by the cutoff, for tickets opened during the period. Uses the policy and pauses in effect before the cutoff, where recorded.' },
 };
 
 function metrics(tickets: DashboardTicket[]) {
@@ -145,6 +157,7 @@ export async function serviceDeskDashboard(ctx: WorkContext, from: string, until
   await reportReader(ctx);
   const dates = localDates(from, until, timezone);
   const observedAt = now(), asOf = dates.end < observedAt ? dates.end : observedAt;
+  if (dates.start >= asOf) throw new ApiError(400, 'range', 'From must be before the reporting cutoff.');
   const rows = await dashboardRows(ctx, dates.start, asOf);
   const tickets = rows.map(row => ticket(row, asOf));
   function breakdown(dimension: 'team' | 'agent') {

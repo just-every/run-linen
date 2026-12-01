@@ -13,7 +13,7 @@ type Range = Pick<ServiceDeskDashboardData['range'], 'from' | 'until' | 'timezon
 
 function lastMonth(): Range {
   const timezone = 'America/Los_Angeles';
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: 'numeric' }).formatToParts();
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: 'numeric' }).formatToParts(new Date());
   const year = Number(parts.find(part => part.type === 'year')?.value);
   const month = Number(parts.find(part => part.type === 'month')?.value);
   const first = (m: number) => new Date(Date.UTC(year, m, 1)).toISOString().slice(0, 10);

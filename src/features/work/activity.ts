@@ -60,7 +60,7 @@ export async function ticketActivity(ctx: WorkContext, workId: string) {
       const detail=await readHistoryEvent(ctx,event.action,event.detail_json,event.actor_id,event.id),actor='actor' in detail?detail.actor:undefined;
       const legacy=actor||detail.redacted?null:JSON.parse(event.detail_json);
       const actorKind=actor?.kind??(event.action==='work.scenario_run'?'scenario':event.action==='work.routed'?'rule':event.action==='work.classification_proposed'?'agent':'person');
-      const original=detail.changes.filter(c=>c.field!=='scenario run').map(c=>event.action==='work.routed'&&c.field==='assignee'?{...c,field:'assigneeId'}:c);
+      const original=detail.changes.filter(c=>c.field!=='scenario run' && !(event.action==='work.sla_bound' && c.field==='resolutionClock')).map(c=>event.action==='work.routed'&&c.field==='assignee'?{...c,field:'assigneeId'}:c);
       items.push({id:event.id,at:event.created_at,kind:'change',actor:actor?.name??(actor?.id==='[erased]'?'Erased person':actor?actor.id:actorKind==='scenario'?legacy?.name??'Scenario':actorKind==='rule'?legacy?.ruleId??'Support group routing':actorKind==='agent'?'Linen':event.actor_name),actorKind,
         ...(actor?.initiatedBy?{initiatedBy:actor.initiatedBy}:actorKind!=='person'&&!actor?{initiatedBy:event.actor_name}:{}),
         action:event.action==='catalog.quote_attached'?'Quote attached':event.action.replace('work.','').replaceAll('_',' '),visibility:'private',changes:displayChanges(original),

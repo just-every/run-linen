@@ -20,6 +20,10 @@ interface PolicySnapshot {
   pauseOn: string[];
   hours: "business" | "calendar";
 }
+function resolutionClock(policy: PolicySnapshot, calendar: BusinessCalendar | null, boundAt: string) {
+  return { resolutionMinutes: policy.resolutionMinutes, pauseOn: policy.pauseOn,
+    calendar: calendar && { ...calendar, location: undefined }, boundAt };
+}
 const minutes = (value: unknown, name: string) => {
   if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > 525600)
     throw new ApiError(422, "sla_target", `${name} must be whole minutes between 1 and 525600`);
@@ -90,7 +94,7 @@ export async function listSlaPolicies(ctx: WorkContext) {
  * Called whenever a classification is applied, so a priority change rebinds from the ticket's opening. */
 export async function bindSlaPolicy(ctx: WorkContext, work: WorkRecord, classification: TicketClassification) {
   work=await getWork(ctx,work.id);
-  const bound=await ctx.env.DB.prepare('SELECT c.*,p.department_id FROM work_sla_clocks c LEFT JOIN work_sla_policies p ON p.workspace_id=c.workspace_id AND p.id=c.policy_id WHERE c.workspace_id=? AND c.work_id=?').bind(ctx.principal.workspaceId,work.id).first<{policy_id:string;department_id:string|null;policy_revision:number;policy_json:string;bound_at:string;revision:number}>();
+  const bound=await ctx.env.DB.prepare('SELECT c.*,p.department_id FROM work_sla_clocks c LEFT JOIN work_sla_policies p ON p.workspace_id=c.workspace_id AND p.id=c.policy_id WHERE c.workspace_id=? AND c.work_id=?').bind(ctx.principal.workspaceId,work.id).first<Clock & { department_id: string | null; revision: number }>();
   if(bound && bound.department_id!==(work.department_id??null))return bound.policy_id;
   const policy = await ctx.env.DB.prepare(
     `SELECT p.*,c.timezone,c.weekdays_json,c.start_hour,c.end_hour,c.holidays_json,c.location,c.holiday_catalog FROM work_sla_policies p
@@ -100,7 +104,8 @@ export async function bindSlaPolicy(ctx: WorkContext, work: WorkRecord, classifi
      ORDER BY p.position LIMIT 1`,
   ).bind(ctx.principal.workspaceId, work.department_id??null,classification.priority, classification.category, work.requester_id).first<any>();
   const original=bound?JSON.parse(bound.policy_json) as PolicySnapshot:null,at=now(),guard=id();
-  const before={slaPolicy:bound?{id:bound.policy_id,revision:bound.policy_revision,name:original!.name}:null,firstResponseMinutes:original?.firstResponseMinutes??null,nextResponseMinutes:original?.nextResponseMinutes??null,resolutionMinutes:original?.resolutionMinutes??null,boundAt:bound?.bound_at??null};
+  const before={slaPolicy:bound?{id:bound.policy_id,revision:bound.policy_revision,name:original!.name}:null,firstResponseMinutes:original?.firstResponseMinutes??null,nextResponseMinutes:original?.nextResponseMinutes??null,resolutionMinutes:original?.resolutionMinutes??null,boundAt:bound?.bound_at??null,
+    resolutionClock: bound && original ? resolutionClock(original, bound.calendar_json ? JSON.parse(bound.calendar_json) : null, bound.bound_at) : null};
   const fence=()=>ctx.env.DB.prepare('INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN (SELECT revision FROM work_sla_clocks WHERE workspace_id=? AND work_id=?) IS ? THEN 1 ELSE 0 END)').bind(guard,ctx.principal.workspaceId,work.id,bound?.revision??null);
   const release=()=>ctx.env.DB.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard);
   if (!policy) {
@@ -114,7 +119,7 @@ export async function bindSlaPolicy(ctx: WorkContext, work: WorkRecord, classifi
   const calendar = policy.calendar_id ? calendarFromRow(policy) : null;
   await departmentWorkBatch(ctx,work,[fence(),ctx.env.DB.prepare(
     'INSERT INTO work_sla_clocks(workspace_id,work_id,policy_id,policy_revision,policy_json,calendar_json,bound_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(workspace_id,work_id) DO UPDATE SET policy_id=excluded.policy_id,policy_revision=excluded.policy_revision,policy_json=excluded.policy_json,calendar_json=excluded.calendar_json,bound_at=excluded.bound_at,revision=work_sla_clocks.revision+1'
-  ).bind(ctx.principal.workspaceId,work.id,policy.id,policy.revision,JSON.stringify(snapshot),calendar&&JSON.stringify(calendar),at),ticketHistory(ctx,work,'work.sla_bound',before,{slaPolicy:{id:policy.id,revision:policy.revision,name:snapshot.name},firstResponseMinutes:snapshot.firstResponseMinutes,nextResponseMinutes:snapshot.nextResponseMinutes,resolutionMinutes:snapshot.resolutionMinutes,boundAt:at},at),release()]);
+  ).bind(ctx.principal.workspaceId,work.id,policy.id,policy.revision,JSON.stringify(snapshot),calendar&&JSON.stringify(calendar),at),ticketHistory(ctx,work,'work.sla_bound',before,{slaPolicy:{id:policy.id,revision:policy.revision,name:snapshot.name},firstResponseMinutes:snapshot.firstResponseMinutes,nextResponseMinutes:snapshot.nextResponseMinutes,resolutionMinutes:snapshot.resolutionMinutes,boundAt:at,resolutionClock:resolutionClock(snapshot, calendar, at)},at),release()]);
   return policy.id as string;
 }
 
