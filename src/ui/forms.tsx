@@ -71,9 +71,10 @@ export function Fields({ fields }: { fields: Field[] }) {
               {field.type === "select" ? (
                 <select
                   name={field.name}
-                  defaultValue={String(field.value ?? "")}
                   required={field.required}
-                  onChange={field.onChange && (event => field.onChange?.(event.target.value))}
+                  {...(field.onChange
+                    ? { value: String(field.value ?? ""), onChange: event => field.onChange?.(event.target.value) }
+                    : { defaultValue: String(field.value ?? "") })}
                 >
                   <option value="">Choose…</option>
                   {field.options?.map((option) => (

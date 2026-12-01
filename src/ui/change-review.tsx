@@ -113,7 +113,8 @@ export function ChangeReview({ record, canEdit, refresh }: { record: DomainRecor
   const monitorName = (id: string) => text(monitors.data?.items.find(monitor => monitor.id === id)?.data.name, id);
   return <section aria-label="Post-implementation review">
     <h2>Post-implementation review</h2>
-    {review ? <ClosedReview review={review} monitorName={monitorName} /> : <>
+    {review ? <ClosedReview review={review} monitorName={monitorName} /> : d.reviewState === "closed"
+      ? <p>Review closed. Evidence is unavailable to your account.</p> : <>
       <Facts entries={[
         ["Watching checks", ids.map(monitorName).join(", ") || "None selected"],
         ["Observation window", `${(d.observationWindowMs ?? day) / second} seconds`],

@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1e53536e4648af20bee2f1aec160406c70979a8a7218b46a526d78affb76a30e",
+      "sha256": "9efca72d9fd777cc779d0311967fe75452607f98a9ffa8a9ec9e19ba29e47841",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a5e6a87088e4c45f562339654912de2746c87371f2fe68df6fca714944d6ec3f",
+      "sha256": "2b69a3ff6a2e737d9aed1bbe3b5ce233ff4a245b5ba432b6170fe5fe83cdd36c",
       "executable": false
     },
     "DEMO.md": {
@@ -2736,7 +2736,7 @@
       "executable": false
     },
     "src/features/services/change-health.ts": {
-      "sha256": "7fb719cbee708e3697375e919d9090473d521f593eae2966db87a5aab228312e",
+      "sha256": "2aea5b55009de1a030f708d4b8efdf09781ade51ea26568fd9d33e5033217c4e",
       "executable": false
     },
     "src/features/services/change-risk.ts": {
@@ -2792,15 +2792,15 @@
       "executable": false
     },
     "src/features/services/history.ts": {
-      "sha256": "2bdb7dc654ea1a77b5cf9cbe405d212be4b26a0ce7a2f964666625cd44027464",
+      "sha256": "fc5535a1dda427df5e444fa4798a69a8fbbecb2991087bd450d1a8260200b208",
       "executable": false
     },
     "src/features/services/incidents.ts": {
-      "sha256": "3a6de107468d8c3a47de464085d98cce6a7bb3781a0701e7be70349808614ec0",
+      "sha256": "c980677da37055cf3ab0cc08d32c915f6915c9dcbac73a9ead706756f4917106",
       "executable": false
     },
     "src/features/services/index.ts": {
-      "sha256": "e1d0d2c85381e7f8a35286e8cb96c91e580ded55e3347c23e2c8620ef1fe8675",
+      "sha256": "6d9e049d44f0a5d2c14ec399943f92357ac55521ea885f3e9a9684812ef2941d",
       "executable": false
     },
     "src/features/services/intake.ts": {
@@ -2808,7 +2808,7 @@
       "executable": false
     },
     "src/features/services/integrations.ts": {
-      "sha256": "9a029df557ae8fe52bb87e2d772709d3ed7dfdbdd97b3dba7a17d01631a77a1a",
+      "sha256": "dbf12ef8cb3812ed7fab5280d1aa74fe608068dc66ed745dd9bd46da730fbcb7",
       "executable": false
     },
     "src/features/services/monitoring-source.ts": {
@@ -6036,7 +6036,7 @@
       "executable": false
     },
     "src/ui/change-review.tsx": {
-      "sha256": "28ce544eb057554ee5780c440a21fbce2ce500e562c9a82d8ecd2f0fcf670265",
+      "sha256": "a2b1de6ca89836b794bb2a803b8d9833714e73766e4bbb258e7abe39ee033458",
       "executable": false
     },
     "src/ui/change-templates.tsx": {
@@ -6092,7 +6092,7 @@
       "executable": false
     },
     "src/ui/forms.tsx": {
-      "sha256": "71df78faa8d385c62c3fa61ed227c037f7fe699269c9b4e5524cb318ab22d332",
+      "sha256": "a4ce124362bb27e2bc99c16fa91a3c0f326623fd81c2a32ce878a1ffc2939a16",
       "executable": false
     },
     "src/ui/fulfilment-decisions.tsx": {
@@ -6324,7 +6324,7 @@
       "executable": false
     },
     "src/ui/setup-change.tsx": {
-      "sha256": "3f3c273480d88b2f817ececcba6d50e32f0dc399498fe94ede0d01afa649e731",
+      "sha256": "51c3db3ab306b481ee8ff40e65074f94a88b42aa205f3e194cef088d0833e19b",
       "executable": false
     },
     "src/ui/setup-permissions.ts": {
@@ -6860,7 +6860,7 @@
       "executable": false
     },
     "tests/services/integration.mjs": {
-      "sha256": "6a2191cb6e1b6aaa4da6e2335f13d69567dccdf7dec5ee45ff12d7f61d304057",
+      "sha256": "7a5ff7ec957144c689eaca2bea5b6e968769496ec0e1d89bc0ca9f80a632da04",
       "executable": false
     },
     "tests/services/kpi-cases.mjs": {
@@ -7004,7 +7004,7 @@
       "executable": false
     },
     "tests/ui/connected-change.mjs": {
-      "sha256": "51dd54ad85fb50edd0d15922eb5eaaf93dfd04ee93a5c434900af9691990ca20",
+      "sha256": "71ae5f9f188d8b69c311fae28d989260eae9801d069e077f0995301811b45836",
       "executable": false
     },
     "tests/ui/connected-frontier.mjs": {
@@ -7168,7 +7168,7 @@
       "executable": false
     },
     "tests/ui/setup-change-checks.mjs": {
-      "sha256": "c18360f59cf67a39b2c077dbc1006f01bfce2b1f20121ce794fff4c84b50fc86",
+      "sha256": "ad56d97c6097a05b5e8988dd8f7ba232207f2dd4e31a97edf759d2dc2edff7db",
       "executable": false
     },
     "tests/ui/setup-fixtures.mjs": {

@@ -211,6 +211,7 @@ export async function postImplementationReview(env) {
     assert.equal((await close(409)).error.code, 'change_health_unready', 'One recovery event cannot prove the window');
     await new Promise(resolve => setTimeout(resolve, Math.max(0, recoveredAt + observationWindowMs - Date.now())));
     assert.equal(await send('recovery', healthyId, Date.now()), 'healthy');
+    assert.equal((await close(409)).error.code, 'change_health_unready', 'The linked incident needs its recorded recovery');
     await api('/services/process-due', {});
     const recovered = await api('/incidents/' + incident.id);
     const deploymentWrites = async () => (await (await fetch(base + '/__fixture/evidence')).json()).calls.filter(call => call.kind === 'deployment-write').length;

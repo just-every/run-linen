@@ -1,4 +1,4 @@
-import { closeChangeReview } from './change-health';
+import { closeChangeReview, presentChangeReview } from './change-health';
 import { registerDevelopmentRoutes } from './development-bindings';
 import { reviewChangeCause } from './change-causes';
 import { monitoringBinding, monitoringSignature } from './monitoring-source';
@@ -49,6 +49,7 @@ async function presentRecord(env: Env, p: Principal, r: ServiceRecord) {
     // Cohort messages are read only through their membership and source gates.
     const { employeeNotices: _notices, ...data } = r.data;
     r = { ...r, data };
+    if(r.kind==='change')r=await presentChangeReview(env.DB,p,r);
     if(r.kind==='change'&&r.data.changeType==='standard') {
         try {await assertCatalogApproval(env.DB,p,r);return {...r,data:{...r.data,catalogApprovalStatus:'retained'}};}
         catch(error) {if(!(error instanceof ApiError)||![403,404,409].includes(error.status))throw error;return {...r,data:{...r.data,catalogApprovalStatus:'unavailable'}};}
@@ -131,7 +132,7 @@ export function registerServiceRoutes(app: Hono<AppEnv>) {
     app.patch('/changes/:id', async (c) => { const p = requireRole(c, 'owner', 'operator'); return c.json(await editChange(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'change'), await jsonBody(c))); });
     app.post('/changes/:id/grants', async c => { const p=requireRole(c,'owner','operator'); return c.json(await bindChangeGrants(c.env.DB,p,await getService(c.env.DB,p,c.req.param('id'),'change'),await jsonBody(c))); });
     app.post('/changes/:id/authorize', async (c) => { const p = requireRole(c, 'owner', 'approver'); return c.json(await authorizeChange(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'change'), await jsonBody(c))); });
-    app.post('/changes/:id/dispatch', async (c) => { const p = requireRole(c, 'owner', 'operator'); return c.json(await dispatchChange(c.env, p, await getService(c.env.DB, p, c.req.param('id'), 'change'), await jsonBody(c))); });
+    app.post('/changes/:id/dispatch', async (c) => { const p = requireRole(c, 'owner', 'operator'); const r = await dispatchChange(c.env, p, await getService(c.env.DB, p, c.req.param('id'), 'change'), await jsonBody(c)); return c.json(await presentChangeReview(c.env.DB,p,r)); });
     app.post('/changes/:id/review',async c=>{const p=requireRole(c,'owner','operator');return c.json(await closeChangeReview(c.env.DB,p,await getService(c.env.DB,p,c.req.param('id'),'change'),await jsonBody(c)));});
     app.post('/changes/:id/verify', async (c) => { const p = requireRole(c, 'owner', 'operator'); return c.json(await verifyChange(c.env, p, await getService(c.env.DB, p, c.req.param('id'), 'change'), await jsonBody(c))); });
     app.post('/suppliers', async (c) => c.json(await newSupplier(c.env.DB, requireRole(c, 'owner', 'operator'), await jsonBody(c)), 201));
@@ -155,8 +156,13 @@ export function registerServiceRoutes(app: Hono<AppEnv>) {
     app.get('/service-reports', async (c) => { requireRole(c, 'owner', 'operator', 'auditor'); return c.json(await serviceReport(c.env.DB, c.get('principal'), c.req.query('start') || new Date(Date.now() - 2592000000).toISOString(), c.req.query('end') || now())); });
     app.post('/services/process-due', async (c) => c.json(await processDueServices(c.env, requireRole(c, 'owner', 'operator'))));
     app.post('/service-notifications/:id/reconcile', async (c) => c.json(await reconcileNotification(c.env, requireRole(c, 'owner', 'operator'), c.req.param('id'))));
-    app.get('/service-history/:id', async (c) => { const p = c.get('principal'); const record = await getService(c.env.DB, p, c.req.param('id')); if (!staff(p) && !p.roles.includes('auditor'))
-        return c.json({items:[]}); await audit(c, 'service-history-read', record.id); return c.json(await serviceHistory(c.env,p,record)); });
+    app.get('/service-history/:id', async (c) => {
+        const p = c.get('principal'), record = await getService(c.env.DB, p, c.req.param('id'));
+        if (!staff(p) && !p.roles.includes('auditor')) return c.json({items:[]});
+        await audit(c, 'service-history-read', record.id);
+        const hideReviewEvidence = record.kind === 'change' && await presentChangeReview(c.env.DB,p,record) !== record;
+        return c.json(await serviceHistory(c.env,p,record,hideReviewEvidence));
+    });
     app.get('/service-notifications', async (c) => {
         const p = requireRole(c, 'owner', 'operator');
         const rows = await c.env.DB.prepare('SELECT id,record_id,recipient_id,kind,state,attempts,next_at,error,provider_ref FROM svc_outbox WHERE workspace_id=? ORDER BY next_at DESC LIMIT 200').bind(p.workspaceId).all<any>();

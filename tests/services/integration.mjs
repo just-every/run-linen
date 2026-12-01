@@ -187,12 +187,47 @@ watched=(await verifyWatched()).body;assert.equal(watched.data.state,'verified')
 await signedHealth('synthetic-linen-5158','trigger');assert.equal((await verifyWatched()).body.error.code,'change_health_unready','Red check refuses success');
 await signedHealth('synthetic-linen-5161');await new Promise(resolve=>setTimeout(resolve,25));await signedHealth('synthetic-linen-5162');
 watched=(await verifyWatched()).body;assert.equal(watched.data.state,'verified');
+const reviewPath = '/changes/' + watched.id;
+const reviewInput = { revision: watched.revision, summary: 'synthetic-linen-5163' };
+const restricted = await ok('POST', '/incidents', {
+  title: 'Private follow-up', serviceId: healthService.id, impact: 'Synthetic', cohorts: ['a'], visibility: 'restricted',
+});
+const linkedCause = JSON.stringify([{ changeId: watched.id, implementationRevision: watched.data.implementationRevision, state: 'rejected' }]);
+const setLinkedCause = value => db.prepare("UPDATE svc_records SET data_json=json_set(data_json,'$.suspectedChanges',json(?)) WHERE id=?")
+  .bind(value, restricted.id).run();
+await setLinkedCause(linkedCause);
+assert.equal((await call('GET', '/incidents/' + restricted.id, undefined, 'operator')).status, 404);
+assert.equal((await call('POST', reviewPath + '/review', reviewInput, 'operator')).body.error.code, 'change_review_unready');
+await setLinkedCause('[]');
+await db.prepare(`CREATE TRIGGER synthetic_linen_incident_race AFTER UPDATE ON svc_records WHEN NEW.id='${watched.id}' BEGIN
+  UPDATE svc_records SET data_json=json_set(data_json,'$.suspectedChanges',json('${linkedCause}')) WHERE id='${restricted.id}';
+END`).run();
+assert.equal((await call('POST', reviewPath + '/review', reviewInput)).body.error.code, 'change_health_unready', 'A new linked incident rolls back closure even after its cause was reviewed');
+assert.equal((await ok('GET', reviewPath)).revision, watched.revision);
+assert.equal((await ok('GET', reviewPath)).data.postImplementationReview, undefined);
+assert.deepEqual((await ok('GET', '/incidents/' + restricted.id)).data.suspectedChanges, []);
+await db.prepare('DROP TRIGGER synthetic_linen_incident_race').run();
 const reviewed=await ok('POST',`/changes/${watched.id}/review`,{revision:watched.revision,summary:'synthetic-linen-5163'});
 assert.equal(reviewed.data.reviewState,'closed');assert.equal(reviewed.data.postImplementationReview.outcome,'successful');assert.deepEqual(reviewed.data.postImplementationReview.incidentIds,[]);assert.equal(reviewed.data.postImplementationReview.backoutOutcome,'not-attempted');assert.ok(reviewed.data.healthEvidence.checks[0].eventIds.includes('synthetic-linen-5162'));
 assert.equal((await ok('POST',`/changes/${watched.id}/review`,{revision:reviewed.revision,summary:'synthetic-linen-5163'})).revision,reviewed.revision,'Review replay preserves the same closed record');
 assert.equal((await call('PATCH',`/changes/${watched.id}`,{revision:reviewed.revision,title:'synthetic-linen-5164'})).body.error.code,'change_review_closed','Closed review cannot be silently amended');
 assert.equal((await call('POST',`/changes/${watched.id}/verify`,{revision:reviewed.revision,invocationId:watched.data.invocations.at(-1).id},'operator')).body.error.code,'change_review_closed','Closed review evidence cannot be silently replaced');assert.ok(reviewed.data.postImplementationReview.healthEvidence.checks.length);
 assert.equal((await call('POST',`/changes/${watched.id}/grants`,{revision:reviewed.revision,grantReferences:healthGrants},'operator')).body.error.code,'change_review_closed','Closed review cannot acquire another effect binding');
+await db.prepare(`INSERT INTO svc_records SELECT 'scoped-review',workspace_id,kind,owner_id,visibility,participants_json,data_json,revision,created_at,updated_at FROM svc_records WHERE id=?`).bind(reviewed.id).run();
+await db.prepare(`UPDATE svc_records SET data_json=json_set(data_json,'$.reviewState',NULL,'$.postImplementationReview',NULL) WHERE id='scoped-review'`).run();
+await setLinkedCause(linkedCause.replace(watched.id, 'scoped-review'));
+const scoped = await ok('POST', '/changes/scoped-review/review', { ...reviewInput, revision: reviewed.revision });
+assert.deepEqual(scoped.data.postImplementationReview.incidentIds, [restricted.id]);
+assert.equal((await ok('GET', '/changes/scoped-review', undefined, 'operator')).data.postImplementationReview, undefined);
+assert.equal((await ok('GET', '/changes', undefined, 'operator')).items.find(item => item.id === scoped.id).data.postImplementationReview, undefined);
+const scopedHistory = await ok('GET', '/service-history/' + scoped.id, undefined, 'operator');
+assert.ok(!JSON.stringify(scopedHistory).includes(restricted.id));
+assert.ok(!JSON.stringify(scopedHistory).includes(reviewInput.summary));
+assert.equal((await call('POST', '/changes/scoped-review/review', reviewInput, 'operator')).body.error.code, 'change_review_unready', 'Replay cannot reveal a restricted review');
+assert.equal((await call('GET', '/changes/scoped-review', undefined, 'owner', 'development')).status, 404);
+const oldDispatch = scoped.data.invocations[0];
+const replayedDispatch = await ok('POST', '/changes/scoped-review/dispatch', { phase: oldDispatch.phase, idempotencyKey: oldDispatch.idempotencyKey }, 'operator');
+assert.equal(replayedDispatch.data.postImplementationReview, undefined);
 assert.equal((await ok('POST','/fixture/state',{})).writes,6,'Exactly two additional admitted deployment writes for the watched release');
 console.log('PASS CHANGE-005 watching-check configuration, signed continuous-health gate, unknown, red and short-window refusals transactional monitor race and evidenced PIR closure');
 await emergencyBypassChecks({ok,call,db,implementation,createHash});
@@ -202,6 +237,14 @@ await db.prepare("UPDATE workspace_settings SET settings_json='{\"executionHeld\
 const exported=await db.prepare('SELECT * FROM svc_records WHERE id=?').bind(change.id).first();
 const restored=await ok('POST','/fixture/restore',{table:'svc_records',row:{...exported,id:'restored-change'},sourceId:'archive',sourceKey:change.id});assert.equal(restored.inert,true);
 const imported=await ok('GET','/changes/restored-change');assert.equal(imported.data.state,'imported-review');assert.equal(imported.data.authorizations.length,0);assert.ok(imported.data.priorAuthorizations.length);
+const reviewedRow = await db.prepare('SELECT * FROM svc_records WHERE id=?').bind(scoped.id).first();
+await ok('POST', '/fixture/restore', { table:'svc_records', row:{ ...reviewedRow, id:'restored-review' }, sourceId:'archive', sourceKey:scoped.id });
+const restoredReview = await ok('GET', '/changes/restored-review');
+assert.equal(restoredReview.data.state, 'imported-review');
+assert.equal(restoredReview.data.reviewState, 'closed');
+assert.deepEqual(restoredReview.data.postImplementationReview, scoped.data.postImplementationReview);
+assert.deepEqual(restoredReview.data.monitorIds, scoped.data.monitorIds);
+assert.equal(restoredReview.data.observationWindowMs, scoped.data.observationWindowMs);
 const releaseRow=await db.prepare('SELECT * FROM svc_records WHERE id=?').bind(releaseId).first();await ok('POST','/fixture/restore',{table:'svc_records',row:{...releaseRow,id:'restored-release'},sourceId:'archive',sourceKey:releaseId});
 const restoredRelease=await ok('GET','/releases/restored-release');assert.equal(restoredRelease.data.state,'imported-review');assert.equal(restoredRelease.data.decisions.length,0,'CHANGE-007 a restored go/no-go is history, never live deployment authority');
 const erased=await ok('POST','/fixture/erase',{userId:'operator',reason:'Authorised fixture erasure'});assert.ok(erased.erasedRecords>0);

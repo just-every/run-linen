@@ -33,7 +33,7 @@ export function NewChange({ onSaved, templateMode = false, templateRecord }: {
     ...(!templateMode?[{ name: "emergency", label: "Emergency change", type: "checkbox" as const, hint: "Uses the ECAB decision path. A current owner must record the reason to schedule inside a freeze. Execution requires separate grants." },
       { name: "emergencyReason", label: "Emergency reason", type: "textarea" as const }]:[]),
     { name: "title", label: templateMode?"Template name":"Intended change", required: true, value:d?.title },
-    { name: "service", label: "Affected service", type: "select", required: true, value:d?.services?.[0], options: services.data?.items.map(s => ({ value: s.id, label: text(s.data.name) })), onChange: setServiceId },
+    { name: "service", label: "Affected service", type: "select", required: true, value: serviceId, options: services.data?.items.map(s => ({ value: s.id, label: text(s.data.name) })), onChange: setServiceId },
     { name: "risk", label: "Risk and uncertainty", type: "textarea", required: true, value:d?.risk },
     ...(!templateMode?Object.entries(riskQuestions).map(([name,label])=>({name,label,type:'checkbox' as const,value:d?.riskAnswers?.[name]??false})):[]),
     { name: "impact", label: "Impact on the business", type: "textarea", required: true, value:d?.impact },
@@ -65,7 +65,7 @@ export function NewChange({ onSaved, templateMode = false, templateRecord }: {
         verifierConnectionRevision: verifier.revision, target: f.get("target"), beneficiaryId: v.beneficiary, payload: { release: v.release } };
       const result = await mutation.mutate<RecordValue>(templateMode?(templateRecord?`/change-templates/${templateRecord.id}`:'/change-templates'):"/changes", {
         title: v.title, emergency: v.emergency, emergencyReason: v.emergencyReason, risk: v.risk, impact: v.impact, services: affectedServices, cohorts: v.cohorts, canaryCohorts: v.canaryCohorts,
-        ...(templateMode?{active:v.active,...(templateRecord?{revision:templateRecord.revision}:{})}:{window: { start: v.windowStart, end: v.windowEnd }}), dependencies: [], participants: [], visibility: "operators",
+        ...(templateMode?{active:v.active,...(templateRecord?{revision:templateRecord.revision}:{})}:{window: { start: v.windowStart, end: v.windowEnd }}), dependencies: d?.dependencies ?? [], participants: [], visibility: "operators",
         implementationPlan:v.implementationPlan,testPlan:v.testPlan,backoutPlan:v.backoutPlan,
         ...(templateMode?{}:{riskAnswers:Object.fromEntries(Object.keys(riskQuestions).map(name=>[name,Boolean(v[name])]))}),
         ...monitoring, implementation, compensation: { ...implementation, payload: { release: v.compensationRelease } },
@@ -84,11 +84,13 @@ export function NewChange({ onSaved, templateMode = false, templateRecord }: {
     {serviceId && (monitors.data ? <Fields key={serviceId} fields={monitoringFields} />
       : monitors.error ? <ErrorNotice error={monitors.error} retry={monitors.refresh} /> : <Loading label="Reading watching checks…" />)}
     <label>Deployment connection<select required value={connectionId} onChange={e => setConnectionId(e.target.value)}><option value="">Choose a checked connection…</option>{deployment.map(c => <option key={text(c.id)} value={text(c.id)}>{text(c.name)}</option>)}</select></label>
-    <label>Deployment target<select name="target" key={connectionId} defaultValue={d?.implementation?.target||''} required><option value="">Choose a permitted target…</option>{targets.map(t => <option key={t}>{t}</option>)}</select></label>
-    <label>Workflow verifier<select name="verifier" defaultValue={d?.implementation?.verifierConnectionId||''} required><option value="">Choose a checked independent verifier…</option>{verifiers.map(c => <option key={text(c.id)} value={text(c.id)}>{text(c.name)}</option>)}</select></label>
+    {connections.data && <>
+      <label>Deployment target<select name="target" key={connectionId} defaultValue={d?.implementation?.target||''} required><option value="">Choose a permitted target…</option>{targets.map(t => <option key={t}>{t}</option>)}</select></label>
+      <label>Workflow verifier<select name="verifier" defaultValue={d?.implementation?.verifierConnectionId||''} required><option value="">Choose a checked independent verifier…</option>{verifiers.map(c => <option key={text(c.id)} value={text(c.id)}>{text(c.name)}</option>)}</select></label>
+    </>}
     <Notice>{templateMode?'Saving creates a version that needs owner preapproval for new requests. Existing unchanged changes retain their recorded approval until explicitly withdrawn.':'Saving pins these current connection versions in the implementation and compensation draft. Later connection changes require a new implementation review; approval never silently updates a pin.'}</Notice>
     </>}
     <ErrorNotice error={error ?? mutation.error ?? connections.error ?? services.error ?? templates.error} />
-    <button className="action primary" disabled={mutation.pending || (!chosen && !monitors.data)}>{templateMode?'Save template version':'Save change draft'}</button>
+    <button className="action primary" disabled={mutation.pending || (!chosen && (!connections.data || !monitors.data))}>{templateMode?'Save template version':'Save change draft'}</button>
   </form></details>;
 }
