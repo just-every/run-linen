@@ -65,7 +65,7 @@ async function review<Parsed extends ParsedTickets>(c:Context<AppEnv>, body:Reco
 function report(plan: Awaited<ReturnType<typeof planD1Import>>, freshserviceTickets?: ParsedExport['tickets']) {
   const records = plan.entries.map(entry => {
     const sourceId = entry.source.sourceId;
-    const attachments = entry.effects.length ? freshserviceTickets.get(sourceId)?.attachments ?? [] : [];
+    const attachments = entry.effects.length ? freshserviceTickets?.get(sourceId)?.attachments ?? [] : [];
     return {sourceId, targets:entry.effects.map(e=>({kind:e.targetKind,id:e.targetId})), omissions:entry.unmapped, rejection:entry.rejection,
       ...(freshserviceTickets ? {attachments:attachments.map(({base64,...metadata}) => metadata)} : {}) };
   });
