@@ -30,6 +30,8 @@ const kindLabels: Record<string, string> = {
   "access.grant": "Access grant",
   "access.revoke": "Access removal",
   "device.deliver": "Device delivery",
+  "device.pickup": "Pick up replacement laptop",
+  "device.swap_return": "Return old laptop",
   "device.return": "Device return",
   okta: "Okta identity & applications",
   "okta.group.add": "Add Okta group member",

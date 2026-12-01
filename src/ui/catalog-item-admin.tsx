@@ -65,5 +65,7 @@ export function CatalogItemCreate({ members, onSaved }: { members: { id: string;
       { name: 'target', label: 'Reviewed target or service name', required: true, hint: 'The exact access, license, device model or service this item delivers.' },
       { name: 'ownerId', label: 'Fulfilment owner', type: 'select', required: true, options: members.filter(m => m.active).map(m => ({ value: m.id, label: m.name })) },
       { name: 'requiresManager', label: 'Require existing manager approval', type: 'checkbox' },
+      { name: 'deskPickupSwap', label: 'Desk-pickup laptop swap', type: 'checkbox',
+        hint: 'For hardware replacements. Requires the employee’s manager to approve before the service team records pickup and opens a return duty.' },
     ]} />;
 }

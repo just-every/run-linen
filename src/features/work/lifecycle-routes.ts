@@ -4,7 +4,7 @@ import { registerAssetFinancialRoutes } from './asset-financials';
 import { registerAssetAuditRoutes } from './asset-audits';
 import { registerStockRoutes } from './stock';
 import { registerAssetContractRoutes } from "./asset-contracts";
-import { assetHistory } from "./assets";
+import { assetHistory, openSwapReturn } from "./assets";
 import { lifecycleEvidencePack } from "./lifecycle-evidence";
 import { reviewPersonBinding } from './person-binding';
 import { currentWorkPrincipal } from "./identity";
@@ -73,7 +73,8 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
     return c.json({
       items: (
         await c.env.DB.prepare(
-          "SELECT * FROM work_assets WHERE workspace_id=? ORDER BY serial",
+          `SELECT *, ${openSwapReturn('work_assets.workspace_id','work_assets.id')} AS swap_return_open
+           FROM work_assets WHERE workspace_id=? ORDER BY serial`,
         )
           .bind(ctx.principal.workspaceId)
           .all()

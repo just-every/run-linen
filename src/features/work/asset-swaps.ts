@@ -57,7 +57,7 @@ export async function listAssetSwaps(ctx: WorkContext) {
       const receipt = returned.receipt_history && returned.receipt_actor && returned.receipt_id
         ? await readHistoryEvent(ctx,'work.asset_custody_changed',returned.receipt_history,returned.receipt_actor,returned.receipt_id) : null;
       return {id:pickup.id,workId:pickup.work_id,title:pickup.title,revision:pickup.revision,
-        returnDuty:{serial:returned.serial,replacementSerial:returned.replacement_serial,revision:returned.revision,
+        returnDuty:{assetId:returned.target,serial:returned.serial,replacementSerial:returned.replacement_serial,revision:returned.revision,
           state:returned.state,assetState:returned.asset_state,reason:receipt?.changes.find(c=>c.field==='evidence')?.after,
           canWriteOff:ctx.principal.roles.includes('owner') && returnCanBeWrittenOff(returned)}};
     }
@@ -81,7 +81,7 @@ export async function recordSwapPickup(ctx: WorkContext, pickupId: string, input
   await currentWorkPrincipal(ctx);
   permit(ctx,['owner','operator']);
   const pickup=await pickupDuty(ctx,pickupId), work=await getWork(ctx,pickup.work_id);
-  const approval = await approvalGuard(ctx,work.id,pickup.catalog_id);
+  const approval = await approvalGuard(ctx,work.id,pickup.catalog_id,true);
   const problem = await pickupProblem(ctx,pickup,work.state);
   if (problem) throw new ApiError(409,'pickup_not_ready',problem);
   if (input.revision!==pickup.revision) throw new ApiError(409,'revision_conflict','Pickup changed; reload before recording it');
@@ -104,12 +104,14 @@ export async function recordSwapPickup(ctx: WorkContext, pickupId: string, input
     db.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN
       EXISTS(SELECT 1 FROM memberships m,json_each(m.roles_json) r WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND r.value IN ('owner','operator'))
       AND EXISTS(SELECT 1 FROM work_obligations WHERE workspace_id=? AND id=? AND revision=? AND state IN ('pending','blocked'))
+      AND EXISTS(SELECT 1 FROM work_fulfilments WHERE workspace_id=? AND work_id=? AND catalog_id=?
+        AND (expires_at IS NULL OR expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')))
       AND EXISTS(SELECT 1 FROM work_assets WHERE workspace_id=? AND id=? AND revision=? AND person_id=?)
       AND EXISTS(SELECT 1 FROM work_assets WHERE workspace_id=? AND id=? AND revision=? AND person_id IS NULL)
       AND NOT ${openSwapReturn('?','?')} AND NOT ${openSwapReturn('?','?')}
       AND EXISTS(SELECT 1 FROM work_people WHERE workspace_id=? AND id=? AND revision=? AND member_id=? AND binding_id=? AND active=1 AND merged_into IS NULL)
       AND ${admission.sql} THEN 1 ELSE 0 END)`)
-      .bind(guard,w,ctx.principal.userId,w,pickup.id,pickup.revision,w,old.id,old.revision,person.id,
+      .bind(guard,w,ctx.principal.userId,w,pickup.id,pickup.revision,w,work.id,pickup.catalog_id,w,old.id,old.revision,person.id,
         w,replacement.id,replacement.revision,w,old.id,w,replacement.id,w,person.id,person.revision,pickup.beneficiary_id,person.binding_id,...admission.bindings),
     ...custodyChangeStatements(ctx,replacement,{command:'desk_pickup',state:'received',person:person.id,evidence,at,eventId}),
     db.prepare(`UPDATE work_obligations SET state='verified',revision=revision+1,last_error=NULL,

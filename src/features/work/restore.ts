@@ -169,8 +169,8 @@ export async function restoreAdoptionRecord(
     // Activity evidence is portable; a source browser's live timer authority is not.
     row.state='completed'; row.last_seen_at=null; row.sequence=Number(row.sequence||0)+1;
   }
-  // A team task has no source operation to reconcile; its done or waived record travels with the request.
-  if (input.table === "work_obligations" && !["verified", "done", "waived"].includes(String(row.state)) && row.kind !== "task.manual") {
+  // Team tasks and desk swaps are local duties without source operations to reconcile.
+  if (input.table === "work_obligations" && !["verified", "done", "waived"].includes(String(row.state)) && !['task.manual','device.pickup','device.swap_return'].includes(String(row.kind))) {
     row.state = "blocked";
     row.last_error = `Restored held obligation; reconcile source operation ${row.operation_id || "none"} before resuming`;
     row.operation_id = null;
