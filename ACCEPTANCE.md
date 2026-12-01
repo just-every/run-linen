@@ -758,8 +758,8 @@ Core · target · **partial** · Cites BASE-OPS-004
 4. A request with no free seat waits without installing.
 5. A request for Visio on a Mac is refused at request time with the reason.
 
-**Evidence.** `src/features/work/requests.ts`, `src/features/work/software-seat-waitlist.ts`, `src/features/work/progress.ts`, `tests/work/software-seat-waitlist-cases.mjs` (run by `tests/work/amend-manager-runtime.mjs`), `src/features/execution/verification.ts`
-**Gap.** The native catalog capacity test covers the portal wait, reservation of an unused released seat in request order, and the execution hold. The capacity source is the catalog item's configured pool. Software still uses an access grant; MDM app binding, install-group assignment, installed-inventory verification, the deployment failure task and lease uninstall remain missing.
+**Evidence.** `src/features/work/requests.ts`, `src/features/work/software-seat-waitlist.ts`, `src/features/work/progress.ts`, `tests/work/software-seat-waitlist-cases.mjs` (run by `tests/work/amend-manager-runtime.mjs`), `tests/ui/software-seat-waitlist-journey.mjs` (run by `tests/ui/browser.mjs`), `src/features/execution/verification.ts`
+**Gap.** The local checks cover the portal wait, reservation of an unused released seat in request order, and the execution hold. The capacity source is the catalog item's configured pool. Software still uses an access grant; MDM app binding, install-group assignment, installed-inventory verification, the deployment failure task and lease uninstall remain missing.
 
 #### CATALOG-012 — Software leases and removal
 

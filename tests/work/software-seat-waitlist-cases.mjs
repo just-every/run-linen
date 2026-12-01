@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 /** CATALOG-005 through the catalog, conversation, approval, work and execution routes. */
 export async function softwareSeatWaitlistChecks({ ok, api, db, future }) {
   const target = 'waitlist-editor';
+  const team = await ok('/work-groups', { name: 'Editor support' });
   const catalog = await ok('/catalog', {
     name: 'Editor license', kind: 'software', target, ownerId: 'owner', capacity: 1, requiresManager: true,
+    tasks: [{ key: 'follow-up', title: 'Follow up on the editor', groupId: team.id, after: ['automated'], dueHours: 24 }],
   });
   const requester = 'employee';
   const manager = (await db.prepare("SELECT manager_id FROM work_people WHERE member_id=? AND workspace_id='w'")
@@ -75,6 +77,7 @@ export async function softwareSeatWaitlistChecks({ ok, api, db, future }) {
     assert.equal(listed.progress.find(p => p.title === item.title).state, 'waiting_for_a_license');
   }
   assert.ok((await progress(unapproved)).happened.includes('manager’s decision'));
+  assert.equal((await duty(unapproved)).last_error, 'Current scoped manager approval is required');
   assert.equal((await api(`/work/${first.id}/conversation`, undefined, 'owner', 'other')).status, 404);
   for (const [index, work] of [first, second].entries()) {
     const plan = await ok('/plans', {
@@ -108,5 +111,46 @@ export async function softwareSeatWaitlistChecks({ ok, api, db, future }) {
   assert.deepEqual(await reservations(), [first.id], 'cancellation after a provider effect cannot free a seat');
   assert.deepEqual(await operations(), [first.id]);
   assert.equal((await progress(second)).happened, 'Waiting for a license');
+
+  const responsibilities = async work => (await ok(`/work/${work.id}/obligations`)).items;
+  const completeFollowUp = async work => {
+    const task = (await responsibilities(work)).find(row => row.kind === 'task.manual');
+    return api(`/work/${work.id}/tasks/${task.id}/complete`, { revision: task.revision });
+  };
+  const waive = async work => {
+    const { id, revision } = await duty(work);
+    await ok(`/work/${work.id}/obligations/${id}/waive`, { revision, reason: 'Editor provided separately' });
+  };
+  assert.equal((await completeFollowUp(second)).value.code, 'task_not_ready');
+  await waive(second);
+  assert.equal((await progress(second)).state, 'waived');
+  assert.equal((await completeFollowUp(second)).status, 200, 'waiving software lets its dependent team task proceed without a seat');
+  assert.deepEqual(await reservations(), [first.id], 'waiving a waiting request does not release another request’s seat');
+
+  const spareCatalog = await ok('/catalog', {
+    name: 'Second editor license', kind: 'software', target: 'waitlist-editor-spare', ownerId: 'owner', capacity: 1, requiresManager: true,
+  });
+  const submitSpare = async title => {
+    const work = await ok('/work', { title, body: title, deduplicationKey: title }, requester);
+    await ok(`/work/${work.id}/fulfilment`, {
+      catalogId: spareCatalog.id, beneficiaryId: requester, purpose: title, expiresAt: future(3600000),
+    }, requester);
+    await ok('/grants', {
+      id: `waitlist-spare-${work.id}`, principalId: 'owner', action: 'license.add', actionVersion: 1, target: 'waitlist-editor-spare',
+      beneficiaryId: 'provider-employee-distinct', localBeneficiaryId: requester, connectionId: 'graph',
+      verifierConnectionId: 'probe', validFrom: future(-60000), validUntil: future(86400000), maxUses: 10,
+      conditions: { workId: work.id },
+    }, manager);
+    return work;
+  };
+  const unused = await submitSpare('Approved by a standing grant');
+  assert.equal((await duty(unused)).state, 'pending', 'a manager’s standing grant reserves a free seat immediately');
+  const next = await submitSpare('Waiting for the unused seat');
+  assert.equal((await progress(next)).happened, 'Waiting for a license');
+  await waive(unused);
+  await process();
+  const activeSpare = (await db.prepare(`SELECT work_id FROM work_catalog_reservations
+    WHERE workspace_id='w' AND catalog_id=? AND released_at IS NULL`).bind(spareCatalog.id).all()).results;
+  assert.deepEqual(activeSpare, [{ work_id: next.id }], 'waiving an unused reserved seat advances the next request');
   console.log('PASS CATALOG-005 software seat waitlist: portal status, safe FIFO release, execution gate and retries');
 }

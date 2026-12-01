@@ -32,7 +32,7 @@ export async function reserveSoftwareSeats(ctx: WorkContext, catalogId: string |
     }>()).results;
 
   for (const candidate of candidates) {
-    const gate = await checkFulfilmentReadiness(ctx, candidate, candidate.catalog_id, true);
+    const gate = await checkFulfilmentReadiness(ctx, candidate, candidate.catalog_id, 'allocation');
     if (!gate.ready) continue;
     const at = now();
     await db.batch([

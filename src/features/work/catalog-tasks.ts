@@ -6,7 +6,7 @@ import { ApiError, id, now } from '../../platform/http';
 import { currentWorkPrincipal } from './identity';
 import { getWork, permit, type WorkContext } from './core';
 import { groupMember } from './desk-groups';
-import { checkFulfilmentReadiness, getFulfilmentReadiness, waitingForLicense } from './fulfilment-readiness';
+import { checkFulfilmentReadiness, waitingForLicense } from './fulfilment-readiness';
 import { softwareDutyMatch, softwareSeatHasExecution } from './software-seat-waitlist';
 import { normalizeTaskPlan, type CatalogTask } from './catalog-task-plan';
 import { mayDoTask } from './lifecycle-tasks';
@@ -70,7 +70,7 @@ export async function completeTask(ctx: WorkContext, workId: string, obligationI
     throw new ApiError(403, 'task_team_only', "Only a member of the task's team, or the workspace owner, completes it");
   if (!Number.isInteger(input.revision)) throw new ApiError(422, 'revision', 'Current task revision required');
   if (row.state !== 'pending') throw new ApiError(409, 'task_not_open', 'This task is already done, waived or cancelled');
-  const gate = await getFulfilmentReadiness(ctx, workId, row.catalog_id);
+  const gate = await checkFulfilmentReadiness(ctx, work, row.catalog_id, 'team-task');
   if (!gate.ready) throw new ApiError(409, 'task_not_ready', `The request is not ready for this task: ${gate.reason}`);
   const w = ctx.principal.workspaceId, t = now();
   const [result] = await departmentWorkBatch(ctx,work,[ctx.env.DB.prepare(`UPDATE work_obligations SET state='done',completed_by=?,completed_at=?,revision=revision+1
@@ -97,7 +97,8 @@ export async function waiveObligation(ctx: WorkContext, workId: string, obligati
   if (!waivable(row)) throw new ApiError(409, 'not_waivable', 'A responsibility with an applied or uncertain effect must be reconciled, not waived');
   const w = ctx.principal.workspaceId, t = now();
   const [result] = await departmentWorkBatch(ctx,work,[ctx.env.DB.prepare(`UPDATE work_obligations SET state='waived',waived_by=?,waived_at=?,revision=revision+1
-    WHERE workspace_id=? AND id=? AND revision=? AND state IN ('pending','blocked','failed')`).bind(ctx.principal.userId, t, w, obligationId, input.revision),
+    WHERE workspace_id=? AND id=? AND revision=? AND state=? AND operation_id IS ?`)
+    .bind(ctx.principal.userId, t, w, obligationId, input.revision, row.state, row.operation_id),
     obligationHistory(ctx,row,'work.obligation_waived',{state:row.state,waivedBy:row.waived_by??null,waivedAt:row.waived_at??null,revision:row.revision,reason:null},{state:'waived',waivedBy:ctx.principal.userId,waivedAt:t,revision:Number(input.revision)+1,reason:input.reason.trim()},t),
     ctx.env.DB.prepare(`UPDATE work_catalog_reservations AS r SET released_at=? WHERE r.workspace_id=? AND r.work_id=? AND r.released_at IS NULL AND changes()=1
       AND EXISTS(SELECT 1 FROM work_catalog c WHERE c.workspace_id=r.workspace_id AND c.id=r.catalog_id AND c.target=?
@@ -116,18 +117,25 @@ export async function describeObligations(ctx: WorkContext, workId: string, rows
   const state = new Map(rows.map(r => [r.id, r.state]));
   const ready = new Map<string, boolean>();
   for (const row of rows) if (row.kind === 'task.manual' && row.state === 'pending' && row.catalog_id && !ready.has(row.catalog_id))
-    ready.set(row.catalog_id, (await getFulfilmentReadiness(ctx, workId, row.catalog_id)).ready);
+    ready.set(row.catalog_id, (await checkFulfilmentReadiness(ctx, work, row.catalog_id, 'team-task')).ready);
   return Promise.all(rows.map(async row => {
     const { catalog_id, after_json, lifecycle_id, ...visible } = row;
     if (row.kind !== 'task.manual') {
-      if (row.kind === 'access.grant' && row.state === 'blocked' && !row.operation_id && !lifecycle_id) {
+      if (row.kind === 'access.grant' && ['pending','blocked'].includes(row.state) && !row.operation_id && !lifecycle_id) {
         const software = await ctx.env.DB.prepare(`SELECT c.id FROM work_obligations o
           JOIN work_fulfilments f ON f.workspace_id=o.workspace_id AND f.work_id=o.work_id
           JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id
           WHERE o.workspace_id=? AND o.id=? AND c.kind='software' AND c.capacity IS NOT NULL AND ${softwareDutyMatch}`)
           .bind(w, row.id).first<{ id: string }>();
-        if (software && (await checkFulfilmentReadiness(ctx, work, software.id)).reason === waitingForLicense)
-          visible.last_error = waitingForLicense;
+        if (software) {
+          const gate = await checkFulfilmentReadiness(ctx, work, software.id);
+          if (!gate.ready) {
+            visible.state = 'blocked';
+            visible.last_error = gate.reason;
+          } else if (visible.last_error === waitingForLicense) {
+            visible.last_error = null;
+          }
+        }
       }
       return { ...visible, can_waive: canAct && mayWaive(ctx, row) && waivable(row) };
     }

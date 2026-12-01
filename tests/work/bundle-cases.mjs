@@ -88,6 +88,8 @@ export async function bundleChecks({ ok, api, db, actor, future }) {
     assert.equal(approvals.length, capacityItems.length);
     for (const approval of approvals) assert.deepEqual(approval, { beneficiary_id: 'employee', purpose: submitted.purpose,
       expires_at: submitted.expiresAt, holder_id: holder, grant_id: null, grant_version: null }, 'business approval binds the child facts without a provider grant');
+    for (const index of reserved.filter(index => index >= 2)) expectedReservations.push({ catalog_id: capacityItems[index].id, work_id: requested.workId, beneficiary_id: 'employee', released_at: null });
+    assert.deepEqual(await reservations(), sortedReservations(), 'bundle approval reserves an available seat without resubmitting a child');
     assert.deepEqual(await ok(`/work/${requested.workId}/bundle/approve`, decision, holder), approved,
       'approval replay keeps one bundle decision and the same exact child approval identities');
     assert.deepEqual(await readChildren(), childrenBefore, 'approval replay preserves every submitted child fact');
@@ -97,8 +99,7 @@ export async function bundleChecks({ ok, api, db, actor, future }) {
       assert.equal(child.state, reserved.includes(index) ? 'pending' : 'blocked', 'CATALOG-004 approval cannot borrow another child capacity');
       assert.equal(child.reason, reserved.includes(index) ? null : index < 2 ? 'No stock; acquisition owner required' : 'Waiting for a license');
     }
-    for (const index of reserved.filter(index => index >= 2)) expectedReservations.push({ catalog_id: capacityItems[index].id, work_id: requested.workId, beneficiary_id: 'employee', released_at: null });
-    assert.deepEqual(await reservations(), sortedReservations(), 'CATALOG-004 approval neither borrows capacity nor reserves a child twice');
+    assert.deepEqual(await reservations(), sortedReservations(), 'CATALOG-004 child replay neither borrows capacity nor reserves a child twice');
     assert.deepEqual(await executionSnapshot(), existingExecution, 'CATALOG-004 manager approval leaves all existing execution-grant identities and effects unchanged');
   }
   console.log('PASS CATALOG-004 native child facts and capacity: shared submitted person, purpose and expiry; independent stock and licence exhaustion; current-manager approval creates no grant or dispatch');

@@ -38,7 +38,7 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
       items.push({needsAction: !['pending','interpreting'].includes(state),state,happened,next,ownerId,ownerLabel:await ownerLabel(ownerId,fallback)});
     }
   }
-  const duties = (await db.prepare('SELECT kind,state,owner_id,target,due_at,title,catalog_id FROM work_obligations WHERE workspace_id=? AND work_id=? ORDER BY due_at,id').bind(w,workId).all<any>()).results;
+  const duties = (await db.prepare('SELECT kind,state,owner_id,target,due_at,title,catalog_id,operation_id,lifecycle_id FROM work_obligations WHERE workspace_id=? AND work_id=? ORDER BY due_at,id').bind(w,workId).all<any>()).results;
   for (const duty of duties) {
     let ownerId = duty.owner_id, state = duty.state, unowned = 'Service team — assignment needed';
     let happened = state === 'verified' ? 'Independent evidence verifies this responsibility.' : state === 'blocked' ? 'This responsibility is blocked.' : state === 'failed' ? 'This responsibility failed.' : state === 'cancelled' ? 'This responsibility is cancelled; existing effects remain recorded.' : 'This responsibility remains open.';
@@ -49,14 +49,14 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
       if (state === 'done') { happened = 'The named team recorded this task as done. That is a recorded completion, not independent verification.'; next = 'No acknowledgement is needed. Other responsibilities remain separate.'; }
       else if (!['waived','cancelled'].includes(state)) { happened = 'This team task is open.'; next = 'A member of the named team completes it in this request once the request is ready and its earlier steps are settled, or its owner waives it with a reason.'; }
     }
-    if (['access.grant','device.deliver'].includes(duty.kind) && !['verified','cancelled','failed','waived'].includes(state)) {
+    if (!duty.lifecycle_id && ['access.grant','device.deliver'].includes(duty.kind) && !['verified','cancelled','failed','waived'].includes(state)) {
       const catalog = await db.prepare(`SELECT c.id FROM work_fulfilments f
         JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id
         WHERE f.workspace_id=? AND f.work_id=? AND c.target=? AND (? IS NULL OR c.id=?) ORDER BY c.id LIMIT 2`)
         .bind(w,workId,duty.target,duty.catalog_id,duty.catalog_id).all<{id:string}>();
       if (catalog.results.length === 1) {
         const gate = await getFulfilmentReadiness(ctx,workId,catalog.results[0].id);
-        if (!gate.ready) {
+        if (!gate.ready && (gate.reason !== waitingForLicense || !duty.operation_id)) {
           ownerId = gate.ownerId;
           state = gate.reason === waitingForLicense ? 'waiting_for_a_license' : 'blocked';
           const person = gate.reason === 'Missing authoritative manager; owner must resolve authority'

@@ -201,6 +201,7 @@ export async function recordWorkManagerGrantApproval(ctx: WorkContext, grantId: 
         f.beneficiary_id,f.purpose,grant.valid_until,`standing:${grant.id}:${version}:${f.id}`,at,grant.id,version,person.id,person.binding_id,
         w,workId,work.revision,w,f.id,f.revision,w,person.id,person.revision,f.beneficiary_id,person.binding_id,w,f.catalog_id,f.catalog_revision),
       ticketHistory(ctx,work,'work.fulfilment_approved',null,{approval:{approvalId,catalogId:f.catalog_id,workRevision:work.revision,fulfilmentRevision:f.revision,catalogRevision:f.catalog_revision,holderId:holder,grantId:grant.id,grantVersion:version},approvalOutcome:'approved',workRevision:work.revision,fulfilmentRevision:f.revision,catalogRevision:f.catalog_revision,holderId:holder,grantVersion:version,...approvalQuoteWitness(f)},at,{target:approvalId})]);
+    if (grant.action === 'license.add') await reserveSoftwareSeats(ctx, f.catalog_id);
   }
 }
 

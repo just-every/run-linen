@@ -9,7 +9,7 @@ import { taskStatements, describeObligations } from './catalog-tasks';
 import { applicationForRequest, applicationProjection } from './application-catalog';
 import { bindingErasureGuard, personForMember } from './person-binding';
 import { fulfilmentManagerApproval } from "./fulfilment-authority";
-import { waitingForLicense } from './fulfilment-readiness';
+import { getFulfilmentReadiness } from './fulfilment-readiness';
 import { reserveSoftwareSeats } from './software-seat-waitlist';
 import { planStages, stageStatements, stagesOf } from './approval-chain';
 import { amendFulfilment } from "./fulfilment-amend";
@@ -146,7 +146,7 @@ export function fulfilmentStatements(ctx: WorkContext, e: Evaluation, workId: st
   const manual = manualKinds.includes(catalog.kind);
   const kind = catalog.kind === "device" ? "device.deliver" : "access.grant";
   const softwareSeat = catalog.kind === 'software' && catalog.capacity !== null;
-  const initialBlock = blocked || (softwareSeat ? waitingForLicense : null);
+  const initialState = blocked || softwareSeat ? 'blocked' : 'pending';
   return [
     ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN
       EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=? AND m.user_id=? AND m.active=1
@@ -211,12 +211,12 @@ export function fulfilmentStatements(ctx: WorkContext, e: Evaluation, workId: st
       catalog.target,
       input.beneficiaryId,
       dueAt,
-      initialBlock ? "blocked" : "pending",
+      initialState,
       catalog.owner_id,
-      initialBlock,
+      blocked,
       catalog.kind === 'software' ? catalog.id : null,
     ),
-    obligationHistory(ctx,{id:automatedId,work_id:workId,beneficiary_id:input.beneficiaryId,owner_id:catalog.owner_id},'work.task_created',null,{dueAt,state:initialBlock?'blocked':'pending',kind:manual?'task.manual':kind,owner:catalog.owner_id,...(manual?{title:catalog.name}:{})},now()),
+    obligationHistory(ctx,{id:automatedId,work_id:workId,beneficiary_id:input.beneficiaryId,owner_id:catalog.owner_id},'work.task_created',null,{dueAt,state:initialState,kind:manual?'task.manual':kind,owner:catalog.owner_id,...(manual?{title:catalog.name}:{})},now()),
     ...taskStatements(ctx, workId, {...catalog, id: input.catalogId}, input.beneficiaryId, automatedId),
     ...(catalog.capacity!==null && !softwareSeat ? [ctx.env.DB.prepare(`UPDATE work_obligations SET state='blocked',last_error=?
       WHERE workspace_id=? AND work_id=? AND kind=? AND target=? AND id=? AND state='pending'
@@ -231,12 +231,13 @@ export function fulfilmentStatements(ctx: WorkContext, e: Evaluation, workId: st
 export async function finishFulfilment(ctx: WorkContext, e: Evaluation, workId: string) {
   const {input,catalog,application,catalogSnapshot,decisionOwner} = e, w = ctx.principal.workspaceId;
   let blocked = e.blocked;
-  if (catalog.kind === 'software' && catalog.capacity !== null && !blocked)
-    await reserveSoftwareSeats(ctx, catalog.id);
-  if(catalog.capacity!==null && (catalog.kind !== 'software' || !blocked) &&
+  if (catalog.kind === 'software' && catalog.capacity !== null) {
+    if (!blocked) await reserveSoftwareSeats(ctx, catalog.id);
+    blocked = (await getFulfilmentReadiness(ctx, workId, catalog.id)).reason;
+  } else if(catalog.capacity!==null &&
     !await ctx.env.DB.prepare('SELECT 1 FROM work_catalog_reservations WHERE workspace_id=? AND catalog_id=? AND work_id=? AND beneficiary_id=? AND released_at IS NULL')
       .bind(w,input.catalogId,workId,input.beneficiaryId).first()) {
-    blocked=catalog.kind==='software'?waitingForLicense:catalog.kind==='device'?'No stock; acquisition owner required':'No license capacity; license owner required';
+    blocked=catalog.kind==='device'?'No stock; acquisition owner required':'No license capacity; license owner required';
   }
   if (input.expiresAt && catalog.kind !== 'device' && !manualKinds.includes(catalog.kind)) {
     const taskId=id(),at=now();

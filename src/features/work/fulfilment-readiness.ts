@@ -1,6 +1,7 @@
 import { fulfilmentRequiresManager } from './fulfilment-configuration';
 import { getWork, type WorkContext, type WorkRecord } from './core';
 import { fulfilmentManagerApproval } from './fulfilment-authority';
+import { softwareDutyMatch } from './software-seat-waitlist';
 import { now } from '../../platform/http';
 export const waitingForLicense = 'Waiting for a license';
 
@@ -10,7 +11,7 @@ export async function getFulfilmentReadiness(ctx: WorkContext, workId: string, c
 }
 
 /** Internal gate shared by allocation and execution. Allocation checks prerequisites before owning a seat. */
-export async function checkFulfilmentReadiness(ctx: WorkContext, work: WorkRecord, catalogId: string, allocating = false) {
+export async function checkFulfilmentReadiness(ctx: WorkContext, work: WorkRecord, catalogId: string, mode: 'allocation' | 'team-task' | 'fulfilment' = 'fulfilment') {
   const workId=work.id,db=ctx.env.DB,w=ctx.principal.workspaceId;
   const catalog=await db.prepare('SELECT * FROM work_catalog WHERE workspace_id=? AND id=?').bind(w,catalogId).first<any>();
   const f=await db.prepare('SELECT * FROM work_fulfilments WHERE workspace_id=? AND work_id=? AND catalog_id=?').bind(w,workId,catalogId).first<any>();
@@ -47,7 +48,15 @@ export async function checkFulfilmentReadiness(ctx: WorkContext, work: WorkRecor
   if(held)return blocked('Restored fulfilment is held for source-effect reconciliation');
   const prepared=await db.prepare("SELECT 1 FROM work_fulfilment_amendments WHERE workspace_id=? AND work_id=? AND state='prepared'").bind(w,workId).first();
   if(prepared)return blocked('Expiry correction is being reconciled; retain the existing effect');
-  if (software && !allocating) {
+  if (software && mode !== 'allocation') {
+    const waived = await db.prepare(`SELECT 1 FROM work_obligations o
+      JOIN work_fulfilments f ON f.workspace_id=o.workspace_id AND f.work_id=o.work_id
+      JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id
+      WHERE f.workspace_id=? AND f.id=? AND o.state='waived' AND ${softwareDutyMatch}`)
+      .bind(w,f.id).first();
+    if (waived) return mode === 'team-task'
+      ? {ready:true,reason:null,ownerId}
+      : blocked('Software fulfilment was waived');
     const seat = await db.prepare(`SELECT 1 FROM work_catalog_reservations r
       JOIN work_catalog c ON c.workspace_id=r.workspace_id AND c.id=r.catalog_id
       WHERE r.workspace_id=? AND r.catalog_id=? AND r.work_id=? AND r.beneficiary_id=? AND r.released_at IS NULL

@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c16e94f8639bcf49fbb136cf1d038c49a2e6e42c1b879563b1c74dda301fb147",
+      "sha256": "8bbe6f014e911c7c4908960b9568a18c1ab6edebdf98359036fd5ee76172d695",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a69db9164e3b4c01e0292f18d36b1a367315e3ef2b52317e62e9efa434eefbec",
+      "sha256": "69ace9e7e0eb4ebb348316f65626599e8d873b1384f42921c83cf3842b7ed985",
       "executable": false
     },
     "DEMO.md": {
@@ -3116,7 +3116,7 @@
       "executable": false
     },
     "src/features/work/bundles.ts": {
-      "sha256": "ec7068374e5c1cd7b1f32124e7a489820a7602930b3d56da0a2df14de9e4f260",
+      "sha256": "b49e5edc6698c42f1b0e0649b3cf5fa11ff86a3119f441885a5d9728cb83f91d",
       "executable": false
     },
     "src/features/work/calendar.ts": {
@@ -3152,7 +3152,7 @@
       "executable": false
     },
     "src/features/work/catalog-tasks.ts": {
-      "sha256": "433021e65fbabc3b55ce14b8b6daebeebcb77bd3a482e85b376153bb89d3b915",
+      "sha256": "91be4d189665be4a4711e5d4099f21ae1f7813ac3505582635f8064ca64edbc0",
       "executable": false
     },
     "src/features/work/classification-policy.ts": {
@@ -3328,7 +3328,7 @@
       "executable": false
     },
     "src/features/work/fulfilment-authority.ts": {
-      "sha256": "c379078c6f29ed35e7ea8f60e6a59f942ed90c247ea613c28a1b32066db38b47",
+      "sha256": "8aff1157423aca20af83350d968495c7a864d96530338b284f34d98fc36db91b",
       "executable": false
     },
     "src/features/work/fulfilment-configuration.ts": {
@@ -3344,7 +3344,7 @@
       "executable": false
     },
     "src/features/work/fulfilment-readiness.ts": {
-      "sha256": "65802d7acfc9d3b3cd22a906d6d6789f5c3d7ef7d0a14dd081f5a0a82e1edb21",
+      "sha256": "24e11720d20a0d55b05a6ff12763bbc5592b49043572b9bc2b4d6bff6ba2e7ba",
       "executable": false
     },
     "src/features/work/handoff-routes.ts": {
@@ -3520,7 +3520,7 @@
       "executable": false
     },
     "src/features/work/progress.ts": {
-      "sha256": "c7c7686de570c6301780057ce6802c99a50074e3446c24476cf9e15957de0914",
+      "sha256": "1c82bdc9b3be4bdb9a05ecd88ce42d62f07b338b8f77f80b1b6d063cbdc36c0d",
       "executable": false
     },
     "src/features/work/project-activity.ts": {
@@ -3580,7 +3580,7 @@
       "executable": false
     },
     "src/features/work/requests.ts": {
-      "sha256": "48c73e4363718ba1ba350992c2c4a80fdd384dc71b3ed1fd501c5be2683859a5",
+      "sha256": "68224e60241e26e2ac44d31334d92736edd752448c1a6b8e2d728e1bb1ccd205",
       "executable": false
     },
     "src/features/work/resources.ts": {
@@ -3656,7 +3656,7 @@
       "executable": false
     },
     "src/features/work/software-seat-waitlist.ts": {
-      "sha256": "309677c5f90dc4c15f7af96df2e1a49905f5b045d746ead0bed877607674f0ad",
+      "sha256": "39e227d7539814e375535b512e754584cdaf4f8266689968a42ec5c4167d8e9e",
       "executable": false
     },
     "src/features/work/stock-purchases.ts": {
@@ -6964,7 +6964,7 @@
       "executable": false
     },
     "tests/ui/browser.mjs": {
-      "sha256": "49f46992fa3ade75c18e4fd05197084a56fb940d041bd0b864acd49be3b8b235",
+      "sha256": "c3bafa26cf36df70bcdb39508a1e663f8e2d4f0c97711824905c8ef5633ccbf4",
       "executable": false
     },
     "tests/ui/calendar-journey.mjs": {
@@ -7207,6 +7207,10 @@
       "sha256": "09c7b30e027d2e2edba239b4544dbc96f2af413cf8dfb6880f4b09ef1f9c7584",
       "executable": false
     },
+    "tests/ui/software-seat-waitlist-journey.mjs": {
+      "sha256": "450e86884a67b98f0b5d60998652758511c4fe7b2cdd3f68fc5945cc3f479bd4",
+      "executable": false
+    },
     "tests/ui/template-journey.mjs": {
       "sha256": "07be47ac3c0cc352a307a3afd24f61820350742ef6d0fa7ce7eb923fa0e5dbba",
       "executable": false
@@ -7288,7 +7292,7 @@
       "executable": false
     },
     "tests/work/bundle-cases.mjs": {
-      "sha256": "5bcf20f8c1f6c3e7c5d1aae02e2e0eed680972d612472bce9c9d3e89fc3dd6e1",
+      "sha256": "099e89b6ba2f75b29c47099ab6e1db53c8a54d79ee39eb21c38b4ec720e24e50",
       "executable": false
     },
     "tests/work/catalog-quote-cases.mjs": {
@@ -7456,7 +7460,7 @@
       "executable": false
     },
     "tests/work/software-seat-waitlist-cases.mjs": {
-      "sha256": "1f0e323e6df5dce772ff29ba6f4e8dd8dfd93e1a579d4664dad967e740df0d90",
+      "sha256": "674d580ce6ca54bae5a31fb423368e175a20ab4a90c76cfec45c65067823c7d7",
       "executable": false
     },
     "tests/work/time-cases.mjs": {

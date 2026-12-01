@@ -2,6 +2,7 @@ import {offlineReplyJourney} from './offline-reply-journey.mjs';
 import {deskQueueJourney,deskScenarioJourney,mcpCommentJourney} from './desk-console-journeys.mjs';
 import { pendingPersonJourney } from './pending-person-journey.mjs';
 import { catalogTaskJourney } from './catalog-task-journey.mjs';
+import { softwareSeatWaitlistJourney } from './software-seat-waitlist-journey.mjs';
 import { sandboxJourney, sandboxBoundaryJourney } from './sandbox-journey.mjs';
 import { lifecycleTemplateJourney } from './lifecycle-template-journey.mjs';
 import { lightweightImportJourney } from './lightweight-import-journey.mjs';
@@ -455,6 +456,8 @@ try {
     checks.push("Still-broken correction persists without claiming recovery");
     await journey('fulfilmentDecisionJourney', () => fulfilmentDecisionJourney(page, api, base, uid));
     checks.push('Existing catalogue decision UI reaches the current holder and records approval without granting provider rights');
+    await journey('softwareSeatWaitlistJourney', () => softwareSeatWaitlistJourney(page, api, base, uid));
+    checks.push('Software seat wait appears in the request progress and queue, and clears after allocation');
     const employee = await api("/members", {
       name: "Browser employee",
       email: "employee-" + Date.now() + "@example.test",

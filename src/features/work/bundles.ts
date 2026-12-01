@@ -10,6 +10,7 @@ import { createWork, getWork, permit, type WorkContext } from './core';
 import { currentWorkPrincipal } from './identity';
 import { requestFulfilment, evaluateFulfilment, fulfilmentStatements, finishFulfilment, type Evaluation } from './requests';
 import { prepareFulfilmentApproval, type FulfilmentApprovalInput } from './fulfilment-authority';
+import { reserveSoftwareSeats } from './software-seat-waitlist';
 
 interface BundleItem { catalogId: string; revision: number; name: string; kind: string; requiresManager: boolean }
 interface BundleRow { id: string; name: string; items_json: string; owner_id: string; revision: number }
@@ -124,6 +125,8 @@ export async function approveBundle(ctx: WorkContext, workId: string, input: { i
   }
   if (statements.length) await ctx.env.DB.batch([...statements, ctx.env.DB.prepare('INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)')
     .bind(id(), ctx.principal.workspaceId, ctx.principal.userId, 'work.bundle_approved', workId, JSON.stringify({ bundleId: request.bundleId, bundleRevision: request.bundleRevision, approvalIds: ids, decisionKey: key }), now())]);
+  for (const item of request.items) if (item.kind === 'software' && item.requiresManager)
+    await reserveSoftwareSeats(ctx, item.catalogId);
   return { decisionKey: key, approvalIds: ids, ...await bundleStatus(ctx, workId) };
 }
 
