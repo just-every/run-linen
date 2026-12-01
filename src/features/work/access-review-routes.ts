@@ -5,14 +5,29 @@ import { verifyOutcome } from '../execution/verification';
 import { accessReviewSchedules, processDueAccessReviews, scheduleAccessReview } from './access-review-schedule';
 import { accessReview, accessReviews, decideAccessReview } from './access-reviews';
 import { queueReviewRemoval, removalGrants } from './access-review-execution';
-import { permit } from './core';
+import { permit, type WorkContext } from './core';
+
+async function auditReviewRead(ctx: WorkContext, target: string, action = 'work.access_review_read') {
+  await ctx.env.DB.prepare('INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)')
+    .bind(id(),ctx.principal.workspaceId,ctx.principal.userId,action,target,'{}',now()).run();
+}
 
 export function registerAccessReviewRoutes(app: Hono<AppEnv>) {
   app.get('/access-review-schedules',async c=>c.json({items:await accessReviewSchedules({env:c.env,principal:c.get('principal')})}));
   app.post('/access-review-schedules',async c=>c.json(await scheduleAccessReview({env:c.env,principal:c.get('principal')},await jsonBody(c)),201));
   app.post('/access-review-schedules/process',async c=>c.json(await processDueAccessReviews({env:c.env,principal:c.get('principal')})));
-  app.get('/access-reviews',async c=>c.json({items:await accessReviews({env:c.env,principal:c.get('principal')})}));
-  app.get('/access-reviews/:id',async c=>c.json(await accessReview({env:c.env,principal:c.get('principal')},c.req.param('id'))));
+  app.get('/access-reviews',async c=>{
+    const ctx={env:c.env,principal:c.get('principal')};
+    const items=await accessReviews(ctx);
+    if (items.some(item=>!item.assignedToYou)) await auditReviewRead(ctx,'registry');
+    return c.json({items});
+  });
+  app.get('/access-reviews/:id',async c=>{
+    const ctx={env:c.env,principal:c.get('principal')};
+    const review=await accessReview(ctx,c.req.param('id'));
+    if (!review.assignedToYou) await auditReviewRead(ctx,review.id);
+    return c.json(review);
+  });
   app.post('/access-reviews/:id/items/:item/decision',async c=>c.json(await decideAccessReview(
     {env:c.env,principal:c.get('principal')},c.req.param('id'),c.req.param('item'),(await jsonBody(c)).decision)));
   app.get('/access-reviews/:id/items/:item/grants',async c=>c.json({items:await removalGrants(
@@ -34,8 +49,7 @@ export function registerAccessReviewRoutes(app: Hono<AppEnv>) {
   app.get('/access-reviews/:id/export',async c=>{
     const ctx={env:c.env,principal:c.get('principal')};
     const {assignedToYou:_assignedToYou,...review}=await accessReview(ctx,c.req.param('id'));
-    await c.env.DB.prepare('INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)')
-      .bind(id(),ctx.principal.workspaceId,ctx.principal.userId,'work.access_review_exported',review.id,'{}',now()).run();
+    await auditReviewRead(ctx,review.id,'work.access_review_exported');
     c.header('Cache-Control','no-store');
     c.header('Content-Disposition',`attachment; filename="linen-access-review-${review.id}.json"`);
     return c.json({schemaVersion:1,exportedAt:now(),...review});

@@ -22,10 +22,10 @@ const projection = `SELECT r.*,coalesce(u.name,r.reviewer_id) AS reviewer_name F
 const reviewAudience = `(EXISTS(SELECT 1 FROM json_each(viewer.roles_json) WHERE value='owner')
   OR (r.reviewer_id=viewer.user_id AND NOT EXISTS (
     SELECT 1 FROM work_access_review_items i
-    JOIN execution_operations source ON source.workspace_id=i.workspace_id AND source.id=i.source_operation_id
-    JOIN execution_plans plan ON plan.workspace_id=source.workspace_id AND plan.id=source.plan_id
-    JOIN work_records w ON w.workspace_id=plan.workspace_id AND w.id=plan.work_id
-    WHERE i.workspace_id=r.workspace_id AND i.review_id=r.id AND NOT ${reviewTicketScope('w','viewer')}
+    LEFT JOIN execution_operations source ON source.workspace_id=i.workspace_id AND source.id=i.source_operation_id
+    LEFT JOIN execution_plans plan ON plan.workspace_id=source.workspace_id AND plan.id=source.plan_id AND plan.context_type='work'
+    LEFT JOIN work_records w ON w.workspace_id=plan.workspace_id AND w.id=plan.work_id
+    WHERE i.workspace_id=r.workspace_id AND i.review_id=r.id AND (w.id IS NULL OR NOT ${reviewTicketScope('w','viewer')})
   )))`;
 
 function reviewRecord(row: ReviewRow, userId: string) {

@@ -61,6 +61,10 @@ export async function accessReviewChecks(call, db) {
     db.prepare("INSERT INTO memberships VALUES('review-foreign','other','[\"operator\"]',1)"),
   ]);
   assert.equal((await call(path+'/export',undefined,'other','review-foreign')).status,404,'workspace boundary covers exports');
+  assert.equal((await call(path+'/items/'+review.items[0].id+'/decision',{decision:'certify'},'other','review-foreign')).status,404);
+  await ok(path);
+  assert.ok(await db.prepare("SELECT 1 FROM audit_events WHERE workspace_id='w' AND actor_id='issuer' AND action='work.access_review_read' AND target=?")
+    .bind(scheduled.id).first(),'privileged workspace-owner reads are audited');
 
   const [prior,retain,remove] = review.items;
   const priorPath = `${path}/items/${prior.id}`;
