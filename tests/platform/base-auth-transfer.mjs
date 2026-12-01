@@ -170,11 +170,11 @@ try{
  await env.DB.prepare("INSERT INTO configuration_sandboxes(id,workspace_id,name,created_by,contributors_json,baseline_json,draft_json,state,approved_by,created_at) VALUES('synthetic-linen-430','workspace','Synthetic sandbox','owner','[\"owner\"]','[]','[]','approved','other',?)").bind(stamp).run();
  await env.DB.prepare("UPDATE configuration_sandboxes SET runs_json=? WHERE id='synthetic-linen-430'").bind(JSON.stringify([{id:'synthetic-linen-431',configurationRevision:1,tasks:[],completed:[]}])).run();
  await env.DB.prepare("INSERT INTO configuration_masked_records(id,sandbox_id,workspace_id,masked_json) VALUES('synthetic-linen-608','synthetic-linen-430','workspace','{\"title\":\"[masked]\"}')").run();
- await seedReportingNotifications(env,stamp);
+ const defaultDelivery={...await seedReportingNotifications(env,stamp),state:'restored-inert'};
  await seedSoftwareLicensing(env,stamp);
  await close()
  await run(['exec','rer','export','--output',archive])
- const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[];
+ const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],defaultDeliveryRows=[];
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){
   if(item.table==='configuration_sandboxes')sandboxRows++;
@@ -183,7 +183,9 @@ try{
   if(item.table==='mcp_credentials')mcpRows.push(item.row);
   if(item.table==='work_department_roles')roleRows.push(item.row);
   if(item.table==='work_department_role_members')roleMemberRows.push(item.row);
+  if(item.table==='notification_deliveries'&&item.row.id===defaultDelivery.id)defaultDeliveryRows.push(item.row);
  }
+ assert.deepEqual(defaultDeliveryRows,[defaultDelivery],'Actual rer export preserves built-in notification custody as inert');
  assert.equal(maskedRows,0,'Actual rer export excludes every masked ticket copy');
  assert.equal(sandboxRows,0,'Sandbox drafts and approvals are not portable execution authority');
  assert.deepEqual(roleRows,[{...retainedRole,active:0}],'ROLE-001 actual rer export retains scoped permissions and revision without active role authority');
@@ -222,7 +224,7 @@ try{
  assert.equal((await env.DB.prepare('SELECT password_hash FROM users WHERE id="owner"').first()).password_hash,'!restored-email-link')
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_masked_records').first()).n,0,'Actual rer restore never revives masked copies');
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_sandboxes').first()).n,0,'Restoring an installation cannot revive sandbox approval');
- await assertRestoredReportingNotifications(env);
+ await assertRestoredReportingNotifications(env,defaultDelivery);
  await assertRestoredSoftwareLicensing(env);
  assert.equal((await env.DB.prepare('SELECT secret_ciphertext FROM connections').first()).secret_ciphertext,null)
  assert.deepEqual(await env.DB.prepare('SELECT active,secret_ciphertext FROM svc_development_bindings WHERE id=?').bind('development-binding').first(),{active:0,secret_ciphertext:null},'Development bindings survive actual archive restore without inbound authority or secret');

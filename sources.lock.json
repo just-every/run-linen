@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "fbda574ef49a809e79c39cc8e308f44c52e9df340c1f9451b958a85456d1eadc",
+      "sha256": "4935aad97905eeb27327842e4f4f598021fe87c69aaa05309bfb1e415955136f",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b7ad6149061d35c7135d7e109014f4f24b0e5c93603b6141afb04982f7a32ea0",
+      "sha256": "cca8ef54a024546a298c1b2b44cf2ac939a3f671fa38f600576e67f3902f67db",
       "executable": false
     },
     "DEMO.md": {
@@ -2356,7 +2356,7 @@
       "executable": false
     },
     "src/features/execution/notification-dispatch.ts": {
-      "sha256": "7ead1e75d65844e129dfa023257ccae08f142690281c97cbe6f457d53d85d798",
+      "sha256": "f9288276432a658a9ff7f953e1d56112c0a682ef64e3ff3ac2e4f293a6355c81",
       "executable": false
     },
     "src/features/execution/notification-render.ts": {
@@ -3192,7 +3192,7 @@
       "executable": false
     },
     "src/features/work/core.ts": {
-      "sha256": "74150fbc3c7041db8d4f020a33cb3a3f21a446b7c094cecc859e21195705bacc",
+      "sha256": "f2f9debd2333d3eb1601c01b582374a88c16966b865cda8b862e296d41b4365b",
       "executable": false
     },
     "src/features/work/deflection.ts": {
@@ -6660,7 +6660,7 @@
       "executable": false
     },
     "tests/execution/default-notification-cases.mjs": {
-      "sha256": "61d015e3379d96c20f2d1b831fb894c25621052aa69debfedb1c561dcee81ba5",
+      "sha256": "03fb9736a37b818982638e158f8fa041bb572ac80dba5fa1e868bdd6aab2044a",
       "executable": false
     },
     "tests/execution/graph-license-cases.mjs": {
@@ -6672,7 +6672,7 @@
       "executable": false
     },
     "tests/execution/notification-rule-cases.mjs": {
-      "sha256": "0225c37d25adbd0a95d8400e7cce835bad5865419811e0a3cdb31d0e109f2265",
+      "sha256": "01f165ed79089ddb71c9ebb7909a04058490a75d15003d5c01c126bfbf08257a",
       "executable": false
     },
     "tests/execution/okta-live-worker.ts": {
@@ -6780,7 +6780,7 @@
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
-      "sha256": "05fe960709389528b6f72f9711963a2f7df4f635af6adc624a30ee28124e5f8e",
+      "sha256": "5caeef32ae3c30d672c18d80d6c15b1586114f27a4896441ce17cc16e965cf15",
       "executable": false
     },
     "tests/platform/config-runtime.mjs": {
@@ -6804,7 +6804,7 @@
       "executable": false
     },
     "tests/platform/reporting-transfer-cases.mjs": {
-      "sha256": "5453bd21ccd9ed64aaa65c948a489775cfe5b14d0d911795b93f508c3ffc0073",
+      "sha256": "49eb5d3008ef2e22b05a20f8cc13a12f60d2bd411cef0a19f950d24bb067a516",
       "executable": false
     },
     "tests/platform/sandbox-approval-version-cases.mjs": {

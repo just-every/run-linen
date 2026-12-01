@@ -31,12 +31,13 @@ export async function defaultNotificationChecks({ call, db, time }) {
   const path = `/work/${work.id}`;
   const transition = (revision, command, extra) => ok(path + '/commands', { revision, command, reason: 'Test ticket transition', ...extra });
   const assigned = await transition(work.revision, 'assign', { assigneeId: 'other' });
-  const reply = { body: 'Requester reply text stays in the ticket.', visibility: 'public', sourceMessageId: 'reply-once' };
+  const reply = { body: 'Requester reply text stays in the ticket.', visibility: 'public', sourceMessageId: 'r'.repeat(1000) };
   await ok(path + '/messages', reply, 'actor', 201);
   await ok(path + '/messages', reply, 'actor', 201);
   await ok(path + '/messages', { ...reply, visibility: 'private', sourceMessageId: 'private-note' }, 'issuer', 201);
   const waiting = await transition(assigned.revision, 'pause', { waitingOn: 'requester' });
-  await transition(waiting.revision, 'close');
+  const closed = await transition(waiting.revision, 'close', { assigneeId: 'issuer' });
+  assert.equal(closed.assignee_id, 'other', 'Closing cannot change the assignment');
   await ok(path + '/commands', { revision: waiting.revision, command: 'close', reason: 'Stale retry' }, 'issuer', 409);
 
   const requesterItems = await inbox('actor');
@@ -85,4 +86,16 @@ export async function defaultNotificationChecks({ call, db, time }) {
   const optedOut = await ok('/work', { ...request, deduplicationKey: 'opted-out-receipt' }, 'actor', 201);
   assert.deepEqual(await eventsFor('actor', optedOut), []);
   assert.deepEqual(await eventsFor('actor', work), ['ticket.resolved', 'ticket.waiting_on_you']);
+
+  await ok('/notification-preferences', { event: 'ticket.received', channel: 'portal', language: 'es-US', enabled: true }, 'actor');
+  const localized = await ok('/work', { ...request, deduplicationKey: 'localized-receipt' }, 'actor', 201);
+  const receipt = (await inbox('actor')).find(item => item.workId === localized.id && item.event === 'ticket.received');
+  assert.equal(receipt.subject, 'Solicitud recibida');
+  assert.ok(receipt.body.includes(localized.id));
+
+  await db.prepare('UPDATE workspace_settings SET settings_json=? WHERE workspace_id=?').bind(JSON.stringify({ executionHeld: true }), workspace).run();
+  assert.deepEqual(await inbox('actor'), [], 'An execution hold also hides prior portal notices');
+  const held = await ok('/work', { ...request, deduplicationKey: 'held-notice' }, 'actor', 201);
+  await db.prepare("UPDATE workspace_settings SET settings_json='{}' WHERE workspace_id=?").bind(workspace).run();
+  assert.deepEqual(await eventsFor('actor', held), [], 'The hold prevents delivery when the event is committed');
 }

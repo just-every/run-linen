@@ -10,12 +10,28 @@ import type { WorkNotification } from '../work/notification-port';
 import type { CoreContext } from './types';
 import { brandedNotification, validatedNotificationSender } from './notification-branding';
 
-const defaultPortalNotices: Partial<Record<NotificationEvent, { recipient: 'requester' | 'assignee'; subject: string; body: (workId: string) => string }>> = {
-  'ticket.received': { recipient: 'requester', subject: 'Ticket received', body: workId => `We received your request. Your ticket reference is ${workId}.` },
-  'ticket.assigned': { recipient: 'assignee', subject: 'Ticket assigned', body: () => 'Open the ticket to see the assignment.' },
-  'ticket.requester_reply': { recipient: 'assignee', subject: 'Requester replied', body: () => 'The requester added a reply to your ticket.' },
-  'ticket.waiting_on_you': { recipient: 'requester', subject: 'Ticket waiting on you', body: () => 'Open the ticket to see what the service desk needs from you.' },
-  'ticket.resolved': { recipient: 'requester', subject: 'Ticket resolved', body: () => 'Open the ticket to review the resolution or reopen it if you still need help.' },
+type PortalNotice = { recipient: 'requester' | 'assignee'; messages: Partial<Record<string, [subject: string, body: string]>> };
+const defaultPortalNotices: Partial<Record<NotificationEvent, PortalNotice>> = {
+  'ticket.received': { recipient: 'requester', messages: {
+    'en-US': ['Ticket received', 'We received your request. Your ticket reference is {workId}.'],
+    'es-US': ['Solicitud recibida', 'Recibimos tu solicitud. La referencia de tu ticket es {workId}.'],
+  } },
+  'ticket.assigned': { recipient: 'assignee', messages: {
+    'en-US': ['Ticket assigned', 'Open the ticket to see the assignment.'],
+    'es-US': ['Ticket asignado', 'Abre el ticket para ver la asignación.'],
+  } },
+  'ticket.requester_reply': { recipient: 'assignee', messages: {
+    'en-US': ['Requester replied', 'The requester added a reply to your ticket.'],
+    'es-US': ['La persona solicitante respondió', 'La persona solicitante añadió una respuesta a tu ticket.'],
+  } },
+  'ticket.waiting_on_you': { recipient: 'requester', messages: {
+    'en-US': ['Ticket waiting on you', 'Open the ticket to see what the service desk needs from you.'],
+    'es-US': ['Tu ticket espera una respuesta', 'Abre el ticket para ver qué información necesita el equipo de soporte.'],
+  } },
+  'ticket.resolved': { recipient: 'requester', messages: {
+    'en-US': ['Ticket resolved', 'Open the ticket to review the resolution or reopen it if you still need help.'],
+    'es-US': ['Ticket resuelto', 'Abre el ticket para revisar la solución o volver a abrirlo si aún necesitas ayuda.'],
+  } },
 };
 
 async function defaultPortalMessage(ctx: CoreContext, workId: string, event: NotificationEvent, recipientId: string) {
@@ -27,7 +43,8 @@ async function defaultPortalMessage(ctx: CoreContext, workId: string, event: Not
   if (notice.recipient === 'assignee' && (!reader.principal.roles.some(role => role === 'owner' || role === 'operator') ||
     !workDepartmentStaff(reader.principal, work))) return null;
   const preference = await recipientPreference(reader, { event, channel: 'portal', mandatory: 0 });
-  return preference.enabled ? { subject: notice.subject, body: notice.body(workId) } : null;
+  const message = notice.messages[preference.language];
+  return preference.enabled && message ? { subject: message[0], body: message[1].replace('{workId}', workId) } : null;
 }
 
 async function enqueueDefaultPortal(ctx: CoreContext, work: WorkRecord, input: WorkNotification) {
@@ -60,16 +77,9 @@ async function enqueueDefaultPortal(ctx: CoreContext, work: WorkRecord, input: W
     // Empty rule/template IDs are reserved: configured IDs are nonempty. Including the event
     // in the source distinguishes different notices emitted by the same ticket mutation.
     statements.push(ctx.env.DB.prepare(`
-      INSERT INTO notification_deliveries
-      SELECT ?,?,?,?,'',0,'',0,?,?,'portal',?,0,'available',?
-      WHERE NOT EXISTS (
-        SELECT 1 FROM notification_deliveries
-        WHERE workspace_id=? AND work_id=? AND recipient_id=? AND event=? AND source_id=?
-          AND rule_id<>'' AND channel='portal' AND is_test=0 AND state='available'
-      )
+      INSERT INTO notification_deliveries VALUES (?, ?, ?, ?, '', 0, '', 0, ?, ?, 'portal', ?, 0, 'available', ?)
       ON CONFLICT(workspace_id,work_id,rule_id,source_id,recipient_id,is_test) DO NOTHING
-    `).bind(deliveryId,workspaceId,work.id,work.revision,recipientId,event,`${event}:${sourceId}`,createdAt,
-      workspaceId,work.id,recipientId,event,sourceId));
+    `).bind(deliveryId,workspaceId,work.id,work.revision,recipientId,event,`${event}:${sourceId}`,createdAt));
     deliveries.push({ id: deliveryId, recipientId, state: 'available' });
   }
   if (!statements.length) return [];
@@ -128,7 +138,7 @@ async function enqueueRule(ctx:CoreContext,rule:NotificationRule,input:{workId:s
 export async function emitNotificationEvent(ctx:CoreContext,input:WorkNotification) {
   await currentWorkPrincipal(ctx);
   const work=await readableNotificationWork(ctx,input.workId);
-  const event=eventValue(input.event),sourceId=requiredString(input.sourceId,'sourceId',200);
+  const event=eventValue(input.event),sourceId=requiredString(input.sourceId,'sourceId',1000);
   const rules=(await ctx.env.DB.prepare(latestRuleSql+' AND r.enabled=1 AND r.event=? ORDER BY r.id').bind(ctx.principal.workspaceId,event).all<NotificationRule>()).results;
   const deliveries=[];
   for(const rule of rules) {
@@ -173,12 +183,45 @@ export async function testNotificationRule(ctx:CoreContext,ruleId:string,b:Recor
 }
 export async function notificationInbox(ctx:CoreContext) {
   await currentWorkPrincipal(ctx);
-  const rows=(await ctx.env.DB.prepare("SELECT * FROM notification_deliveries WHERE workspace_id=? AND recipient_id=? AND channel='portal' AND state='available' ORDER BY created_at DESC LIMIT 100").bind(ctx.principal.workspaceId,ctx.principal.userId).all<NotificationDelivery>()).results,items=[];
-  for(const row of rows) {
+  // Read each built-in notice together with the configured deliveries for the same event.
+  // A stale rule or ticket revision still fences the configured text; the generic notice can survive it.
+  const rows = (await ctx.env.DB.prepare(`
+    SELECT d.*, CASE WHEN d.rule_id='' THEN (
+      SELECT json_group_array(r.id ORDER BY r.created_at DESC, r.id DESC) FROM notification_deliveries r
+      WHERE r.workspace_id=d.workspace_id AND r.work_id=d.work_id AND r.recipient_id=d.recipient_id
+        AND r.rule_id<>'' AND r.is_test=0 AND r.channel='portal' AND r.state='available'
+        AND r.event=d.event AND r.source_id=substr(d.source_id, length(d.event) + 2)
+    ) ELSE '[]' END AS configured_ids
+    FROM notification_deliveries d
+    WHERE d.workspace_id=? AND d.recipient_id=? AND d.channel='portal' AND d.state='available'
+      AND (d.rule_id='' OR d.is_test=1 OR NOT EXISTS (
+        SELECT 1 FROM notification_deliveries b
+        WHERE b.workspace_id=d.workspace_id AND b.work_id=d.work_id AND b.recipient_id=d.recipient_id
+          AND b.rule_id='' AND b.is_test=0 AND b.channel='portal' AND b.state='available'
+          AND b.event=d.event AND b.source_id=d.event || ':' || d.source_id
+      ))
+    ORDER BY d.created_at DESC, d.id DESC LIMIT 100
+  `).bind(ctx.principal.workspaceId,ctx.principal.userId).all<NotificationDelivery & {configured_ids:string}>()).results;
+  const items = [];
+  for (const row of rows) {
+    const url = row.event === 'approval.requested' ? '/app#/decisions' : `/app#/work/${encodeURIComponent(row.work_id)}`;
+    const item = { workId: row.work_id, event: row.event, url, state: row.state, createdAt: row.created_at };
+    let configured = false;
+    const ids: string[] = row.rule_id ? [row.id] : JSON.parse(row.configured_ids);
+    for (const deliveryId of ids) {
+      try {
+        const rendered = await notificationRuleMessage(ctx, deliveryId);
+        if (!rendered) continue;
+        items.push({ ...item, id: deliveryId, subject: rendered.subject, body: rendered.body });
+        configured = true;
+      } catch (error) { if (!(error instanceof ApiError)) throw error; }
+    }
+    if (row.rule_id || configured) continue;
     try {
-      const rendered=row.rule_id==='' ? await defaultPortalMessage(ctx,row.work_id,row.event,row.recipient_id) : await notificationRuleMessage(ctx,row.id);
-      if(rendered)items.push({id:row.id,workId:row.work_id,event:row.event,url:row.event==='approval.requested'?'/app#/decisions':`/app#/work/${encodeURIComponent(row.work_id)}`,subject:rendered.subject,body:rendered.body,state:row.state,createdAt:row.created_at});
-    } catch(error) { if(!(error instanceof ApiError))throw error; }
+      await assertAdoptionEffectAllowed(ctx, { resource: row.work_id, action: 'notification.send' });
+      const rendered = await defaultPortalMessage(ctx, row.work_id, row.event, row.recipient_id);
+      if (rendered) items.push({ ...item, id: row.id, ...rendered });
+    } catch (error) { if (!(error instanceof ApiError)) throw error; }
   }
   return {items};
 }

@@ -379,8 +379,8 @@ export async function appendMessage(
   const [saved] = await departmentWorkBatch(ctx,work,statements,internalAuthority==='transition'?'participantTransition':input.visibility==='private'?'privateReply':internalAuthority??'reply');
   if (saved.meta.changes && input.visibility === 'public' && !input.sourceMessageId.startsWith('transition:')) {
     const source = { workId: input.workId, sourceId: input.sourceMessageId };
-    await notifyWorkEvent(ctx, work.requester_id === ctx.principal.userId && !input.sourceMessageId.startsWith('interpretation:')
-      ? { ...source, event: 'ticket.requester_reply', assigneeId: work.assignee_id }
+    await notifyWorkEvent(ctx, work.requester_id === ctx.principal.userId
+      ? { ...source, event: 'ticket.requester_reply', assigneeId: input.sourceMessageId.startsWith('interpretation:') ? null : work.assignee_id }
       : { ...source, event: 'ticket.public_update' });
   }
   return ctx.env.DB.prepare(
@@ -468,6 +468,7 @@ export async function transitionWork(
   )[command];
   if (!state)
     throw new ApiError(422, "invalid_command", "Unknown work command");
+  if (command !== 'assign') assigneeId = undefined;
   if(!workTransitionAllowed(ctx.principal,work,command))throw new ApiError(403,'ticket_transition','This role does not permit this ticket action');
   if (command === "assign") {
     const member = await ctx.env.DB.prepare(

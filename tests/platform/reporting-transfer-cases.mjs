@@ -16,9 +16,11 @@ export async function seedReportingNotifications(env,stamp) {
   db.prepare("INSERT INTO notification_preferences VALUES(?,?,'ticket.public_update','portal',0,'en-US',?)").bind(w,'owner',stamp),
   db.prepare('INSERT INTO notification_branding VALUES(?,1,NULL,?,?,?,?,?,?,?)').bind(w,'#23483b','#17251d','connection',1,'example.test','owner',stamp),
   db.prepare("INSERT INTO notification_deliveries VALUES(?,?,?,1,?,1,?,1,?,'ticket.resolved','portal',?,0,'available',?)").bind('synthetic-linen-610',w,'work','synthetic-linen-609','synthetic-linen-608','owner','synthetic-linen-611',stamp),
+  db.prepare("INSERT INTO notification_deliveries VALUES(?,?,?,1,'',0,'',0,?,'ticket.received','portal','ticket.received:received:work',0,'available',?)").bind('synthetic-linen-612',w,'work','owner',stamp),
  ]);
+ return db.prepare("SELECT * FROM notification_deliveries WHERE id='synthetic-linen-612'").first();
 }
-export async function assertRestoredReportingNotifications(env) {
+export async function assertRestoredReportingNotifications(env, defaultDelivery) {
  const db=env.DB;
  assert.equal((await db.prepare("SELECT agent_seat_cents FROM billing_plans WHERE workspace_id='workspace'").first()).agent_seat_cents,2500);
  assert.deepEqual(JSON.parse((await db.prepare("SELECT shared_json FROM work_reports WHERE id='synthetic-linen-600'").first()).shared_json),[],'Report definitions survive without restored sharing authority');
@@ -31,5 +33,6 @@ export async function assertRestoredReportingNotifications(env) {
  assert.equal((await db.prepare("SELECT enabled FROM notification_preferences WHERE user_id='owner'").first()).enabled,0,'Opt-outs survive restore');
  assert.deepEqual(await db.prepare("SELECT sender_connection_id,sender_domain FROM notification_branding WHERE workspace_id='workspace'").first(),{sender_connection_id:null,sender_domain:null});
  assert.equal((await db.prepare("SELECT state FROM notification_deliveries WHERE id='synthetic-linen-610'").first()).state,'restored-inert');
+ assert.deepEqual(await db.prepare('SELECT * FROM notification_deliveries WHERE id=?').bind(defaultDelivery.id).first(),defaultDelivery,'All exported built-in notice fields survive restore in the inert delivery row');
  console.log('PASS actual rer report and notification transfer: retained configuration, absent credentials, disabled destinations/rules/sharing, retained opt-out, inert receipts');
 }

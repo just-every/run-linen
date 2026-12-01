@@ -34,6 +34,11 @@ export async function notificationRuleChecks({call,db,time}) {
   const preview=await ok('/notification-templates/'+changed.id+'/preview',{workId:w.id});
   assert.equal(preview.body,notices[0].body);
   assert.equal((await call('/notification-templates/'+changed.id+'/preview',{workId:w.id},'actor')).status,403);
+  const closed=(await ok('/work/'+w.id)).work;
+  await ok(`/work/${w.id}/commands`,{revision:closed.revision,command:'reopen',reason:key()},'actor');
+  notices=(await inbox()).filter(i=>i.workId===w.id&&i.event==='ticket.resolved');
+  assert.equal(notices.length,1,'The historical notice remains when the configured rendering is fenced by a new ticket revision');
+  assert.equal(notices[0].subject,'Ticket resolved');
 
   // A per-event and per-channel preference suppresses optional public updates while mandatory approval still arrives.
   const publicTemplate=await template('Public {{ticket.number}}'),optional=await rule(publicTemplate,'ticket.public_update');
