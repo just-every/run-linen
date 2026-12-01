@@ -43,7 +43,10 @@ export async function searchKnowledge(ctx: WorkContext, query: string, limit: nu
       const sources = await assertKnowledgeArticleSources(ctx, article.id);
       visible.push({
         ...article, departmentId: article.department_id, sources,
-        ...(attachment_json === undefined ? {} : { attachments: JSON.parse(attachment_json), canAttach: canEditArticle(ctx, article) }),
+        ...(attachment_json === undefined ? {} : {
+          attachments: JSON.parse(attachment_json) as { id: string; name: string }[],
+          canAttach: canEditArticle(ctx, article),
+        }),
       });
     }
     catch (error) { if (!(error instanceof ApiError) || error.status !== 404) throw error; }

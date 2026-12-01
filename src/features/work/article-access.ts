@@ -1,4 +1,5 @@
 import { ApiError, now } from "../../platform/http";
+import type { Role } from "../../platform/types";
 import { operator, type WorkContext } from "./core";
 import { departmentStaffSql } from "./department-spaces";
 import { currentWorkPrincipal } from "./identity";
@@ -24,7 +25,7 @@ export function readableKnowledgeBindings(ctx: WorkContext) {
   return [p.workspaceId, now(), Number(operator(p)), Number(p.roles.includes("hr") || p.roles.includes("owner")), p.userId];
 }
 
-export const articleEditorRoles = (scope: ArticleScope["scope"]) =>
+export const articleEditorRoles = (scope: ArticleScope["scope"]): Role[] =>
   scope === "hr" ? ["owner", "hr"] : ["owner", "operator"];
 
 export function canEditArticle(ctx: WorkContext, article: ArticleScope) {

@@ -127,9 +127,10 @@ export function registerKnowledgeRoutes(app: Hono<AppEnv>) {
     const { blob, name } = await readArticleAttachment(
       { env: c.env, principal: c.get("principal") }, c.req.param("id"), c.req.param("attachmentId"),
     );
+    const filename = encodeURIComponent(name).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
     return c.body(blob.body, 200, {
       "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "Content-Disposition": `attachment; filename*=UTF-8''${filename}`,
       "X-Content-Type-Options": "nosniff",
     });
   });
