@@ -35,8 +35,10 @@ export async function requestContext(c: Context<AppEnv>, namespace: string) {
   requireSavedImportOwner(c);
   return importContext({env:c.env,principal:c.get('principal')},namespace,await hashToken(getCookie(c,'linen_session') ?? ''));
 }
-export async function jobContext(c: Context<AppEnv>, id: string, prefix='freshservice') {
-  const row = await c.env.DB.prepare('SELECT namespace FROM ik_jobs WHERE id=? AND destination=? AND principal_id=? AND namespace LIKE ?').bind(id,c.get('principal').workspaceId,c.get('principal').userId,prefix+':%').first<{namespace:string}>();
-  if (!row) throw new ApiError(404,'not_found','Import job not found');
-  return requestContext(c,row.namespace);
+export async function jobContext(c: Context<AppEnv>, id: string, prefix='freshservice', acceptedVersions?: readonly string[]) {
+  const row = await c.env.DB.prepare('SELECT namespace,mapping_version FROM ik_jobs WHERE id=? AND destination=? AND principal_id=? AND namespace LIKE ?').bind(id,c.get('principal').workspaceId,c.get('principal').userId,prefix+':%').first<{namespace:string;mapping_version:string}>();
+  if (!row || (acceptedVersions && !acceptedVersions.includes(row.mapping_version))) throw new ApiError(404,'not_found','Import job not found');
+  const context = await requestContext(c,row.namespace);
+  if (acceptedVersions) context.mappingVersion = row.mapping_version;
+  return context;
 }

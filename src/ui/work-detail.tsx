@@ -2,6 +2,7 @@ import { WorkDepartment } from './work-department';
 import { WorkCollaboration } from './work-collaboration';
 import { WorkMail } from './work-mail';
 import { AskForPerson } from './handoff';
+import { jiraHistory } from '../features/adoption/jira-import/history';
 import { WorkActivity } from './work-activity';
 import { SponsorReattest } from "./sponsor-reattest";
 import { LifecycleTaskReminder } from "./lifecycle-templates";
@@ -70,6 +71,7 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
   if (detail.error) return <ErrorNotice error={detail.error} retry={detail.refresh} />;
   if (!work) return null;
   const progress = detail.data?.progress ?? [];
+  const jira = jiraHistory(work.context_json);
   const rights=detail.data?.permissions;
   const taskReminder = (() => {
     try { return (JSON.parse(work.context_json || "{}") as { lifecycleTaskReminder?: RecordValue }).lifecycleTaskReminder; } catch { return undefined; }
@@ -92,19 +94,19 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
       </a>
       <div className="detail-top">
         <span className={`q-kind kind-${work.kind}`}><Icon name={work.kind === "incident" ? "alert" : "file"} size={20} /></span>
-        <span className="q-ref">{humanize(work.kind)} {shortRef(work.id)}</span>
+        <span className="q-ref">{jira ? `Jira ${jira.sourceIssueKey}` : `${humanize(work.kind)} ${shortRef(work.id)}`}</span>
         <span className="created">Recorded <time dateTime={work.created_at}>{date(work.created_at)}</time></span>
       </div>
       <div className="detail-title">
         <h2>{work.title}</h2>
         <Badge value={requestStatus(work, progress)} />
       </div>
-      {stateLead[work.state] && <p className="lead">{stateLead[work.state]}</p>}
+      {jira && work.state === "paused" ? <p className="lead">Imported Jira history is paused.</p> : stateLead[work.state] && <p className="lead">{stateLead[work.state]}</p>}
       <dl className="meta-strip">
         <div>
           <Icon name="user" size={24} />
           <dt>For</dt>
-          <dd>{forName}</dd>
+          <dd>{jira?.jiraReporter ?? forName}</dd>
           {team && <dd className="meta-sub">{team}</dd>}
         </div>
         {place && (
@@ -133,7 +135,7 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
         {work.department_name&&<div><dt>Service workspace</dt><dd>{work.department_name}</dd></div>}
         <div>
           <dt>Requested by</dt>
-          <dd>{work.requester_name ?? personName(work.requester_id)}</dd>
+          <dd>{jira?.jiraReporter ?? work.requester_name ?? personName(work.requester_id)}</dd>
         </div>
         <div>
           <dt>Conversation assignee</dt>

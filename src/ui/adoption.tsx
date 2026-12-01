@@ -1,6 +1,7 @@
 import { AdoptionChoices } from "./adoption-choices";
-import { ImportFiles } from "./import-files";
 import { JiraImport } from "./jira-import";
+import { ImportFiles } from "./import-files";
+import { JiraJsonImport } from "./jira-json-import";
 import { useState } from "react";
 import { useMutation, useRemote, useSession } from "./state";
 import { ActionForm } from "./forms";
@@ -100,6 +101,7 @@ export function AdoptionSpace({ selectedId, jiraJobId }: { selectedId?: string; 
         </>
       ) : (
         <>
+          {session.principal.roles.includes("owner") && <JiraJsonImport />}
           <AdoptionChoices />
           <ActionForm
             title="Create a portable snapshot"

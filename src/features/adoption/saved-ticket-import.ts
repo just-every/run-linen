@@ -4,23 +4,24 @@ import type { AppEnv } from '../../platform/types';
 import { ApiError, audit, requiredString } from '../../platform/http';
 import { legacyIdentityContent } from '../history/redact';
 import { importBody } from './body';
-import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, type D1ImportContext } from '../../modules/import-kit/src/d1/index';
-import { parseExport, requireInput, type ImportInput } from './freshservice-import/format';
-import { mapping as freshserviceMapping } from './freshservice-import/mapping';
+import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, type D1ImportContext, type ImportMapping } from '../../modules/import-kit/src/d1/index';
+import { requireInput, type ImportInput, type ParsedExport } from './freshservice-import/format';
 import { identityMatcher } from '../history/identity';
 import { requestContext, jobContext, requireSavedImportOwner } from './freshservice-import/context';
 
 
-interface TicketImporter {
+type ParsedTickets = Pick<ParsedExport, 'source' | 'identities'>;
+interface TicketImporter<Parsed extends ParsedTickets> {
   base: string;
   namespacePrefix: string;
   mappingVersion: string;
-  parse: (input: ImportInput, destination: string) => ReturnType<typeof parseExport>;
-  map: typeof freshserviceMapping;
+  parse: (input: ImportInput, destination: string) => Parsed;
+  map: (parsed: Parsed, destination: string, namespace: string) => ImportMapping;
+  preview?: (parsed: Parsed) => object;
   validatePlan?: (plan: Awaited<ReturnType<typeof planD1Import>>, context: D1ImportContext) => Promise<void>;
   inspectTextForErasure?: boolean;
 }
-async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:TicketImporter) {
+async function review<Parsed extends ParsedTickets>(c:Context<AppEnv>, body:Record<string,unknown>, importer:TicketImporter<Parsed>) {
   const input = body.input as ImportInput, parsed = importer.parse(input,c.get('principal').workspaceId);
   const namespace = parsed.source.records[0].namespace, context = await requestContext(c,namespace);
   context.mappingVersion=importer.mappingVersion;
@@ -54,14 +55,21 @@ async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:T
   for (const userId of Object.values(parsed.identities)) requireInput(await c.env.DB.prepare('SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(context.destination,userId).first(), 'Identity mapping must name a current member of this workspace');
   const plan = await planD1Import(parsed.source,importer.map(parsed,context.destination,namespace),context);
   await importer.validatePlan?.(plan,context);
-  return {plan,context};
+  return {plan,context,preview:importer.preview?.(parsed)};
 }
 const report = (plan:Awaited<ReturnType<typeof planD1Import>>) => ({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,artifacts:plan.source.artifacts.map(({original,...metadata})=>({...metadata,status:original?.status})),records:plan.entries.map(entry=>({sourceId:entry.source.sourceId,targets:entry.effects.map(e=>({kind:e.targetKind,id:e.targetId})),omissions:entry.unmapped,rejection:entry.rejection}))});
 /** Mount behind Linen authenticated/CSRF middleware, alongside native adoption. */
-export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:TicketImporter) {
+export function registerSavedTicketImportRoutes<Parsed extends ParsedTickets, Alternate extends ParsedTickets>(
+  parent:Hono<AppEnv>,
+  importer:TicketImporter<Parsed>,
+  alternate?:TicketImporter<Alternate> & {matches:(input:unknown)=>boolean},
+) {
   const app=new Hono<AppEnv>();
   const base=importer.base;
-  const contextForJob=async(c:Context<AppEnv>,id:string)=>{const context=await jobContext(c,id,importer.namespacePrefix);context.mappingVersion=importer.mappingVersion;return context;};
+  const versions = alternate ? [importer.mappingVersion,alternate.mappingVersion] : [importer.mappingVersion];
+  const contextForJob = (c:Context<AppEnv>, id:string) => jobContext(c,id,importer.namespacePrefix,versions);
+  const reviewRequest = (c:Context<AppEnv>, body:Record<string,unknown>) =>
+    alternate?.matches(body.input) ? review(c,body,alternate) : review(c,body,importer);
   app.use('*',async(c,next)=>{c.header('Cache-Control','private, no-store');await next();});
   app.onError((error,c)=>{
     if(error instanceof ApiError)return c.json({error:{code:error.code,message:error.message}},error.status as 400);
@@ -71,12 +79,12 @@ export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:Ti
   });
   app.post(`${base}/dry-run`,async c=>{
     requireSavedImportOwner(c);
-    const {plan}=await review(c,await importBody(c.req.raw),importer);
-    return c.json(report(plan));
+    const {plan,preview}=await reviewRequest(c,await importBody(c.req.raw));
+    return c.json({...report(plan),...preview});
   });
   app.post(base,async c=>{
     requireSavedImportOwner(c);
-    const body=await importBody(c.req.raw),{plan,context}=await review(c,body,importer);
+    const body=await importBody(c.req.raw),{plan,context}=await reviewRequest(c,body);
     requireInput(body.acceptOmissions===true,'Review and explicitly accept the listed omissions');
     return c.json(await createD1ImportJob(plan,{...context,reviewedFingerprint:requiredString(body.reviewedFingerprint,'reviewedFingerprint'),operationKey:requiredString(body.operationKey,'operationKey',100)}),201);
   });

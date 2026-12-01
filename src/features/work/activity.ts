@@ -1,5 +1,6 @@
 import {readHistoryEvent} from '../history/event';
 import { workPrivateReadable } from './scope';
+import { jiraHistory } from '../adoption/jira-import/history';
 import { approvalActivity } from './approval-activity';
 import { conversation, getWork, operator, type WorkContext } from './core';
 
@@ -45,11 +46,19 @@ export async function ticketActivity(ctx: WorkContext, workId: string) {
     if(message && typeof detail.preparedBy?.label==='string')attribution.set(String(message.id),detail.preparedBy.label);
   }
 
-  const items: ActivityEntry[] = view.messages.map((message: any) => ({
-    id: message.id, at: message.created_at, kind: 'message', actor: attribution.get(String(message.id)) ?? (message.author_id==='[erased]'?'Erased person':authors.get(message.author_id) ?? message.author_id), actorKind: attribution.has(String(message.id))?'agent':authors.has(message.author_id) ? 'automation' : 'person',
-    action: message.source_key?.startsWith('transition:') ? 'Public status update' : 'Message',
-    visibility: message.visibility, body: message.body, changes: [],
-  }));
+  const jiraAuthors = jiraHistory(view.work.context_json)?.jiraMessageAuthors;
+  const items: ActivityEntry[] = view.messages.map((message: any) => {
+    const savedAuthor = jiraAuthors?.[message.source_key];
+    const jiraAuthor = typeof savedAuthor === 'string' && String(message.author_id).startsWith('fs_') ? savedAuthor : undefined;
+    const agent = attribution.get(String(message.id)), automation = authors.get(message.author_id);
+    return {
+      id: message.id, at: message.created_at, kind: 'message',
+      actor: message.author_id === '[erased]' ? 'Erased person' : agent ?? automation ?? jiraAuthor ?? message.author_id,
+      actorKind: agent ? 'agent' : automation ? 'automation' : jiraAuthor ? 'integration' : 'person',
+      action: message.source_key?.startsWith('transition:') ? 'Public status update' : 'Message',
+      visibility: message.visibility, body: message.body, changes: [],
+    };
+  });
   // A shared/participant view does not grant the agent's full ticket scope.
   if (operator(ctx.principal) && workPrivateReadable(ctx.principal,view.work) && !('access' in view.work)) {
     await getWork(ctx, workId);

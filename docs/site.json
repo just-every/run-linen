@@ -20,6 +20,7 @@
       "title": "Your records",
       "pages": [
         { "slug": "moving-in", "title": "Move in from your existing desk", "file": "moving-in.md", "summary": "Connect Freshservice or import a Jira Service Management Cloud export." },
+        { "slug": "jira-saved-files", "title": "Import Jira Service Management history", "file": "JIRA-MIGRATION.md", "summary": "Preview saved Jira Cloud issues and comments and import them as paused history." },
         { "slug": "backup-and-restore", "title": "Back up and restore", "file": "backup-and-restore.md", "summary": "Make one archive of everything with rer export, and put it back with rer import." },
         { "slug": "freshservice-saved-files", "title": "Freshservice saved files", "file": "FRESHSERVICE-MIGRATION.md", "summary": "Reference for importing saved Freshservice ticket and conversation files through the owner-only API." },
         { "slug": "servicedesk-plus", "title": "Move in from ServiceDesk Plus Cloud", "file": "servicedesk-plus.md", "summary": "Review and import a Requests list CSV as restricted ticket history." }

@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {importHarness} from './freshservice-import-harness.mjs';
 import {serviceNowImportChecks} from './servicenow-import-cases.mjs';
 import {lightweightImportChecks} from './lightweight-import-cases.mjs';
+import {jiraJsonImportChecks} from './jira-json-import-cases.mjs';
 import {snipeitImportChecks} from './snipeit-import-cases.mjs';
 import {jiraImportChecks} from './jira-import-cases.mjs';
 const h=await importHarness(),base='/adoption/freshservice-imports',origin='http://localhost';
@@ -111,4 +112,6 @@ try{
  await serviceNowImportChecks({ok,request,owner,snapshot,db});
  await jiraImportChecks({ok,request,owner,foreign,employee:strangerAuth,db});
  await lightweightImportChecks({ok,request,login,owner,steward,snapshot,db,h});
+ owner=await login('owner@example.test','fixture owner password');
+ await jiraJsonImportChecks({ok,request,owner,employee:strangerAuth,foreign,snapshot,h});
 }finally{await h.close();}

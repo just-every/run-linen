@@ -141,6 +141,8 @@ export const jiraImporter = {
   namespacePrefix: 'jira',
   mappingVersion,
   parse: parseJira,
+  matches: (input: unknown) => typeof input === 'object' && input !== null && ('timezone' in input ||
+    ('files' in input && Array.isArray(input.files) && input.files.some(file => file?.format === 'tickets-csv'))),
   map: (parsed: ParsedExport, destination: string, namespace: string): ImportMapping =>
     mapping(parsed, destination, namespace, 'jira', mappingVersion),
 };

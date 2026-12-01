@@ -96,6 +96,28 @@ Native export has an explicit migrated-table policy (`schema.ts`). Fulfilment am
 
 `POST /adoption/snipeit-imports {file,resolutions,reviewedFingerprint,acceptOmissions:true}` returns 201 `{created,conflicts,rejected,assets:[{id,serial,assetTag}]}` after one atomic write of observed stock devices, each with a `record` custody event. It answers 409 `snipeit_review_changed` when the file, resolutions or Linen devices differ from the reviewed fingerprint (including a device recorded since the review), 409 `snipeit_conflicts_unresolved` while a reviewed conflict has no resolution, and 422 `snipeit_input` for malformed files or unaccepted omissions. Snipe-IT check-outs and assignees are never imported as custody, and the export file is not retained.
 
+### Saved Jira Service Management ticket history
+
+`POST /api/v1/adoption/jira-imports/dry-run` is owner-only and read-only.
+Supply `{input:{account,files:[{name,base64}]}}`. Use the non-secret Jira Cloud
+subdomain for `account`. The files are exact saved Jira Cloud issue or issue
+search JSON and optional JSM comment page responses. See the
+[Jira import guide](../../../docs/JIRA-MIGRATION.md) for limits and source fields.
+The response gives the reviewed fingerprint, issue keys, public/private and
+omitted comment counts, diagnostics, per-issue omissions and native target IDs.
+
+POST the same input, `reviewedFingerprint`, `acceptOmissions:true` and an
+`operationKey` to `/api/v1/adoption/jira-imports` to create the job. GET that
+path lists up to 100 jobs belonging to the current importing owner and
+workspace, with unfinished jobs first. POST `/:id/apply` or `/:id/resume` to
+advance one durable issue checkpoint. GET `/:id` reads progress, and
+`/:id/tickets` lists available imported tickets by original issue key.
+`/:id/history`, `/:id/artifacts` and
+`/:id/artifacts/:ordinal` expose job provenance and retained originals to the
+importing owner. `/:id/undo` and `/:id/rollback` keep the saved-import engine's
+conflict protection for later native edits. Related erasure removes retained
+originals and blocks replay of the affected identities.
+
 ### Saved ServiceNow incident history
 
 The authenticated owner can POST `/api/v1/adoption/servicenow-imports/dry-run`
