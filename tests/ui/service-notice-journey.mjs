@@ -118,7 +118,7 @@ export async function monitoringJourney({page,api,base,out}) {
   await page.getByText('Monitoring failure modes',{exact:true}).click();
   await page.getByText('SSO HTTPS check',{exact:true}).click();
   const grouping=page.locator(`[data-action-path="/monitors/${monitor.id}"]`);
-  await grouping.getByLabel('Failure mode',{exact:true}).fill(failureMode);
+  await grouping.getByLabel('Failure mode').fill(failureMode);
   const saved=page.waitForResponse(r=>r.url().endsWith('/monitors/'+monitor.id)&&r.request().method()==='PATCH');
   await grouping.getByRole('button',{name:'Save',exact:true}).click();
   assert.equal((await saved).status(),200);

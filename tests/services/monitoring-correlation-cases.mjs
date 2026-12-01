@@ -34,7 +34,7 @@ export async function monitoringCorrelationChecks({ request, ok, db }) {
     return ok('POST', '/webhooks/monitoring/' + monitor.id, body, headers);
   }
   const incidents = async () => (await ok('GET', '/incidents')).items.filter(i => i.data.serviceId === service.id);
-  const pages = async id => (await ok('GET', '/service-notifications')).items.filter(n => n.record_id === id && n.kind === 'oncall-page');
+  const notifications = async id => (await ok('GET', '/service-notifications')).items.filter(n => n.record_id === id).map(n => n.kind);
   const tick = () => ok('POST', '/services/process-due', {});
   await send(uptime, 'first-trigger', 1);
   await send(pagerduty, 'first-trigger', 2);
@@ -48,7 +48,7 @@ export async function monitoringCorrelationChecks({ request, ok, db }) {
   assert.deepEqual(shared.data.monitorEvents.map(e => [e.monitorId, e.id]), [[uptime.id, 'first-trigger'], [pagerduty.id, 'first-trigger']]);
   assert.deepEqual(shared.data.cohorts, ['employee', 'remote']);
   assert.equal(opened.find(i => i.id !== shared.id).data.monitorId, unrelated.id);
-  assert.equal((await pages(shared.id)).length, 1, 'The shared incident queues one page for the rotation recipient');
+  assert.deepEqual(await notifications(shared.id), ['oncall-page'], 'The shared incident queues one page for the rotation recipient');
   const linked = await ok('POST', `/incidents/${shared.id}/link`, { revision: shared.revision, employeeIncidentId: 'work-1' });
   const currentUptime = await ok('GET', `/monitors/${uptime.id}`);
   await ok('PATCH', `/monitors/${uptime.id}`, { revision: currentUptime.revision, failureMode: 'Different failure' });
@@ -76,8 +76,8 @@ export async function monitoringCorrelationChecks({ request, ok, db }) {
   const next = (await incidents()).filter(i => i.data.monitorFailureMode === failureMode && i.id !== shared.id);
   assert.equal(next.length, 1, 'The next overlap creates one new incident even when a recovery arrives before the tick');
   assert.deepEqual(next[0].data.monitorEvents.map(e => e.status), ['failed', 'failed', 'healthy']);
-  assert.equal((await pages(shared.id)).length, 1);
-  assert.equal((await pages(next[0].id)).length, 1);
+  assert.deepEqual(await notifications(shared.id), ['oncall-page']);
+  assert.deepEqual(await notifications(next[0].id), ['oncall-page']);
   assert.equal((await request('GET', `/incidents/${shared.id}`, undefined, secondCompany)).status, 404);
   console.log('PASS INC-002: owner grouping, signed cross-source timeline, separate unrelated alert, one rotation page per outage and independent employee recovery');
 }
