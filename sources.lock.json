@@ -720,7 +720,7 @@
       "executable": false
     },
     "docs/FRESHSERVICE-MIGRATION.md": {
-      "sha256": "56db4fb35327e7b97d983f7dca4a861134dbdaa8950120ca0327f9f84e942224",
+      "sha256": "fd88f12a39a9abf8fa8545c7545f9479065c57320d04852f8b7a6371a82d44f1",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -2092,7 +2092,7 @@
       "executable": false
     },
     "src/features/adoption/freshservice-import/format.ts": {
-      "sha256": "9c9db19cdfbc44481a99464a4988c91943835c02cf8cdf54f5b330fbb9abb164",
+      "sha256": "2c45919b76e85bceb70255fbf863e9dde158c4f105eb9e21a85a79f23d003147",
       "executable": false
     },
     "src/features/adoption/freshservice-import/index.ts": {
@@ -2104,7 +2104,7 @@
       "executable": false
     },
     "src/features/adoption/freshservice-import/privacy.ts": {
-      "sha256": "a0494de4e460a24d9291c9c60d6cc8b5af1cffcc58658e5e57eff77b242a9a20",
+      "sha256": "784f7c2072330e608ab960b83c5b70d037021a3433a4c2be8d845f48c6311b94",
       "executable": false
     },
     "src/features/adoption/freshservice-import/targets.ts": {
@@ -2172,7 +2172,7 @@
       "executable": false
     },
     "src/features/adoption/saved-ticket-import.ts": {
-      "sha256": "7d76c229e1c04fe01881aa94a1950d23d42b1cf7cce35adcf9e03f5eeaaaf1ea",
+      "sha256": "66285339557364860fd0691cc541f3d76e09e2fad5a352a2e34a2f927fc3a9d6",
       "executable": false
     },
     "src/features/adoption/schema.ts": {
@@ -6552,7 +6552,7 @@
       "executable": false
     },
     "tests/adoption/freshservice-import.mjs": {
-      "sha256": "a2a0d515e9c0cf5df356bcb9c31420aaa0f89f6fc3ec2f61fa8aef2bea649f56",
+      "sha256": "cf5d5ff22d8416c7d0b16f1f1f93a9d2ebf50e0540d14de628e693a987ad03ec",
       "executable": false
     },
     "tests/adoption/freshservice-network-fixture.ts": {

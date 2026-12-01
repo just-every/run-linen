@@ -1,8 +1,10 @@
 import { retireD1ImportCustody, upgradeD1ImportErasureIndex, sha256, type D1Sql } from '../../../modules/import-kit/src/d1/index';
 import type { ErasurePort } from '../retention';
 import { importContext } from './context';
-import { ApiError } from '../../../platform/http';
+import { ApiError, now } from '../../../platform/http';
 import { loadPlans } from '../../../modules/import-kit/src/d1/plans';
+import type { SourceRecord } from '../../../modules/import-kit/src/types';
+import { attachmentErasureValue, type SavedAttachment } from './format';
 import { removeSavedAttachments } from './targets';
 
 /** Owner erasure withdraws whole artifacts linked to affected source records, not forged rewritten originals. */
@@ -14,8 +16,16 @@ export const freshserviceErasurePort: ErasurePort = {name:'freshservice-import',
   const items=(await ctx.env.DB.prepare('SELECT i.work_id FROM freshservice_import_items i JOIN work_records w ON w.id=i.work_id AND w.workspace_id=i.workspace_id WHERE i.workspace_id=? AND (EXISTS(SELECT 1 FROM json_each(i.identities_json) WHERE value=?) OR (length(?)>3 AND (instr(lower(w.title),lower(?))>0 OR EXISTS(SELECT 1 FROM work_messages m WHERE m.workspace_id=i.workspace_id AND m.work_id=i.work_id AND instr(lower(m.body),lower(?))>0))))').bind(w,hash,identity,identity,identity).all<{work_id:string}>()).results;
   const mentions=(value:unknown):boolean=> typeof value==='string' ? value===identity || (identity.length>3 && value.toLowerCase().includes(identity.toLowerCase())) : !!value&&typeof value==='object'&&Object.values(value).some(mentions);
   const affectedOriginals=new Set<string>();
-  const linkedArtifacts=(record:{payload:unknown}):string[]=>{if(!mentions(record.payload))return [];const hashes=(record.payload as {sourceArtifacts?:unknown}).sourceArtifacts;if(!Array.isArray(hashes)||!hashes.every(h=>typeof h==='string'))throw new Error('SOURCE_ARTIFACT_RELATION_MISSING');return hashes;};
-  const source=(record:{payload:unknown})=>{const hashes=linkedArtifacts(record);if(hashes.some(hash=>!affectedOriginals.has(hash)))throw new Error('SOURCE_ARTIFACT_CLOSURE_CHANGED');return mentions(record.payload);};
+  const erasedAttachments=new Set<string>();
+  const attachments=(record:SourceRecord)=>record.namespace.startsWith('freshservice:')
+    ? (record.payload as {attachments?:Omit<SavedAttachment,'base64'>[]} | null)?.attachments ?? []
+    : [];
+  const linkedArtifacts=(payload:unknown):string[]=>{const hashes=(payload as {sourceArtifacts?:unknown}).sourceArtifacts;if(!Array.isArray(hashes)||!hashes.every(h=>typeof h==='string'))throw new Error('SOURCE_ARTIFACT_RELATION_MISSING');return hashes;};
+  const source=(record:SourceRecord)=>{
+    if (!mentions(record.payload) && !attachments(record).some(file=>erasedAttachments.has(file.sha256))) return false;
+    if (linkedArtifacts(record.payload).some(hash=>!affectedOriginals.has(hash))) throw new Error('SOURCE_ARTIFACT_CLOSURE_CHANGED');
+    return true;
+  };
   const context=await importContext(ctx,'freshservice-erasure');
   const upgrade=await upgradeD1ImportErasureIndex(context,4);
   if(!upgrade.complete)throw new ApiError(409,'freshservice_erasure_index_pending','Import erasure index advanced; resume this erasure job');
@@ -24,22 +34,33 @@ export const freshserviceErasurePort: ErasurePort = {name:'freshservice-import',
   const jobs=(await ctx.env.DB.prepare('SELECT * FROM ik_jobs WHERE destination=?').bind(w).all()).results;
   const affectedWork=new Set(items.map(item=>item.work_id));
   const existingWork=new Set(inventory.map(item=>item.work_id));
+  const attachmentSources:{hashes:string[]; originals:string[]; work:string[]}[]=[];
   for(const job of jobs) {
     const plan=(await loadPlans([job],context.storage.database)).get(String(job.id))!;
     for(const entry of plan.entries) {
-      const hashes=linkedArtifacts(entry.source);
-      if (!hashes.length) continue;
-      hashes.forEach(hash=>affectedOriginals.add(hash));
-      // An identity may occur only in a saved filename or other attachment metadata.
-      const payload=entry.source.payload as {attachments?:unknown};
-      if (!Array.isArray(payload.attachments)) continue;
-      for (const effect of entry.effects) {
-        if (effect.targetKind==='work' && existingWork.has(effect.targetId)) affectedWork.add(effect.targetId);
+      const {payload}=entry.source, files=attachments(entry.source);
+      const work=entry.effects.filter(effect=>effect.targetKind==='work' && existingWork.has(effect.targetId)).map(effect=>effect.targetId);
+      if (mentions(payload)) {
+        linkedArtifacts(payload).forEach(hash=>affectedOriginals.add(hash));
+        if (files.length) work.forEach(id=>affectedWork.add(id));
+        for (const file of files) {
+          if (file.size > 0 && mentions(file)) erasedAttachments.add(file.sha256);
+        }
       }
+      if (files.length) attachmentSources.push({hashes:files.map(file=>file.sha256),originals:linkedArtifacts(payload),work});
     }
   }
+  // A person may appear only in a filename. Find every native copy of the
+  // affected attachment even when another saved record gave the file a new name.
+  for (const file of attachmentSources) {
+    if (!file.hashes.some(hash=>erasedAttachments.has(hash))) continue;
+    file.originals.forEach(hash=>affectedOriginals.add(hash));
+    file.work.forEach(id=>affectedWork.add(id));
+  }
+  const blockedHashes=JSON.stringify([...erasedAttachments].map(hash=>sha256(attachmentErasureValue(hash))));
   const native:D1Sql[]=[
     {sql:`SELECT CASE WHEN (SELECT COUNT(*) FROM freshservice_import_items WHERE workspace_id=?)=? AND NOT EXISTS(SELECT 1 FROM json_each(?) e LEFT JOIN freshservice_import_items i ON i.workspace_id=? AND i.work_id=json_extract(e.value,'$.work_id') WHERE i.import_revision IS NOT json_extract(e.value,'$.import_revision') OR i.identities_json IS NOT json_extract(e.value,'$.identities_json')) THEN 1 ELSE json('FRESHSERVICE_ERASURE_INVENTORY_CHANGED') END`,params:[w,inventory.length,JSON.stringify(inventory),w]},
+    {sql:'INSERT OR IGNORE INTO adoption_tombstones(workspace_id,identity_hash,created_at) SELECT ?,value,? FROM json_each(?)',params:[w,now(),blockedHashes]},
     ...[...affectedWork].flatMap(workId=>[
       removeSavedAttachments(w,workId),
       {sql:"UPDATE work_records SET title='[erased]',context_json='{}',requester_id='[erased]',beneficiary_id='[erased]',revision=revision+1 WHERE workspace_id=? AND id=?",params:[w,workId]},

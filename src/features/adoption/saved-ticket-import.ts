@@ -4,7 +4,7 @@ import type { AppEnv } from '../../platform/types';
 import { ApiError, requiredString } from '../../platform/http';
 import { importBody } from './body';
 import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, sha256 } from '../../modules/import-kit/src/d1/index';
-import { parseExport, requireInput, type ImportInput, type ParsedExport } from './freshservice-import/format';
+import { attachmentErasureValue, parseExport, requireInput, type ImportInput, type ParsedExport } from './freshservice-import/format';
 import { mapping as freshserviceMapping } from './freshservice-import/mapping';
 import { identityMatcher } from '../history/identity';
 import { requestContext, jobContext } from './freshservice-import/context';
@@ -18,10 +18,12 @@ async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:T
   const values=new Set<string>();
   const visit=(value:unknown):void=>{if(typeof value==='string'){values.add(value);values.add(value.trim().toLowerCase());}else if(value&&typeof value==='object')for(const [key,child]of Object.entries(value)){if(['requester_id','user_id'].includes(key))values.add(`user:${child}`);visit(child);}};
   parsed.source.records.forEach(record=>visit(record.payload));
+  const attachments=new Set([...parsed.tickets.values()].flatMap(ticket=>(ticket.attachments ?? []).map(file=>attachmentErasureValue(file.sha256))));
   const matches=await identityMatcher(c.env,context.destination);
   for(const value of values)if(await matches(value))throw new ApiError(409,'identity_erased','Source includes an erased identity; supply a sanitized export');
+  for(const digest of attachments)if(await matches(digest))throw new ApiError(409,'attachment_erased','A supplied attachment was withdrawn during erasure. Remove the file and review again.');
   const historyDigests=JSON.stringify((await c.env.DB.prepare('SELECT digest FROM history_identity_tombstones WHERE workspace_id=?').bind(context.destination).all<{digest:string}>()).results.map(r=>r.digest));
-  const hashes=JSON.stringify([...values].map(value=>sha256(value))), priorPredicate=context.authorization.predicate;
+  const hashes=JSON.stringify([...values,...attachments].map(value=>sha256(value))), priorPredicate=context.authorization.predicate;
   context.authorization.predicate=(action,destination)=>{const prior=priorPredicate(action,destination);return {sql:`(${prior.sql}) AND NOT EXISTS(SELECT 1 FROM adoption_tombstones WHERE workspace_id=? AND identity_hash IN (SELECT value FROM json_each(?))) AND NOT EXISTS(SELECT 1 FROM history_identity_tombstones WHERE workspace_id=? AND digest NOT IN (SELECT value FROM json_each(?)))`,params:[...prior.params??[],destination,hashes,destination,historyDigests]};};
   // Identity review grants record visibility only, never a membership or provider right.
   for (const userId of Object.values(parsed.identities)) requireInput(await c.env.DB.prepare('SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(context.destination,userId).first(), 'Identity mapping must name a current member of this workspace');

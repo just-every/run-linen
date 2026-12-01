@@ -214,13 +214,32 @@ try{
  await complete(metadataJob.id,owner);
  const [metadataFile]=(await ok('/work/'+metadataWork,'GET',undefined,owner)).attachments;
  await checkDownload(metadataFile,evidence,owner);
+ const metadataCopy=structuredClone(metadataInput);
+ metadataCopy.account='another-source-account';
+ const neutralTicket=JSON.parse(Buffer.from(metadataCopy.files[0].base64,'base64'));
+ neutralTicket.ticket.attachments[0].name='archive-copy.txt';
+ metadataCopy.files[0].base64=jsonBytes(neutralTicket);
+ const copyReview=await ok(`${base}/dry-run`,'POST',{input:metadataCopy},owner);
+ const copyJob=await ok(base,'POST',{input:metadataCopy,reviewedFingerprint:copyReview.fingerprint,operationKey:'renamed-copy',acceptOmissions:true},owner,201);
+ await complete(copyJob.id,owner);
+ const [copyFile]=(await ok('/work/'+copyReview.records[0].targets[0].id,'GET',undefined,owner)).attachments;
+ await checkDownload(copyFile,evidence,owner);
  const metadataErasure=await ok('/adoption/erase','POST',{identity:attachmentIdentity},owner);
  assert.ok(!metadataErasure.pendingDomains.includes('freshservice-import'),JSON.stringify(metadataErasure));
- assert.equal((await request('/attachments/'+metadataFile.id,'GET',undefined,owner)).status,404);
- assert.equal(await db.prepare('SELECT 1 FROM work_attachment_bytes WHERE attachment_id=?').bind(metadataFile.id).first(),null);
- const metadataOriginals=await ok(`${base}/${metadataJob.id}/artifacts`,'GET',undefined,owner);
- assert.ok(metadataOriginals.artifacts.every(file=>file.status==='unavailable'));
- console.log('PASS an identity found only in attachment metadata withdraws the native bytes and linked originals');
+ for (const file of [metadataFile,copyFile]) {
+  assert.equal((await request('/attachments/'+file.id,'GET',undefined,owner)).status,404);
+  assert.equal(await db.prepare('SELECT 1 FROM work_attachment_bytes WHERE attachment_id=?').bind(file.id).first(),null);
+ }
+ for (const job of [metadataJob,copyJob]) {
+  const originals=await ok(`${base}/${job.id}/artifacts`,'GET',undefined,owner);
+  assert.ok(originals.artifacts.every(file=>file.status==='unavailable'));
+ }
+ const metadataReplay={...metadataCopy,account:'renamed-source-account'};
+ const blockedReplay = await request(`${base}/dry-run`,'POST',{input:metadataReplay},owner);
+ assert.equal(blockedReplay.status,409);
+ assert.equal((await blockedReplay.json()).error.code,'attachment_erased');
+ assert.equal((await request(`${base}/dry-run`,'POST',{input:metadataReplay},foreign)).status,200);
+ console.log('PASS erasure withdraws byte-identical files and linked originals, and blocks a renamed replay only in the affected workspace');
  await ticketMiningChecks({ok,request,owner,employeeAuth:strangerAuth,otherOwnerAuth:steward,db});
  await snipeitImportChecks({ok,request,login,owner,snapshot});
  await serviceNowImportChecks({ok,request,owner,snapshot,db});

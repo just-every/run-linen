@@ -15,6 +15,7 @@ export interface SavedAttachment {
 export interface Ticket { id: string; title: string; description: string; status: string; kind: string; requester: string; created: string; updated: string; raw: Json; conversations: any[]; attachments?: SavedAttachment[] }
 export interface ParsedExport { source: SourceBundle; tickets: Map<string, Ticket>; identities: Record<string, string> }
 export const stableId = (...parts: string[]) => 'fs_' + sha256(canonicalJson(parts)).slice(0, 40);
+export const attachmentErasureValue = (hash: string) => `linen/freshservice-attachment/sha256:${hash}`;
 
 const csv = (text: string) => readCsv(text, ['Ticket Id', 'Subject', 'Description', 'Status', 'Requester Email', 'Created Time', 'Last Updated Time'], requireInput);
 function timestamp(value: unknown): string {

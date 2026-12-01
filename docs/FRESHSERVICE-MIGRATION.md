@@ -116,8 +116,9 @@ atomic boundaries. A new source with an erased exact identity is refused.
 The ordinary adoption erasure flow runs the Freshservice custody port. It
 sanitizes affected retained plans, provenance and before-images, withdraws the
 saved artifacts linked to affected source records, and removes their native
-attachments. An identity found only in attachment metadata also triggers
-withdrawal. A shared CSV file containing an erased ticket is withdrawn
+attachments. If attachment metadata identifies the erased person, Linen
+withdraws byte-identical copies in the same workspace and refuses those bytes
+on later Freshservice imports there. A shared CSV file containing an erased ticket is withdrawn
 whole. Affected native conversations are redacted in full. The erasure journal and
 source tombstones prevent undo/resume resurrecting the erased source. Unrelated
 tickets remain separate. An unresolved erasure port must keep the adoption job
