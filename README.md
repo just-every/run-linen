@@ -79,6 +79,8 @@ boundaries, recovery and engineering responsibilities. [ONBOARDING.md](ONBOARDIN
 covers first-run setup. Source is edition-owned; extend it through tested changes
 in the maintained source workflow rather than regenerating an existing product.
 A development companion is not endpoint management.
+For a company fork, follow [Upgrade an adapted Linen checkout](docs/upgrading-an-adapted-copy.md)
+to rehearse the source merge and database upgrade together.
 
 Linen's source is developed in the public repository
 [just-every/run-linen](https://github.com/just-every/run-linen). The RER package is

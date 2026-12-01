@@ -743,6 +743,10 @@
       "sha256": "10826b62d018bfab326afe2d7366f893fd2c7c6574db23dcebd2c9c42f49c4f8",
       "executable": false
     },
+    "docs/upgrading-an-adapted-copy.md": {
+      "sha256": "f200036afe8b78f44f6289aefe6d70581ec4736b737724f97432bf3cd92f2ee0",
+      "executable": false
+    },
     "docs/verify.md": {
       "sha256": "26770da2fe90ec5b5007c23a1fe18215a0525512fe6f17ba3bfd5969926e0a25",
       "executable": false
@@ -1572,7 +1576,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "a75548f0d2144613360450093bf52107ee1319e95309ecf62b03206baac093ea",
+      "sha256": "165347e41713a83fb8c73982ca44d21f24b84f06810655b11aec7cfc388112af",
       "executable": false
     },
     "release-history/0.1.0.json": {
