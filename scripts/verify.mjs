@@ -8,6 +8,7 @@ const root = resolve(import.meta.dirname, '..')
 const output = resolve(process.env.LINEN_VERIFY_OUTPUT || '.wrangler/verification')
 const checks = [
   ["Native sign-in and scoped API", process.execPath, ["tests/platform/base-auth-runtime.mjs"]],
+  ["SCIM users and session revocation", process.execPath, ["tests/platform/scim-runtime.mjs"]],
   ["Native archive and recovery", process.execPath, ["tests/platform/base-auth-transfer.mjs"]],
   ["Account continuity across upgrade", process.execPath, ["tests/platform/account-upgrade-runtime.mjs"]],
   ["Employee service desk browser", process.execPath, ["tests/ui/run.mjs"], { LINEN_BROWSER_GROUP: 'core' }],
@@ -63,6 +64,7 @@ if (shardValue !== undefined) {
 // refresh them from the per-group progress/results on the next exact-head run.
 const measuredSeconds = {
   "Native sign-in and scoped API": 37,
+  "SCIM users and session revocation": 12,
   "Configuration and sandbox": 69,
   "Fulfilment and measured effort": 15,
   "Pending people": 35,

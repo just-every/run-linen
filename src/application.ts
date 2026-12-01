@@ -7,6 +7,8 @@ import { Hono } from 'hono'
 import type { AppEnv } from './platform/types'
 import { ApiError, requireRole } from './platform/http'
 import { platformApp } from './platform/routes'
+import { scimBase } from './platform/scim-credentials'
+import { scimUsersApp } from './platform/scim-users'
 import { registerWorkRoutes, brandLogo } from './features/work'
 import { registerExecutionRoutes, handleNotificationWebhook, standingIntakeExecution } from './features/execution'
 import { registerServiceRoutes, registerServiceWebhooks } from './features/services'
@@ -39,6 +41,7 @@ export function createApplication() {
   app.get('/health', c => c.json({ status: 'ok', ...deploymentHealth(c.env) }))
 
   app.use('*',async(c,next)=>{const response=await agentResponse(c.req.raw,c.env);if(response)return response;await next()})
+  app.route(scimBase, scimUsersApp())
   app.use('/api/v1/*',async(c,next)=>{
     if(/^Bearer linen_(?:rest|mcp)_/.test(c.req.header('Authorization')??''))return restBearer(c,next)
     await next()
