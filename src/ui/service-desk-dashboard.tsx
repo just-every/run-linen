@@ -75,7 +75,7 @@ export function ServiceDeskDashboard() {
       <div className="field-grid">
         <label>From date<input type="date" required value={range.from} onChange={event => setRange({ ...range, from: event.target.value })}/></label>
         <label>Until date (exclusive)<input type="date" required value={range.until} onChange={event => setRange({ ...range, until: event.target.value })}/></label>
-        <label>Time zone<select value={range.timezone} onChange={event => setRange({ ...range, timezone: event.target.value })}>
+        <label>Time zone<select aria-label="Time zone" value={range.timezone} onChange={event => setRange({ ...range, timezone: event.target.value })}>
           {[...reportTimeZones, 'UTC'].map(zone => <option key={zone}>{zone}</option>)}
         </select></label>
       </div>
@@ -91,7 +91,7 @@ export function ServiceDeskDashboard() {
         <p>{denominatorLabel(measure, data.totals)}</p>
         <button className="action secondary" type="button" onClick={() => setEvidence({ measure })}>View tickets</button>
       </article>)}</div>
-      <label>Break down by<select value={dimension} onChange={event => {
+      <label>Break down by<select aria-label="Break down by" value={dimension} onChange={event => {
         setDimension(event.target.value === 'agents' ? 'agents' : 'teams');
         setEvidence(null);
       }}><option value="teams">Team</option><option value="agents">Agent</option></select></label>

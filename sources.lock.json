@@ -1796,7 +1796,7 @@
       "executable": false
     },
     "scripts/verify.mjs": {
-      "sha256": "d2cf57cb5cbcac5c1f5c567fef669a217de4e7811d94eedf9de292eb9b45602f",
+      "sha256": "23a3c871025803cfe0a31262444302ac2f06008c3a1bb4778dde5a22dd9bd6d2",
       "executable": false
     },
     "seed.json": {
@@ -3632,7 +3632,7 @@
       "executable": false
     },
     "src/features/work/service-desk-dashboard.ts": {
-      "sha256": "efc7a0ae97cd0510cc8ad1494caff210945f8031d0b06f27cef562947b509306",
+      "sha256": "e5789d063f863e49c7fdc0a4df80de25cceed851f548aefdaf802014fc6476e8",
       "executable": false
     },
     "src/features/work/sharing.ts": {
@@ -6308,7 +6308,7 @@
       "executable": false
     },
     "src/ui/service-desk-dashboard.tsx": {
-      "sha256": "8b27a270c940fb06bccbb2358b50334bf6e69e5dc5395f8ccdfb5d943cb19638",
+      "sha256": "01a35c377d27ecdfaf8c25d065f54208b07a51cc185860e0068720d8d7286a45",
       "executable": false
     },
     "src/ui/service-notices.tsx": {
@@ -7164,7 +7164,7 @@
       "executable": false
     },
     "tests/ui/service-desk-dashboard-browser.mjs": {
-      "sha256": "b33b74e755b99b4914391eb2a63da77104df61be09ee6e8580d7aabb3fa35918",
+      "sha256": "3d655d18370623b9baa69a30bc6167aa671a40da1200c49cd6e429cec7b96901",
       "executable": false
     },
     "tests/ui/service-notice-journey.mjs": {

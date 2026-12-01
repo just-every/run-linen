@@ -145,10 +145,12 @@ try {
       await source.getByRole('listitem').filter({ hasText: 'Wi-Fi certificate expired' }).getByText(/· Breached/).waitFor();
     }
   }
+  await dashboard.getByRole('row', { name: /^Hardware/ }).getByText('2 counted', { exact: true }).waitFor();
   await dashboard.getByRole('button', { name: 'Hardware: Backlog, 2', exact: true }).click();
   await evidence('Backlog', 2, 'Hardware').getByRole('link', { name: 'Laptop pickup waiting' }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
-  await dashboard.getByLabel('Break down by').selectOption('Agent');
+  await dashboard.getByLabel('Break down by').selectOption('agents');
+  await dashboard.getByRole('row', { name: /^Morgan Patel/ }).getByText('1 of 2 met · 0 without an evaluated outcome', { exact: true }).waitFor();
   await dashboard.getByRole('button', { name: 'Morgan Patel: Resolution SLA attainment, 50%', exact: true }).click();
   const agentEvidence = evidence('Resolution SLA attainment', 2, 'Morgan Patel');
   await agentEvidence.getByRole('link', { name: 'VPN configuration corrected' }).waitFor();
@@ -182,6 +184,7 @@ try {
     await auditorDashboard.getByRole('region', { name: 'Ticket volume tickets (3)', exact: true }).getByText(/VPN configuration corrected/).waitFor();
     assert.equal(await auditorDashboard.getByRole('link', { name: 'VPN configuration corrected' }).count(), 0);
     await reader.clearCookies();
+    await readerPage.reload();
     await signIn(readerPage, base, 'dashboard-employee@example.test', password);
     assert.equal(await status(readerPage, '&timezone=UTC'), 403);
   } finally {

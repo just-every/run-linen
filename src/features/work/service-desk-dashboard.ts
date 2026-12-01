@@ -57,7 +57,7 @@ async function dashboardRows(ctx: WorkContext, start: string, asOf: string) {
       SELECT a.target work_id, a.detail_json,
         ROW_NUMBER() OVER(PARTITION BY a.target ORDER BY a.created_at,a.rowid) position
       FROM audit_events a JOIN scoped w ON w.workspace_id=a.workspace_id AND w.id=a.target
-      WHERE a.workspace_id=? AND a.created_at>=? AND a.action='work.transitioned'
+      WHERE a.workspace_id=? AND a.created_at>=? AND a.action IN ('work.transitioned','work.merged')
         AND EXISTS(SELECT 1 FROM json_each(a.detail_json,'$.changes') change WHERE json_extract(change.value,'$.field')='state')
     ), snapshot AS (
       SELECT w.*,

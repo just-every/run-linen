@@ -91,7 +91,7 @@ const measuredSeconds = {
   "Archive restore and erasure": 130,
   "Billing browser": 36,
   "report builder and exports browser": 41,
-  "service desk dashboard browser": 41,
+  "service desk dashboard browser": 80,
   "Configuration browser": 200,
   "Service operations browser": 160
 }
