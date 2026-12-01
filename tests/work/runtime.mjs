@@ -574,6 +574,10 @@ try {
   );
   assert.equal(escalated.status, 201);
   assert.equal(JSON.parse(escalated.value.context_json).articleRevision, 1);
+  const surveyArticle = `/work/${escalated.value.id}`;
+  const articleWork = (await api(surveyArticle)).value.work;
+  assert.equal((await api(surveyArticle + '/commands', { revision: articleWork.revision, command: 'close', reason: 'Resolved in the portal' })).status, 200);
+  assert.deepEqual((await api(surveyArticle, undefined, employee)).value.satisfaction, { responded: false });
   const currentArticle = await api("/knowledge", {
     title: "VPN current guidance",
     body: "Reviewed network guidance that remains available",

@@ -8,10 +8,10 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 38 | 112 | 28 | 178 |
+| Core | 38 | 113 | 27 | 178 |
 | Agent surface | 0 | 13 | 8 | 21 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 38 | 125 | 36 | 199 |
+| Full target | 38 | 126 | 35 | 199 |
 
 Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0cfc` (21 October 2026). Field proof register: 8 rows; 0 passed, 0 failed, 8 not run.
 
@@ -1025,16 +1025,17 @@ Core · target · **done**
 
 #### DESK-009 — Satisfaction surveys
 
-Core · target · **missing** · Rules D-2
+Core · target · **partial** · Rules D-2
 
 **Requirement.** A one-question CSAT survey after resolution in the channel the employee used, with optional comment, response rates and results by group and agent.
 
 **Acceptance.**
 1. Resolve a Slack ticket and answer the survey in Slack with a comment.
 2. See the answer in the CSAT report with the response-rate denominator.
+3. Close two eligible portal requests and let only the requester respond once per request, with an optional comment. The scoped report shows one response from two invitations by both the group and the assignee recorded at resolution.
 
-**Evidence.** None.
-**Gap.** No CSAT.
+**Evidence.** `tests/ui/satisfaction-browser.mjs` exercises requester-only feedback, duplicate refusal, and the group and agent denominator. `tests/adoption/satisfaction-cases.mjs` covers company isolation, audited reads, transfer history and erasure. `tests/platform/base-auth-transfer.mjs` checks native recovery of the survey row.
+**Gap.** Invitations cover newly filed normal portal requests outside HR. Earlier records lack a verified intake channel. Workspace transfers retain survey records as import history. Slack and other intake-channel delivery and responses remain open.
 
 #### DESK-010 — Custom fields, forms and statuses
 

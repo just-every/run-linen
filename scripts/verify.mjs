@@ -41,6 +41,7 @@ const checks = [
   ['software provider browser', process.execPath, ['tests/ui/software-license-run.mjs']],
   ['software license browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/software-license-browser.mjs']],
   ['report builder and exports browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs']],
+  ['portal satisfaction survey browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/satisfaction-browser.mjs']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
 ]
 const shardValue = process.env.LINEN_VERIFY_SHARD
@@ -92,6 +93,7 @@ const measuredSeconds = {
   "Archive restore and erasure": 130,
   "Billing browser": 36,
   "report builder and exports browser": 41,
+  "portal satisfaction survey browser": 20,
   "Configuration browser": 200,
   "Service operations browser": 160
 }

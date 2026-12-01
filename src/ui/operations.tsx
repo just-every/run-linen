@@ -1,4 +1,5 @@
 import { CustomReports, BiExports } from './reports';
+import { SatisfactionReport } from './satisfaction-report';
 import { NotificationSettings } from './notification-settings';
 import {DepartmentManagement} from './department-management';
 import {DepartmentRoles} from './department-roles';
@@ -306,6 +307,7 @@ export function ReportSpace() {
         </p>
       </Hero>
       <CustomReports />
+      <SatisfactionReport />
       {session.principal.roles.includes("owner") && <BiExports />}
       <OperationsKpis />
       <form className="inline-form" onSubmit={run}>

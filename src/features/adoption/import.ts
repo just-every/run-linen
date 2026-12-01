@@ -136,6 +136,7 @@ export interface DryReport {
     }[];
     erasedRecords: number;
     historyOnly: number;
+    historyOnlyByTable: Record<string, number>;
     attachmentBytes: number;
     sourceCounts: Record<string, number>;
     targetCounts: Record<string, number>;
@@ -176,7 +177,7 @@ async function dryRunFenced(ctx:AdoptionContext,runId:string,snapshot:ArchivePri
     const run = await getRun(ctx, 'imports', runId);
     check(['uploading', 'validated'].includes(String(run.state)), 'import_locked', 409);
     const m = validateManifest(JSON.parse(String(run.manifest_json)));
-    const report: DryReport = { privacyRevision:await archivePrivacyStateRevision(ctx,snapshot.rows),counts: {}, privacy: {}, unknownMappings: 0, identityCollisions: 0, sourceRevisionConflicts: 0, liveIdentityErasures:0, unresolvedReferences: 0, unresolvedRecords: [], erasedRecords: 0, historyOnly: 0, attachmentBytes: 0, sourceCounts: m.tables, targetCounts: {}, samples: [] };
+    const report: DryReport = { privacyRevision:await archivePrivacyStateRevision(ctx,snapshot.rows),counts: {}, privacy: {}, unknownMappings: 0, identityCollisions: 0, sourceRevisionConflicts: 0, liveIdentityErasures:0, unresolvedReferences: 0, unresolvedRecords: [], erasedRecords: 0, historyOnly: 0, historyOnlyByTable: Object.create(null), attachmentBytes: 0, sourceCounts: m.tables, targetCounts: {}, samples: [] };
     const keys = new Set<string>(), refs: Reference[] = [],removals=new Set<string>();
     for (const chunk of m.chunks) {
         if (chunk.kind !== 'records') {
@@ -194,8 +195,10 @@ async function dryRunFenced(ctx:AdoptionContext,runId:string,snapshot:ArchivePri
             const reason = await reasonFor(ctx, r);
             if (reason)
                 report.unknownMappings++;
-            if (historyOnly.has(r.table) || !ports.has(r.table))
+            if (historyOnly.has(r.table) || !ports.has(r.table)) {
                 report.historyOnly++;
+                report.historyOnlyByTable[r.table] = (report.historyOnlyByTable[r.table] ?? 0) + 1;
+            }
             if (report.samples.length < 20 && (privacy === 'private' || privacy === 'hr' || r.table === 'execution_operations'))
                 report.samples.push({ table: r.table, key: r.key, privacy });
             const previous = await ctx.env.DB.prepare('SELECT revision FROM adoption_history WHERE workspace_id=? AND source_id=? AND table_name=? AND source_key=? AND revision<>? LIMIT 1').bind(ctx.principal.workspaceId, run.source_id, r.table, r.key, await sha(encode(r.row))).first();

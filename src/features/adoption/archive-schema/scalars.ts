@@ -34,6 +34,7 @@ export const scalarReferences: Readonly<Record<string, readonly ReferenceSelecto
     work_time_entries: [person('actor_id'), business('work_id', 'work_records'), business('obligation_id', 'work_obligations'), { ...business('id'), identity: true }],
     work_records: [person('requester_id'), person('beneficiary_id'), person('assignee_id'), { ...person('pending_person_id', ['work_pending_people']), keyOf: (value, row) => JSON.stringify([row.workspace_id, value]) }, business('merged_into', 'work_records'), business('split_from', 'work_records'), business('group_id', 'work_groups'), business('department_id', 'work_departments'), business('parent_id', 'work_records'), { ...business('id'), identity: true }],
     work_messages: [person('author_id'), business('work_id', 'work_records'), { ...business('id'), identity: true }],
+    work_satisfaction_surveys: [business('work_id', 'work_records'), business('group_id', 'work_groups'), person('agent_id')],
     work_attachments: [business('work_id', 'work_records'), business('catalog_id', 'work_catalog'), business('fulfilment_id', 'work_fulfilments'), { ...business('id'), identity: true }],
     work_people: [person('source_id', []), person('manager_id'), person('merged_into'), person('member_id'), { ...person('id', []), identity: true }],
     work_pending_people: [{ ...person('id', ['work_people']), identity: true }, person('reviewed_by')],

@@ -41,6 +41,7 @@ import {
 } from "./requests";
 import { saveCalendar, setCommitment } from "./calendar";
 import { executionPort, bindObligationExecution } from "./execution";
+import { answerSatisfactionSurvey } from "./satisfaction";
 export function registerConversationRoutes(app: Hono<AppEnv>) {
   app.get('/work/:id/activity', async c => c.json(await ticketActivity({ env: c.env, principal: c.get('principal') }, c.req.param('id'))));
   app.get('/pending-people',async c=>c.json({items:await listPendingPeople({env:c.env,principal:c.get('principal')})}));
@@ -115,6 +116,7 @@ export function registerConversationRoutes(app: Hono<AppEnv>) {
         departmentId: b.departmentId as string | null | undefined,
         pendingPersonId: typeof b.pendingPersonId === 'string' ? b.pendingPersonId : undefined,
         catalogIds: b.catalogIds as string[] | undefined,
+        portalIntake: true as const,
       };
       // KB-003: filing after reviewed articles were offered records the request on that suggestion.
       return c.json(
@@ -150,6 +152,9 @@ export function registerConversationRoutes(app: Hono<AppEnv>) {
       ),
     );
   });
+  app.post('/work/:id/satisfaction', async c => c.json(await answerSatisfactionSurvey(
+    { env: c.env, principal: c.get('principal') }, c.req.param('id'), await jsonBody(c),
+  ), 201));
   app.post("/work/:id/attachments", async (c) =>
     c.json(
       await storeAttachment(

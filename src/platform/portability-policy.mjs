@@ -40,6 +40,16 @@ export const portabilityPolicy={
   const departmentMembers=tables.work_department_members;
   if(departmentMembers && await db.prepare(`SELECT 1 FROM "${departmentMembers.replaceAll('"','""')}" WHERE active<>0 LIMIT 1`).first())return false;
   const work=tables.work_records,departments=tables.work_departments;
+  const surveys=tables.work_satisfaction_surveys,erasures=tables.work_erasure;
+  if(surveys){
+   const quoted=name=>'"'+name.replaceAll('"','""')+'"';
+   if(!work || !erasures){if(await db.prepare(`SELECT 1 FROM ${quoted(surveys)} LIMIT 1`).first())return false;}
+   else if(await db.prepare(`SELECT 1 FROM ${quoted(surveys)} s LEFT JOIN ${quoted(work)} w
+     ON w.id=s.work_id AND w.workspace_id=s.workspace_id
+     WHERE w.portal_intake IS NOT 1 OR EXISTS(SELECT 1 FROM ${quoted(erasures)} e
+       WHERE e.workspace_id=s.workspace_id AND e.person_id IN (w.requester_id,w.beneficiary_id,w.pending_person_id,s.agent_id))
+     LIMIT 1`).first())return false;
+  }
   const roles=tables.work_department_roles,roleMembers=tables.work_department_role_members;
   if(roles){
    const quoted='"'+roles.replaceAll('"','""')+'"';

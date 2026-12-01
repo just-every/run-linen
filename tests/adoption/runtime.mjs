@@ -1,4 +1,5 @@
 import {platformPrivacyChecks} from './platform-privacy-cases.mjs';
+import { satisfactionArchiveChecks } from './satisfaction-cases.mjs';
 import {auditLogChecks} from './audit-log-cases.mjs';
 import { coexistenceRouteChecks } from './coexistence-route-cases.mjs';
 import { historyArchiveChecks } from './history-cases.mjs';
@@ -62,6 +63,7 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  await checkCalendarHistoricalErasure(ok,request,dest);
  await retentionChecks(ok,request,(path,init)=>harness.fetch(origin+'/api/v1'+path,{...init,headers:{Origin:origin,...init.headers}}),auth,source);
  await coexistenceRouteChecks(ok,request,auth,source);
+ await satisfactionArchiveChecks({ ok, request, auth, owner: source, database: harness.database });
  const historyTenant=await ok('/fixtures/tenant','POST',{},source);
  const historyOwner=await auth(await request('/login','POST',{email:historyTenant.email,password:'destination secure password'}));
  await historyArchiveChecks(ok,request,auth,historyOwner);
