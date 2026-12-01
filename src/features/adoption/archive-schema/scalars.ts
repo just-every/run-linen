@@ -157,6 +157,7 @@ export const scalarReferences: Readonly<Record<string, readonly ReferenceSelecto
     work_group_members: [person('user_id'), person('added_by'), business('group_id', 'work_groups')],
     work_views: [person('owner_id'), business('department_id', 'work_departments'), { ...business('id'), identity: true }],
     work_routing_rules: [person('requester_id'), person('created_by'), business('requester_group_id', 'work_requester_groups'), business('group_id', 'work_groups'), business('department_id', 'work_departments'), { ...business('id'), identity: true }],
+    work_ticket_workflow_versions: [person('lead_id', []), person('published_by', []), business('group_id', 'work_groups')],
     work_support_groups: [person('set_by'), business('group_id', 'work_groups'), business('item_id', 'work_catalog')],
     work_agent_routing: [person('user_id'), person('set_by'), business('calendar_id', 'work_calendars')],
     work_scenarios: [person('author_id'), business('group_id', 'work_groups'), { ...business('id'), identity: true }],

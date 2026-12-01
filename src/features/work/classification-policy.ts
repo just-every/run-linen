@@ -1,6 +1,7 @@
 /** Desk taxonomy and the declared impact × urgency policy, shared with the agent controls. */
 export const ticketTypes = ['incident', 'service_request', 'question'] as const;
 export const levels = ['high', 'medium', 'low'] as const;
+export const priorities = ['P1', 'P2', 'P3', 'P4'] as const;
 export const categories = {
   network: ['vpn', 'wifi', 'internet'],
   access: ['account', 'permissions'],

@@ -214,5 +214,21 @@ export async function deskRoutingChecks(workspaceApi, db) {
     assert.deepEqual([result.work.group_id, result.work.assignee_id, persisted.group_id, persisted.assignee_id],
       [retained.id, null, retained.id, null], 'DESK-003 ' + mode + ' excludes the retained inactive agent on rerouting');
   }
+  check(await api(`/work-groups/${retained.id}/members`, { userId: 'd3-cara', lead: true }));
+  const workflow = { category: 'hardware', priority: 'P1', groupId: retained.id, leadId: 'd3-cara', expectedVersion: 0 };
+  check(await api('/ticket-workflow/publish', workflow), 201);
+  await db.batch([
+    db.prepare('INSERT INTO workspaces VALUES(?,?,?)').bind('desk003-other', 'Separate company', observedAt),
+    db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind('desk003-other', 'owner', '["owner"]'),
+  ]);
+  const otherWorkspace = { 'x-workspace': 'desk003-other' };
+  assert.deepEqual(check(await api('/ticket-workflow', undefined, otherWorkspace)), { current: null, destinations: [] });
+  check(await api('/ticket-workflow/publish', workflow, otherWorkspace), 422);
+  const outside = await ticket('foreign-workflow', otherWorkspace);
+  check(await api(`/work/${outside.id}/classification/override`, {
+    type: 'incident', category: 'hardware', subcategory: 'laptop', impact: 'high', urgency: 'high',
+    revision: 0, workRevision: outside.revision, reason: 'Triage in a different workspace',
+  }, otherWorkspace));
+  assert.equal(check(await api(`/work/${outside.id}`, undefined, otherWorkspace)).work.group_id, null);
   console.log('PASS DESK-003 public routes: support group of the Payroll service and a laptop CI ahead of owner-ordered rules by VIP requester group, requester, category and skill; round-robin and load-based assignment skip the off-shift and overloaded agents; restricted tickets never auto-assigned; reassignment history; assignment none with eligible agents; every combined condition and individual mismatch; retained inactive agents excluded');
 }

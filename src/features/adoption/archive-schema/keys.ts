@@ -147,6 +147,7 @@ export const archiveKeyFields: Readonly<Record<string, readonly string[]>> = {
     work_group_members: ['workspace_id', 'group_id', 'user_id'],
     work_views: ['id'],
     work_routing_rules: ['id'],
+    work_ticket_workflow_versions: ['workspace_id', 'version'],
     work_support_groups: ['workspace_id', 'item_id'],
     work_agent_routing: ['workspace_id', 'user_id'],
     work_scenarios: ['id'],

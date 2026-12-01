@@ -2422,8 +2422,8 @@ Core · target · **partial** · Rules D-1
 2. Test it on a sample.
 3. Publish version 2 and see version 1 tickets unaffected.
 
-**Evidence.** `src/features/execution/automation.ts`, `src/features/execution/plans.ts`, `tests/ui/connected-request.mjs`
-**Gap.** No no-code builder.
+**Evidence.** `src/features/execution/automation.ts`, `src/features/execution/plans.ts`, `tests/ui/connected-request.mjs`, `src/features/work/ticket-workflow.ts`, `tests/ui/ticket-workflow-browser.mjs`
+**Gap.** Owners can preview and publish a category and priority rule that places newly classified, unassigned shared-desk tickets and sends one portal notice to a group lead. Named service and configuration item support groups retain routing precedence, and routing uses the destination group’s assignment method. Archives carry rule metadata without restoring publishing authority and list the local inbox receipts among their exclusions. The VIP condition, Slack action, broader triggers and actions, and third-party workflow adapters remain unbuilt.
 
 #### API-003 — Agent access by MCP
 

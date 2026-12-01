@@ -811,6 +811,12 @@
     },
     {
       "binding": "DB",
+      "name": "0921_ticket_workflows.sql",
+      "sha256": "74026cdc8a12b643e0a2f544bc07ed6d9dcff23b2222e9e7bb5d0a39839f8825",
+      "sql": "CREATE TABLE work_ticket_workflow_versions (\n  workspace_id TEXT NOT NULL,\n  version INTEGER NOT NULL CHECK(version > 0),\n  category TEXT NOT NULL,\n  priority TEXT NOT NULL CHECK(priority IN ('P1','P2','P3','P4')),\n  group_id TEXT NOT NULL,\n  lead_id TEXT,\n  published_by TEXT,\n  published_at TEXT NOT NULL,\n  PRIMARY KEY(workspace_id,version)\n);\n\n-- A notice is also the receipt for the committed placement.\nCREATE TABLE work_ticket_workflow_notices (\n  id TEXT PRIMARY KEY,\n  workspace_id TEXT NOT NULL,\n  work_id TEXT NOT NULL,\n  version INTEGER NOT NULL,\n  recipient_id TEXT NOT NULL,\n  created_at TEXT NOT NULL,\n  UNIQUE(workspace_id,work_id)\n);\nCREATE INDEX work_ticket_workflow_inbox ON work_ticket_workflow_notices(workspace_id,recipient_id,created_at);\n\nCREATE TRIGGER work_ticket_workflow_work_deleted AFTER DELETE ON work_records BEGIN\n  DELETE FROM work_ticket_workflow_notices WHERE workspace_id=OLD.workspace_id AND work_id=OLD.id;\nEND;\nCREATE TRIGGER work_ticket_workflow_identity_erased AFTER INSERT ON work_erasure BEGIN\n  UPDATE work_ticket_workflow_versions SET lead_id=NULL\n    WHERE workspace_id=NEW.workspace_id AND lead_id=NEW.person_id;\n  UPDATE work_ticket_workflow_versions SET published_by=NULL\n    WHERE workspace_id=NEW.workspace_id AND published_by=NEW.person_id;\n  DELETE FROM work_ticket_workflow_notices WHERE workspace_id=NEW.workspace_id\n    AND (recipient_id=NEW.person_id OR work_id IN (\n      SELECT id FROM work_records WHERE workspace_id=NEW.workspace_id\n        AND (requester_id=NEW.person_id OR beneficiary_id=NEW.person_id)\n    ));\nEND;\n"
+    },
+    {
+      "binding": "DB",
       "name": "0921_work_attachment_bytes.sql",
       "sha256": "9c055c8bf10ee7df9c1beda4a6cb65c2356730d060398fd93d5f66eb19adb7ab",
       "sql": "-- Saved imports publish attachment bytes and native ticket metadata together.\nCREATE TABLE work_attachment_bytes (\n  attachment_id TEXT PRIMARY KEY REFERENCES work_attachments(id) ON DELETE CASCADE,\n  workspace_id TEXT NOT NULL,\n  base64 TEXT NOT NULL\n);\n"

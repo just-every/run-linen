@@ -76,6 +76,7 @@ try{
  const catalogForm={fields:[{id:'mount',label:'Monitor mounting',type:'select',required:true,options:['Desk','Wall']}],costCents:30000,deliveryHours:72};
  const taskPlan=[{key:'mount',title:'Mount the monitor',groupId:'retained-team',after:[],dueHours:24}];
  const catalogSnapshot={catalogId:'catalog-monitor',revision:1,name:'Monitor for training',form:{...catalogForm,costCents:25000,deliveryHours:48},answers:{mount:'Wall'}};
+ const workflow={workspace_id:'workspace',version:1,category:'hardware',priority:'P1',group_id:'hardware',lead_id:'owner',published_by:null,published_at:stamp};
 
  await env.DB.batch([
   env.DB.prepare('INSERT INTO bootstrap_lock VALUES(1)'),
@@ -187,6 +188,11 @@ try{
     VALUES(?,'workspace','owner','owner','request','Monitor help','closed',?,?,?, ?,1)`).bind(surveyWork,stamp,stamp,stamp,surveyWork),
   env.DB.prepare('INSERT INTO work_satisfaction_surveys VALUES(?,?,?,?,?,?,?,?)').bind(...Object.values(survey)),
  ]);
+ await env.DB.batch([
+  env.DB.prepare('INSERT INTO work_group_members VALUES(?,?,?,1,?,?)').bind('workspace','hardware','owner','owner',stamp),
+  env.DB.prepare('INSERT INTO work_ticket_workflow_versions VALUES(?,?,?,?,?,?,?,?)').bind('workspace',1,'hardware','P1','hardware','owner','owner',stamp),
+  env.DB.prepare('INSERT INTO work_ticket_workflow_notices VALUES(?,?,?,?,?,?)').bind('workflow-receipt','workspace','work',1,'owner',stamp),
+ ]);
  await close()
  await run(['exec','rer','export','--output',archive])
  for await(const record of fileRecords(archive)) {
@@ -195,7 +201,7 @@ try{
   assert.ok(!record.objects.some(object=>object.key==='workspace/knowledge/retained-article/erased-article-file'));
   break;
  }
- const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],surveyRows=[];
+ const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],surveyRows=[],workflowRows=[];
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){
   if(item.table==='configuration_sandboxes')sandboxRows++;
@@ -205,7 +211,13 @@ try{
   if(item.table==='work_department_roles')roleRows.push(item.row);
   if(item.table==='work_department_role_members')roleMemberRows.push(item.row);
   if(item.table==='work_satisfaction_surveys')surveyRows.push(item.row);
+  if(item.table==='work_ticket_workflow_versions')workflowRows.push(item.row);
  }
+ for await(const record of fileRecords(archive))if(record.kind==='manifest'){
+  assert.ok(record.excludedTables.includes('work_ticket_workflow_notices'),'The native archive reports its exclusion of local inbox receipts');
+  break;
+ }
+ assert.deepEqual(workflowRows,[workflow],'The native archive keeps the rule and intended lead with no publishing authority');
  assert.deepEqual(surveyRows,[survey],'DESK-009 native export carries every survey field');
  assert.equal(maskedRows,0,'Actual rer export excludes every masked ticket copy');
  assert.equal(sandboxRows,0,'Sandbox drafts and approvals are not portable execution authority');
@@ -249,6 +261,8 @@ try{
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_sandboxes').first()).n,0,'Restoring an installation cannot revive sandbox approval');
  await assertRestoredReportingNotifications(env);
  await assertRestoredSoftwareLicensing(env);
+ assert.deepEqual(await env.DB.prepare('SELECT * FROM work_ticket_workflow_versions WHERE workspace_id=?').bind('workspace').first(),workflow);
+ assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM work_ticket_workflow_notices').first()).n,0);
  assert.equal((await env.DB.prepare('SELECT secret_ciphertext FROM connections').first()).secret_ciphertext,null)
  assert.deepEqual(await env.DB.prepare('SELECT active,secret_ciphertext FROM svc_development_bindings WHERE id=?').bind('development-binding').first(),{active:0,secret_ciphertext:null},'Development bindings survive actual archive restore without inbound authority or secret');
  assert.ok((await env.DB.prepare('SELECT revoked_at FROM intelligence_engineering_grants').first()).revoked_at)
@@ -362,6 +376,15 @@ try{
  assert.equal((await request('/api/v1/adoption/holds/'+hold.id+'/reconcile',{cookie,body:{historyId:records.data[0].id,evidence:'Fixture owner reviewed retained unknown operation before explicitly releasing execution'},headers:authHeaders})).status,200)
  assert.equal((await request('/api/v1/adoption/holds/'+hold.id+'/release',{cookie,body:{revision:hold.revision},headers:authHeaders})).status,200)
  assert.equal(JSON.parse((await db.prepare('SELECT settings_json FROM workspace_settings WHERE workspace_id="workspace"').first()).settings_json).executionHeld,false,'Only explicit native reconciliation and release clears hold')
+ const newTicketResponse=await request('/api/v1/work',{cookie,headers:authHeaders,body:{title:'Laptop outage after recovery',body:'Hardware outage',deduplicationKey:'workflow-recovery'}});
+ assert.equal(newTicketResponse.status,201,await newTicketResponse.clone().text());
+ const newTicket=await newTicketResponse.json();
+ const workflowClassification=await request(`/api/v1/work/${newTicket.id}/classification/override`,{cookie,headers:authHeaders,body:{
+  revision:0,workRevision:newTicket.revision,type:'incident',category:'hardware',subcategory:'laptop',impact:'high',urgency:'high',reason:'Recovery check',
+ }});
+ assert.equal(workflowClassification.status,200,await workflowClassification.clone().text());
+ assert.equal((await db.prepare('SELECT group_id FROM work_records WHERE id=?').bind(newTicket.id).first()).group_id,null,'Releasing the restore hold leaves the archived workflow inert');
+ assert.equal((await db.prepare('SELECT COUNT(*) n FROM work_ticket_workflow_notices').first()).n,0);
  const restoredBindings=await(await request('/api/v1/development-bindings',{cookie})).json();
  for(const [key,type,event,secret] of [
   ['development-binding','issues',{action:'closed',repository:{id:42001,full_name:['synthetic-linen','issues'].join('/')},issue:{number:42,state:'closed',updated_at:new Date().toISOString()}},'synthetic-linen-42016'],

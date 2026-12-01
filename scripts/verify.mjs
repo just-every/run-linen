@@ -43,6 +43,7 @@ const checks = [
   ['report builder and exports browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs']],
   ['portal satisfaction survey browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/satisfaction-browser.mjs']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
+  ['ticket workflow browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/ticket-workflow-browser.mjs']],
 ]
 const shardValue = process.env.LINEN_VERIFY_SHARD
 let shard
@@ -85,6 +86,7 @@ const measuredSeconds = {
   "Connection and authority browser": 67,
   "software provider browser": 67,
   "notification rules browser": 49,
+  "ticket workflow browser": 55, // Local isolated Worker and browser run.
   "Employee service desk browser": 180,
   "Service operations": 38,
   "Native transport": 13,
