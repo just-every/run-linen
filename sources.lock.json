@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "bb219536369f4e88471fccb0aeb9f9ca8eaaa1941878dbbf1cc58f0f4b365665",
+      "sha256": "85d90fbc86f5e467632617ebbecf4a2794e2568e823a320a462dc6b9d3ff5243",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4d2b2d42ba8de8b88d6bd107d2eea4d30a366e70e6ab990659d5be2d2f70541a",
+      "sha256": "f163a374eee410b1936db17c710861faf3e9213443c520a429510ee7f99c5223",
       "executable": false
     },
     "DEMO.md": {
@@ -2952,7 +2952,7 @@
       "executable": false
     },
     "src/features/work/API.md": {
-      "sha256": "b88ba461afa253175a54a76d2640c9978a2a349f7806e1246ca2ae533cc2d9b7",
+      "sha256": "61ed6df8dd1f9d34efa948d3cca6bcb178df354d02933c2612356c398e663a69",
       "executable": false
     },
     "src/features/work/application-catalog.ts": {
@@ -3428,7 +3428,7 @@
       "executable": false
     },
     "src/features/work/lifecycle-routes.ts": {
-      "sha256": "0846a415faf5d1af6f1eeef49718f4eaa0fcb99fb430eca5bdaeb1288011acb0",
+      "sha256": "470969e8578cf0b6b96b5137bfe005405f6ee83b0d1a0eec8f504c9778bf54cd",
       "executable": false
     },
     "src/features/work/lifecycle-task-privacy.ts": {
@@ -6056,7 +6056,7 @@
       "executable": false
     },
     "src/ui/context.tsx": {
-      "sha256": "7d67c742ed558e90076bb04ac3c1e97f5e77717a639d752695e119a28ea13f4a",
+      "sha256": "da1933793c92780508fd0ed63af65976983100ad400648ae4eab6b72d048ef14",
       "executable": false
     },
     "src/ui/decisions.tsx": {
@@ -6612,7 +6612,7 @@
       "executable": false
     },
     "tests/adoption/runtime.mjs": {
-      "sha256": "5423b86ad96e1f5a4a78e4689b08e2c53fd48dc7939c9750e046097555446582",
+      "sha256": "b92eb7d10cd4b7a7708a14f87f27e57c71d181ebe4983097a6a92e73983fd46c",
       "executable": false
     },
     "tests/adoption/servicenow-import-cases.mjs": {
@@ -6952,7 +6952,7 @@
       "executable": false
     },
     "tests/ui/asset-tag-browser.mjs": {
-      "sha256": "75d2b070083289a9407e5237e3dc709e92d18bbb232c88b48dc9227570fde0b5",
+      "sha256": "4c763441eae947784b35d9f21392807dd7b0cd7c49630e14d9a6d9d5940d657d",
       "executable": false
     },
     "tests/ui/bi-destination-journey.mjs": {
@@ -7296,7 +7296,7 @@
       "executable": false
     },
     "tests/work/asset-custody-cases.mjs": {
-      "sha256": "4dbc562f4a63864d61e5e703410602494c7e745073a5d0362437bac69cf11c17",
+      "sha256": "51334f0a9a4561fee60f108ef21308318b17787b18a43b457992f9cb8b392d62",
       "executable": false
     },
     "tests/work/asset-financial-cases.mjs": {
@@ -7468,7 +7468,7 @@
       "executable": false
     },
     "tests/work/runtime.mjs": {
-      "sha256": "3b3107d57e3c34a8663a66af2dc5b1e5acea28e7e36fa383d89eb198ae6fc10b",
+      "sha256": "ae71ba87366dd9308eacef05687a1f754f44062a61234acfd97e4b652863fbb1",
       "executable": false
     },
     "tests/work/search-cases.mjs": {

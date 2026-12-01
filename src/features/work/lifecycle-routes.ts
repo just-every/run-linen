@@ -11,7 +11,7 @@ import { workReadable, type WorkScope } from "./scope";
 import { delegateManager } from "./delegation";
 import type { Hono } from "hono";
 import type { AppEnv } from "../../platform/types";
-import { ApiError, jsonBody, requiredString } from "../../platform/http";
+import { ApiError, id, jsonBody, now, requiredString } from "../../platform/http";
 import {
   permit,
   listWork,
@@ -85,7 +85,10 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
     ).bind(ctx.principal.workspaceId, tag).all<{ id: string }>();
     if (results.length !== 1)
       throw new ApiError(404, "not_found", "No unique device matches this asset tag.");
-    return c.json(results[0]);
+    const asset = results[0];
+    await c.env.DB.prepare("INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)")
+      .bind(id(), ctx.principal.workspaceId, ctx.principal.userId, "work.asset_tag_lookup", asset.id, "{}", now()).run();
+    return c.json(asset);
   });
   app.get("/assets/:id/history", async (c) => c.json(await assetHistory(
     { env:c.env, principal:c.get("principal") }, c.req.param("id"),

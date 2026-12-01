@@ -504,8 +504,8 @@ Core · target · **partial** · Rules D-1, D-2 · Register R-3
 4. With quiet hours 9 pm–7 am set, a requester-reply push at 10 pm arrives at 7 am while an on-shift P1 assignment push arrives immediately.
 5. In the Devices view at 390 px, scan a barcode or QR code to open the custody record for one exact asset tag in the signed-in workspace. Duplicate and foreign tags reveal no record, and manual tag entry works when the camera is unavailable.
 
-**Evidence.** `tests/ui/viewport-evidence.mjs`, `tests/ui/asset-tag-browser.mjs`, `tests/work/asset-custody-cases.mjs`
-**Gap.** Web Devices lookup decodes Code 128 and QR camera frames and opens custody for one exact workspace tag at 390 px. Tests cover duplicate and foreign tags and manual entry after camera denial. Native iOS/Android apps, push and quiet hours remain unbuilt.
+**Evidence.** `tests/ui/viewport-evidence.mjs`, `tests/ui/asset-tag-browser.mjs`, `tests/work/asset-custody-cases.mjs`, `tests/adoption/runtime.mjs`
+**Gap.** At 390 px, simulated camera frames for Code 128 and QR open the matching custody record, including devices added after the list loaded. Tests cover duplicate and foreign tags, manual entry after camera denial, successful lookup audit and lookup after archive restore. Native iOS/Android apps, push and quiet hours remain unbuilt.
 
 #### CHANNEL-006 — Conversational help that acts
 

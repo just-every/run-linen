@@ -66,7 +66,7 @@ export async function assetCustodyChecks(api, personId, attachments) {
   console.log('PASS ASSET-004 procurement, physical receipts, assignment/repair/return, loan, retirement, required ITAD certificate and serial history');
 }
 
-export async function assetTagLookupChecks(api) {
+export async function assetTagLookupChecks(api, db) {
   const tag = "TAG-LAPTOP+042";
   const serial = "TAG-TEST-SERIAL";
   const asset = await api("/assets", { serial, assetTag: tag, source: "Stock receipt" });
@@ -90,6 +90,8 @@ export async function assetTagLookupChecks(api) {
   const duplicate = await lookup(tag);
   assert.equal(duplicate.status, missing.status);
   assert.deepEqual(duplicate.value, missing.value);
+  const reads = await db.prepare("SELECT workspace_id,actor_id,target,detail_json FROM audit_events WHERE action='work.asset_tag_lookup'").all();
+  assert.deepEqual(reads.results, [{ workspace_id: "a", actor_id: "owner", target: asset.value.id, detail_json: "{}" }]);
   console.log("PASS CHANNEL-005 exact asset tag lookup, current roles, input bounds and indistinguishable misses");
 }
 

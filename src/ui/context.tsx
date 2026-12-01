@@ -60,7 +60,7 @@ export function ContextSpace({
             {section === "sandboxes" ? (<SandboxSpace selectedId={selectedId}/>) : section === "software-licenses" ? (<SoftwareLicenses selectedId={selectedId}/>) : section === "preferences" ? (<><Hero title="Your notifications"/><NotificationSettings/><SoftwareLicenseNotices/></>) : section === "billing" ? (<BillingSettings />) : section === "lifecycle" ? (
               <LifecycleSpace selectedId={selectedId} />
             ) : section === "assets" ? (
-              <AssetsSpace selectedId={selectedId} />
+              <AssetsSpace key={selectedId} selectedId={selectedId} />
             ) : section === "search" ? (
               <SearchSpace query={query} parameters={parameters}/>
             ) : section === "knowledge" ? (

@@ -49,7 +49,6 @@ export async function assetTagBrowser(base, db) {
     await page.getByRole("heading", { name: "Requests", exact: true }).waitFor();
     await finishFirstRun(page, base);
     const api = apiFor(page);
-    const asset = await api("/assets", { serial: "SCAN-LAPTOP-42", assetTag: "LINEN-LAPTOP+42", source: "Stock receipt 42" });
     await api("/assets", { serial: "DUPLICATE-1", assetTag: "LINEN-DUP-42", source: "Stock receipt 43" });
     await api("/assets", { serial: "DUPLICATE-2", assetTag: "LINEN-DUP-42", source: "Stock receipt 44" });
     await db.batch([
@@ -74,7 +73,7 @@ export async function assetTagBrowser(base, db) {
       await page.waitForFunction(() => window.assetTagCamera.track?.readyState === "ended");
       return response;
     }
-    async function openCustody() {
+    async function openCustody(asset) {
       await page.waitForURL(devices + "/" + asset.id);
       await page.getByRole("heading", { name: "SCAN-LAPTOP-42", exact: true }).waitFor();
       assert.equal(await page.getByRole("heading", { name: "DUPLICATE-1", exact: true }).count(), 0);
@@ -87,6 +86,10 @@ export async function assetTagBrowser(base, db) {
 
     await page.goto(devices);
     await scanButton.waitFor();
+    await page.getByRole("heading", { name: "DUPLICATE-1", exact: true }).waitFor();
+    // Another technician can record a device while the Devices list is already open.
+    const asset = await api("/assets", { serial: "SCAN-LAPTOP-42", assetTag: "LINEN-LAPTOP+42", source: "Stock receipt 42" });
+    assert.equal(await page.getByRole("heading", { name: "SCAN-LAPTOP-42", exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => window.assetTagCamera.constraints), null, "Camera starts only after a tap");
     assert.equal(await page.evaluate(() => innerWidth), 390);
     for (const fixture of ["laptop-code128", "laptop-qr"]) {
@@ -94,7 +97,7 @@ export async function assetTagBrowser(base, db) {
       assert.equal(response.status(), 200);
       assert.deepEqual(await response.json(), { id: asset.id });
       assert.equal(await page.evaluate(() => window.assetTagCamera.constraints.video.facingMode.ideal), "environment");
-      await openCustody();
+      await openCustody(asset);
     }
     for (const fixture of ["duplicate-code128", "foreign-code128"]) {
       const response = await scan(fixture);
@@ -117,7 +120,7 @@ export async function assetTagBrowser(base, db) {
     const lookup = waitForLookup();
     await form.getByRole("button", { name: "Open device" }).click();
     assert.equal((await lookup).status(), 200);
-    await openCustody();
+    await openCustody(asset);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     assert.deepEqual(errors, []);
     console.log("PASS CHANNEL-005: Code 128 and QR camera frames open custody at 390 px, duplicate and foreign tags reveal no record, and manual entry works after denial");

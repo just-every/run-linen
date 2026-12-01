@@ -320,7 +320,7 @@ try {
     422,
   );
   await assetCustodyChecks(api, person.value.id, await mf.getR2Bucket('ATTACHMENTS'));
-  await assetTagLookupChecks(api);
+  await assetTagLookupChecks(api, db);
   await assetAuditChecks(api, person.value.id);
   await assetStockChecks(api, person.value.id);
   await assetContractChecks(api,db);
