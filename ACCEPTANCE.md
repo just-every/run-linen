@@ -8,10 +8,10 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 38 | 111 | 29 | 178 |
+| Core | 38 | 112 | 28 | 178 |
 | Agent surface | 0 | 13 | 8 | 21 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 38 | 124 | 37 | 199 |
+| Full target | 38 | 125 | 36 | 199 |
 
 Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0cfc` (21 October 2026). Field proof register: 8 rows; 0 passed, 0 failed, 8 not run.
 
@@ -1446,7 +1446,7 @@ Core · target · **done**
 
 #### ACCESS-009 — User access reviews
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Scheduled reviews ask managers or app owners to certify each person's entitlements; revocations from the review run through connectors with readback, and the signed review record exports as SOC 2 / ISO 27001 evidence and to Evidence.
 
@@ -1455,8 +1455,8 @@ Core · target · **missing**
 2. Revoke one member from the review and see the readback.
 3. Export the completed review with timestamps and reviewers.
 
-**Evidence.** None.
-**Gap.** No access reviews.
+**Evidence.** `src/features/work/access-review-schedule.ts`, `src/ui/access-reviews.tsx`, `tests/execution/access-review-cases.mjs` via `tests/execution/runtime.mjs`
+**Gap.** Quarterly app-owner certification and removal review for Linen-recorded group and license access. Local assignment-group fixtures prove reviewer-only decisions, separately granted removal, independent readback and a JSON audit export with timestamps and reviewer. Live GitHub, manager reviews, a signed export and delivery to Evidence remain open.
 
 #### ACCESS-010 — On-premises Active Directory (hybrid identity)
 

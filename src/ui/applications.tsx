@@ -23,6 +23,7 @@ export function Applications() {
   const catalog=useRemote<{items:{id:string;name:string;revision:number;departmentId?:string|null;form:CatalogForm;approvals?:StageDef[];requires_manager?:number;managerApproval?:StageDef|null;tasks?:CatalogTask[];audience?:{department:string[];location:string[];employmentType:string[]}}[]}>(owner?'/catalog':null);
   return <section role="region" aria-label="Application registry" className="history">
     <h2>Application registry</h2><p>Record who owns each application, its entitlements and the quoted cost per seat.</p>
+    {owner&&<p><a href="#/access-reviews">Quarterly access reviews</a></p>}
     <ErrorNotice error={apps.error??members.error} retry={apps.refresh}/>
     <ErrorNotice error={departments.error} retry={departments.refresh}/>
     {owner&&members.data&&<details className="action-disclosure"><summary>Register application</summary><ApplicationEditor members={members.data} onSaved={apps.refresh}/></details>}

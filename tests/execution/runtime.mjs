@@ -1,3 +1,4 @@
+import { accessReviewChecks } from './access-review-cases.mjs';
 import { applyMigrations } from '../sql-migrations.mjs';
 import { notificationRuleChecks } from './notification-rule-cases.mjs';
 import { licenseChecks } from './graph-license-cases.mjs';
@@ -813,6 +814,7 @@ try {
     403,
     "reviewed mapping revision drift invalidates prior grant",
   );
+  await accessReviewChecks(call, db);
   // Mail acceptance is not delivery; lost submission remains unknown and cannot resend.
   const keys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const publicKey = keys.publicKey

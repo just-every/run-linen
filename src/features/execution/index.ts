@@ -149,15 +149,11 @@ export function registerExecutionRoutes(app: Hono<AppEnv>) {
       }
       return c.json(visible);
     });
-  app.post("/plans", async (c) =>
-    c.json(
-      await proposePlan(
-        { env: c.env, principal: c.get("principal") },
-        (await jsonBody(c)) as any,
-      ),
-      201,
-    ),
-  );
+  app.post("/plans", async (c) => {
+    const input = await jsonBody(c);
+    assert(input.contextType !== "access-review", "access_review_route_required", 403);
+    return c.json(await proposePlan({ env: c.env, principal: c.get("principal") }, input as any), 201);
+  });
   app.post("/plans/:id/dispatch", async (c) => {
     const b = await jsonBody(c);
     return c.json(

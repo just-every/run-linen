@@ -1,17 +1,20 @@
+import { assertReviewRemoval } from '../work/access-review-authority';
 import { currentPrincipal } from '../work/identity';
 import { workReadable, workDepartmentScoped } from '../work/scope';
 import { changeGate } from "../services/changes";
 import { getCommitment } from "../intelligence/commitments";
 import { assert } from "./authority";
 import { getService, writable } from "../services/store";
-import type { CoreContext } from "./types";
+import type { CoreContext, Step } from "./types";
 export async function origin(
   ctx: CoreContext,
   type: string,
   key: string,
   revision: number,
   snapshot: Record<string, any> = {},
+  steps: Step[] = [],
 ) {
+  if (type === "access-review") return assertReviewRemoval(ctx, key, revision, steps);
   if (type === "commitment") {
     const commitment = await getCommitment(ctx, key);
     assert(commitment.revision === revision, "commitment_changed");

@@ -33,6 +33,7 @@ export const executionReferences: Readonly<Record<string, readonly ReferenceSele
     execution_plans: [
         ...stepReferences('steps_json', ['*']),
         ...['beneficiaryId'].map(field => ({ ...json('context_snapshot_json', ['implementation', field], 'person'), applies: ({ row }: { row: Record<string, unknown> }) => row.context_type === 'change' })),
+        { ...business('work_id', 'work_access_review_items'), when: ({ row }) => row.context_type === 'access-review' },
         { ...business('work_id', 'work_records'), when: ({ row }) => !row.context_type || row.context_type === 'work' },
         { ...business('work_id', 'svc_records'), when: ({ row }) => row.context_type === 'change' },
         { ...business('work_id', 'intelligence_commitments'), when: ({ row }) => row.context_type === 'commitment' },

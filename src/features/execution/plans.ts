@@ -21,12 +21,15 @@ export async function proposePlan(ctx: CoreContext, input: PlanInput) {
     "invalid_plan",
     422,
   );
+  assert(input.idempotencyKey.startsWith("access-review:") === (input.contextType === "access-review"),
+    "invalid_plan_key", 422);
   await origin(
     ctx,
     input.contextType || "work",
     input.workId,
     input.revision,
     input.contextSnapshot || {},
+    input.steps,
   );
   for (const s of input.steps) {
     if (s.localBeneficiaryId) {
@@ -155,12 +158,14 @@ export async function dispatchPlan(
     .first<Plan>();
   assert(p && p.revision === input.expectedRevision, "plan_changed");
   assert(p.actor_id === ctx.principal.userId, "plan_actor_denied", 403);
+  const steps: Step[] = JSON.parse(p.steps_json);
   await origin(
     ctx,
     p.context_type,
     p.work_id,
     p.work_revision,
     JSON.parse(p.context_snapshot_json),
+    steps,
   );
   if (p.state === "dispatched")
     return (
@@ -172,7 +177,6 @@ export async function dispatchPlan(
         .all()
     ).results;
   assert(p.state === "proposed", "plan_unavailable");
-  const steps: Step[] = JSON.parse(p.steps_json);
   for (const step of steps) {
     await authorize(ctx, step, p.id);
     if (step.expiresAt) {

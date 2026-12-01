@@ -1,3 +1,4 @@
+import { processDueAccessReviews } from './features/work/access-review-schedule';
 import { processDueReporting, processDueBiExports } from './features/work';
 import { expireMcpCredentials } from './features/mcp/credentials'
 import type { Env, Principal, Role } from './platform/types'
@@ -53,6 +54,7 @@ export async function processScheduledWork(env: Env) {
     // Failure in one independent duty must not prevent expiry, recovery or other workspaces.
     return Promise.allSettled([
       runLane(env, 'work', principal.workspaceId, () => processDueWork(ctx, executionPort)),
+      runLane(env, 'access-reviews', principal.workspaceId, () => processDueAccessReviews(ctx)),
       runLane(env, 'execution', principal.workspaceId, () => processDueExecution(ctx)),
       runLane(env, 'services', principal.workspaceId, () => processDueServices(env, principal)),
       runLane(env, 'software-renewals', principal.workspaceId, () => processSoftwareRenewals(ctx)),
