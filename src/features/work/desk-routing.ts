@@ -1,5 +1,6 @@
 import {readHistoryEvent} from '../history/event';
 import {ticketHistory} from './work-history';
+import { notifyWorkAssignment } from './notification-port';
 import {destinationAssignee} from './department-assignment';
 import { departmentWorkBatch,workDepartmentStaffSql } from './department-spaces';
 import { requireWorkDepartmentStaff } from './department-operations';
@@ -72,7 +73,9 @@ async function route(ctx: WorkContext, work: WorkRecord, trigger: Trigger) {
       .bind(assigneeId, work.workspace_id, group.id),
   ];
   const [changed]=trigger==='agent'?await departmentWorkBatch(ctx,work,statements,'staff'):await db.batch(statements);
-  return changed.meta.changes ? detail : null;
+  if (!changed.meta.changes) return null;
+  await notifyWorkAssignment(ctx, work, { groupId: group.id, assigneeId });
+  return detail;
 }
 
 /** Routes a ticket Linen just created or classified while it has no accountable group; a concurrent change wins. */

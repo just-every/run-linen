@@ -1301,8 +1301,8 @@ Core · target · **partial** · Cites BASE-MAIL-001 · Rules D-1, D-2, D-3
 7. A second agent's tap on the now-stale notification is refused, showing the current assignee.
 8. A person outside the group who is forwarded the message cannot act on it.
 
-**Evidence.** `src/features/execution/notifications.ts`, `tests/execution/runtime.mjs`
-**Gap.** Explicit per-message only; no event-driven default set, chat or push delivery, or actionable agent notifications.
+**Evidence.** `tests/execution/default-notification-cases.mjs` via `tests/execution/runtime.mjs` proves default portal receipt, individual and group assignment, requester reply, waiting-on-you and resolution in a workspace with no configured rules, with recipient scoping, deduplication, ticket links and withdrawal of readership. `tests/ui/notification-browser.mjs` proves fresh-workspace inbox access, the resolution link and reopen control, and hiding agent notices after department access is revoked. `tests/execution/notification-rule-cases.mjs` covers configured notifications and provider-edge mail outcomes.
+**Gap.** Remaining default events and recipients, rapid-update grouping, default delivery across external channels, and actionable agent notifications remain open.
 
 #### NOTIFY-002 — Admin-configured rules, templates and preferences
 

@@ -1,4 +1,5 @@
 import {ticketHistory} from './work-history';
+import { notifyWorkAssignment } from './notification-port';
 import { ApiError, id, now } from '../../platform/http';
 import { getWork, type WorkContext } from './core';
 import { getService } from '../services/store';
@@ -20,6 +21,7 @@ export async function classifyEmployeeIncident(ctx: WorkContext, workId: string,
       ticketHistory(ctx,work,'work.service_routed',{type:work.kind,service:context.serviceId??null,assignee:work.assignee_id},{type:'incident',service:service.id,assignee:service.ownerId},now(),{metadata:{fields:{service:{label:service.data.name}}}}),
     ]);
     if (!result[0].meta.changes) throw new ApiError(409,'revision_conflict','Work changed during correlation');
+    await notifyWorkAssignment(ctx, work, { assigneeId: service.ownerId, groupId: work.group_id });
   }
   return service;
 }

@@ -14,6 +14,37 @@ try {
  await page.goto(base+'/app');await page.getByLabel('Your name').fill('Avery Morgan');await page.getByLabel('Workspace name').fill('Northstar Studio');await page.getByLabel('Work email').fill('avery@northstar.example');await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Create workspace'}).click();await page.getByRole('heading',{name:'Requests',exact:true}).waitFor();await finishFirstRun(page,base);
  const api=apiFor(page);const employee=await api('/members',{name:'Jordan Employee',email:'jordan@northstar.example',password,roles:['employee']});
  const employeeContext=await browser.newContext(),ep=await employeeContext.newPage();await signIn(ep,base,'jordan@northstar.example',password);const employeeApi=apiFor(ep);
+ const agent=await api('/members',{name:'Casey Agent',email:'casey@northstar.example',password,roles:['operator']});
+ const agentContext=await browser.newContext(),ap=await agentContext.newPage();await signIn(ap,base,'casey@northstar.example',password);
+ const department=await api('/departments',{name:'Facilities',kind:'facilities'});
+ await api(`/departments/${department.id}/members`,{revision:department.revision,userId:agent.id,active:true});
+ assert.deepEqual((await api('/notification-config')).rules,[]);
+ const first=await employeeApi('/work',{title:'Repair the meeting room lock',body:'The door does not latch.',departmentId:department.id,deduplicationKey:'first-ticket'});
+ const ticketPath=`/work/${first.id}`;
+ const assigned=await api(ticketPath+'/commands',{revision:first.revision,command:'assign',assigneeId:agent.id,reason:'Facilities owns door repairs'});
+ await employeeApi(ticketPath+'/messages',{body:'This affects the second floor.',sourceMessageId:'first-reply'});
+ const waiting=await api(ticketPath+'/commands',{revision:assigned.revision,command:'pause',waitingOn:'requester',reason:'Please confirm the room number'});
+ await api(ticketPath+'/commands',{revision:waiting.revision,command:'close',reason:'Facilities replaced the latch'});
+ await ep.setViewportSize({width:390,height:844});
+ await ep.getByRole('button',{name:'Your workspace and account'}).click();
+ await ep.getByRole('link',{name:'Notification preferences',exact:true}).click();
+ const requesterInbox=ep.getByRole('region',{name:'Your notification inbox'});
+ await requesterInbox.getByText(`We received your request. Your ticket reference is ${first.id}.`,{exact:true}).waitFor();
+ await requesterInbox.getByRole('heading',{name:'Ticket waiting on you',exact:true}).waitFor();
+ const resolution=requesterInbox.getByRole('article').filter({has:ep.getByRole('heading',{name:'Ticket resolved',exact:true})});
+ await resolution.getByRole('link',{name:'Open ticket'}).click();
+ await ep.waitForURL(base+'/app#'+ticketPath);
+ await ep.getByRole('button',{name:'Still not working?',exact:true}).waitFor();
+ await ap.goto(base+'/app#/preferences');
+ const agentInbox=ap.getByRole('region',{name:'Your notification inbox'});
+ await agentInbox.getByRole('heading',{name:'Ticket assigned',exact:true}).waitFor();
+ await agentInbox.getByRole('heading',{name:'Requester replied',exact:true}).waitFor();
+ const currentDepartment=(await api('/departments/admin')).items.find(item=>item.id===department.id);
+ await api(`/departments/${department.id}/members`,{revision:currentDepartment.revision,userId:agent.id,active:false});
+ await ap.reload();
+ await agentInbox.getByText('No notifications to show.',{exact:true}).waitFor();
+ await agentContext.close();
+
  for(const width of [1440]){
   await page.setViewportSize({width,height:1000});await ep.setViewportSize({width,height:1000});
   await page.goto(base+'/app#/work');await page.getByRole('link',{name:'Settings',exact:true}).click();await page.getByRole('link',{name:'Delivery & notifications',exact:true}).click();
@@ -47,5 +78,5 @@ try {
   const disabled=page.waitForResponse(r=>r.url().endsWith('/notification-rules')&&r.request().method()==='POST');await ruleCard.getByRole('button',{name:'Disable rule',exact:true}).click();assert.equal((await disabled).status(),201);
 
  }
- assert.deepEqual(errors,[]);console.log('PASS native notification template edit, filled resolution, before and after audit, preferences and mandatory refusal at 1440; screen proof at both review widths');
+ assert.deepEqual(errors,[]);console.log('PASS fresh portal inbox, ticket link and reopen control, revoked agent readership, and native notification rules, audit and preferences');
 }catch(error){await debugPage?.screenshot({path:`${out}/notification-failure.png`,fullPage:true}).catch(()=>{});throw error}finally{await browser.close()}

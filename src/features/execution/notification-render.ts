@@ -36,12 +36,16 @@ export async function ruleMatches(ctx:CoreContext,rule:NotificationRule,work:Wor
   const priority=classification?.current_json?JSON.parse(classification.current_json).priority:null;
   return (!c.priority||c.priority===priority)&&(!c.departmentId||c.departmentId===work.department_id)&&(!c.groupId||c.groupId===work.group_id)&&(!c.kind||c.kind===work.kind)&&(!c.state||c.state===work.state);
 }
+export async function notificationGroupMembers(ctx: CoreContext, groupId: string, lead = false) {
+  const rows = await ctx.env.DB.prepare('SELECT m.user_id FROM work_group_members m JOIN work_groups g ON g.workspace_id=m.workspace_id AND g.id=m.group_id WHERE m.workspace_id=? AND m.group_id=? AND (?=0 OR m.lead=1)')
+    .bind(ctx.principal.workspaceId, groupId, Number(lead)).all<{user_id:string}>();
+  return rows.results.map(row => row.user_id);
+}
 export async function ruleRecipients(ctx:CoreContext,rule:NotificationRule,work:WorkRecord) {
   const recipients=new Set<string>(),w=ctx.principal.workspaceId;
   const group=async(groupId:string|undefined|null,lead:boolean)=>{
     if(!groupId)return;
-    const rows=await ctx.env.DB.prepare('SELECT m.user_id FROM work_group_members m JOIN work_groups g ON g.workspace_id=m.workspace_id AND g.id=m.group_id WHERE m.workspace_id=? AND m.group_id=? AND (?=0 OR m.lead=1)').bind(w,groupId,Number(lead)).all<{user_id:string}>();
-    rows.results.forEach(r=>recipients.add(r.user_id));
+    for (const userId of await notificationGroupMembers(ctx, groupId, lead)) recipients.add(userId);
   };
   for(const s of JSON.parse(rule.recipients_json) as RecipientSelector[]) {
     if(s.type==='person')recipients.add(s.value);

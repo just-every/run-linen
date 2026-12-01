@@ -1,4 +1,5 @@
 import {ticketHistory} from './work-history';
+import { notifyWorkAssignment } from './notification-port';
 import { destinationAssignee } from './department-assignment';
 import { protectedDepartments } from './scope';
 import { ApiError, id, now, requiredString } from '../../platform/http';
@@ -43,5 +44,6 @@ export async function handoffDepartment(ctx:WorkContext,workId:string,input:Reco
     ctx.env.DB.prepare("INSERT INTO work_messages VALUES(?,?,?,?,'public',?,?,?)").bind(id(),w,workId,ctx.principal.userId,`Handed to ${target?.name??'the existing service workspace'}: ${reason}`,`transition:department:${eventId}`,at),
     ctx.env.DB.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard),
   ]); } catch(error){if(/CHECK constraint failed/i.test(String(error)))throw new ApiError(409,'department_changed','Ticket, department or current owner authority changed; reload');throw error;}
+  await notifyWorkAssignment(ctx, work, { groupId, assigneeId });
   return {work:await getWork(ctx,workId)};
 }

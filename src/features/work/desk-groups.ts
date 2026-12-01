@@ -1,4 +1,5 @@
 import {ticketHistory} from './work-history';
+import { notifyWorkAssignment } from './notification-port';
 import {destinationAssignee} from './department-assignment';
 import { assertDepartmentConfig,departmentWorkBatch } from './department-spaces';
 import { departmentRows,requireDepartmentStaff,requireWorkDepartmentStaff } from './department-operations';
@@ -113,6 +114,7 @@ export async function setWorkGroup(ctx: WorkContext, workId: string, body: Recor
     ticketHistory(ctx,work,'work.group_set',{group:work.group_id??null,assignee:work.assignee_id},{group:target.id,assignee:assigneeId??null},t),
   ],'staff');
   if (!changed.meta.changes) throw new ApiError(409, 'revision_conflict', 'Work changed; refresh before deciding');
+  await notifyWorkAssignment(ctx, work, { groupId: target.id, assigneeId });
   return getWork(ctx, workId);
 }
 

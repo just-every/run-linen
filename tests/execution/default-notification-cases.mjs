@@ -56,9 +56,33 @@ export async function defaultNotificationChecks({ call, db, time }) {
   assert.ok(!(await inbox('other', 'w')).some(item => item.workId === work.id));
   assert.equal((await call(path, undefined, 'other', 'w')).status, 404);
 
+  const group = await ok('/work-groups', { name: 'Facilities agents', departmentId: department.id }, 'issuer', 201);
+  for (const userId of ['issuer', 'other']) await ok(`/work-groups/${group.id}/members`, { userId });
+  const groupWork = await ok('/work', { ...request, deduplicationKey: 'group-notice' }, 'actor', 201);
+  const place = revision => ok(`/work/${groupWork.id}/group`, { revision, groupId: group.id, assigneeId: 'other' });
+  const placed = await place(groupWork.revision);
+  await place(placed.revision);
+  await ok(`/work/${groupWork.id}/messages`, reply, 'actor', 201);
+  const eventsFor = async (user, ticket) => (await inbox(user)).filter(item => item.workId === ticket.id).map(item => item.event).sort();
+  assert.deepEqual(await eventsFor('other', groupWork), ['ticket.assigned', 'ticket.requester_reply'],
+    'An assignee who is also in the destination group gets exactly one assignment notice');
+  assert.deepEqual(await eventsFor('issuer', groupWork), ['ticket.assigned'], 'Other agents in the destination group get the assignment only');
+  assert.deepEqual(await eventsFor('actor', groupWork), ['ticket.received']);
+
   const currentDepartment = (await ok('/departments/admin')).items.find(item => item.id === department.id);
   await ok(`/departments/${department.id}/members`, { revision: currentDepartment.revision, userId: 'other', active: false });
   assert.deepEqual(await inbox('other'), [], 'Withdrawal of ticket readership hides previously issued notices');
   assert.equal((await call(path, undefined, 'other', workspace)).status, 404);
-  assert.equal((await inbox('actor')).length, 3);
+  assert.equal((await eventsFor('actor', work)).length, 3);
+
+  await ok(`/work-groups/${group.id}/assignment`, { mode: 'round_robin' });
+  await ok('/work-routing/rules', { name: 'Route Facilities requests', departmentId: department.id, position: 1, groupId: group.id }, 'issuer', 201);
+  const routed = await ok('/work', { ...request, deduplicationKey: 'routed-notice' }, 'actor', 201);
+  assert.equal(routed.assignee_id, 'issuer');
+  assert.deepEqual(await eventsFor('issuer', routed), ['ticket.assigned']);
+  assert.deepEqual(await eventsFor('other', routed), [], 'A group entry confers no department access');
+  await ok('/notification-preferences', { event: 'ticket.received', channel: 'portal', enabled: false }, 'actor');
+  const optedOut = await ok('/work', { ...request, deduplicationKey: 'opted-out-receipt' }, 'actor', 201);
+  assert.deepEqual(await eventsFor('actor', optedOut), []);
+  assert.deepEqual(await eventsFor('actor', work), ['ticket.resolved', 'ticket.waiting_on_you']);
 }
