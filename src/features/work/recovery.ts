@@ -1,5 +1,5 @@
 import { ApiError, id } from '../../platform/http';
-import { assertCloseable } from './catalog-tasks';
+import { assertCloseable, openCloseObligationsSql } from './catalog-tasks';
 import type { WorkContext, WorkRecord } from './core';
 import { closeResolution, resolutionCodes } from './desk-fields';
 import { workReadSql } from './department-spaces';
@@ -125,7 +125,8 @@ export async function prepareRecovery(ctx: WorkContext, work: WorkRecord, action
   const db = ctx.env.DB, guard = id(), w = ctx.principal.workspaceId;
   const fence = db.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN EXISTS(
     SELECT 1 FROM work_records w WHERE w.workspace_id=? AND w.id=? AND w.beneficiary_id=?
-    AND ${employeeCanRead} ${action === 'still_broken' ? '' : `AND NOT ${machineCheck}`}
+    AND ${employeeCanRead} ${action === 'still_broken' ? '' :
+      `AND NOT ${machineCheck} AND NOT EXISTS(${openCloseObligationsSql('w.workspace_id', 'w.id')})`}
     ) THEN 1 ELSE 0 END)`).bind(guard, w, work.id, work.beneficiary_id);
   return { command, reason, row, previous: current?.state ?? null, resolutionCode: action === 'works' ? resolutionCode : undefined,
     guards: [fence, db.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard)] };

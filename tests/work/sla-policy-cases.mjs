@@ -401,6 +401,21 @@ export async function escalationChecks(workspaceApi, db) {
   assert.equal(waitingForRecovery.work.state, 'paused');
   assert.equal(waitingForRecovery.recovery.state, 'pending');
   assert.deepEqual((await followups(recoveryTicket.id)).filter(row => row.kind === 'requester_reminder'), []);
+  // Inject a newly linked duty after preflight, at the start of the write batch.
+  await db.prepare(`CREATE TRIGGER recovery_duty_race AFTER INSERT ON work_fulfilment_link_guards BEGIN
+    INSERT OR IGNORE INTO work_obligations(id,workspace_id,work_id,kind,target,beneficiary_id,due_at)
+    SELECT 'recovery-race',workspace_id,id,'task.manual','replace-drum',beneficiary_id,updated_at
+    FROM work_records WHERE workspace_id='desk005' AND title='Escalation recovery-check';
+  END`).run();
+  try {
+    check(await api(`/work/${recoveryTicket.id}/recovery`, { action: 'works', revision: pendingRecovery.revision }, employee), 409);
+  } finally {
+    await db.prepare('DROP TRIGGER recovery_duty_race').run();
+  }
+  const raced = check(await api(`/work/${recoveryTicket.id}`));
+  assert.equal(raced.work.revision, pendingRecovery.revision);
+  assert.equal(raced.recovery.state, 'pending');
+  assert.deepEqual(raced.messages, waitingForRecovery.messages);
   const closed = check(await api(`/work/${quiet.id}`, undefined, employee));
   assert.equal(closed.work.state, 'closed', 'DESK-005 the ticket resolves after 5 business days without a reply');
   assert.ok(closed.messages.some(m => m.visibility === 'public' && m.body.startsWith('Closed: Resolved without a reply: no reply arrived within 5 business days')), 'DESK-005 the resolution is disclosed to the requester');

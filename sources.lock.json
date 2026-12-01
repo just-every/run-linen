@@ -3156,7 +3156,7 @@
       "executable": false
     },
     "src/features/work/catalog-tasks.ts": {
-      "sha256": "35089efd9fbd3a97ea4e4376810095b470cbf11192b39426396d729cb6d1103e",
+      "sha256": "3cb350ab31e9bc22a292a7f2a16722ddd168496a0d5c07b105919e83a0f248b4",
       "executable": false
     },
     "src/features/work/classification-policy.ts": {
@@ -3544,7 +3544,7 @@
       "executable": false
     },
     "src/features/work/recovery.ts": {
-      "sha256": "783621573c5e65b5873b6c0286a3bc69e4422c9d1dcca49a6d43dc05b7520418",
+      "sha256": "11e6dacdfa00f837e3433eea76b7811f8a8760fa706f573d444ca1daadef6599",
       "executable": false
     },
     "src/features/work/recurrence-calendar.ts": {
@@ -7464,7 +7464,7 @@
       "executable": false
     },
     "tests/work/sla-policy-cases.mjs": {
-      "sha256": "4ae4c417ed55e6746fe3b3a41dfedb0fa4963b926e6e19b509fdc7ed82cbebc5",
+      "sha256": "8328d578cf98e56d79aadf586fbf62b9a7ad9d2c387ee5b92dcc66615731a7b4",
       "executable": false
     },
     "tests/work/time-cases.mjs": {

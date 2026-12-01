@@ -17,6 +17,8 @@ import { mayDoTask } from './lifecycle-tasks';
 export const SATISFIED = "('verified','done','waived')";
 const CLOSE_GATED = "((kind IN ('access.grant','device.deliver','task.manual') AND lifecycle_id IS NULL) OR (kind='task.manual' AND lifecycle_id IS NOT NULL))";
 const OPEN = "('pending','blocked','executing','unknown','failed')";
+export const openCloseObligationsSql = (workspace: string, workId: string) =>
+  `SELECT 1 FROM work_obligations WHERE workspace_id=${workspace} AND work_id=${workId} AND ${CLOSE_GATED} AND state IN ${OPEN}`;
 const audit = (ctx: WorkContext, action: string, target: string, detail: unknown, conditional = false) =>
   ctx.env.DB.prepare(`INSERT INTO audit_events SELECT ?,?,?,?,?,?,? ${conditional ? 'WHERE changes()=1' : ''}`)
     .bind(id(), ctx.principal.workspaceId, ctx.principal.userId, action, target, JSON.stringify(detail), now());
@@ -130,7 +132,7 @@ export async function describeObligations(ctx: WorkContext, workId: string, rows
 
 /** CATALOG-003: the request closes only when every one of its catalog responsibilities is settled. */
 export async function assertCloseable(ctx: WorkContext, workId: string) {
-  const open = await ctx.env.DB.prepare(`SELECT COUNT(*) n FROM work_obligations WHERE workspace_id=? AND work_id=? AND ${CLOSE_GATED} AND state IN ${OPEN}`)
+  const open = await ctx.env.DB.prepare(`SELECT COUNT(*) n FROM (${openCloseObligationsSql('?', '?')})`)
     .bind(ctx.principal.workspaceId, workId).first<{ n: number }>();
   if (open?.n) throw new ApiError(409, 'obligations_open', `${open.n} responsibilit${open.n === 1 ? 'y is' : 'ies are'} not yet verified, done or waived. Finish each, or ask its owner to waive it with a reason, before closing`);
 }
