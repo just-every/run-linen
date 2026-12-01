@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4935aad97905eeb27327842e4f4f598021fe87c69aaa05309bfb1e415955136f",
+      "sha256": "2d48a01b981d48d79c37b7139ee0ca5476d7be060e880093a1434c7fc0f340ea",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cca8ef54a024546a298c1b2b44cf2ac939a3f671fa38f600576e67f3902f67db",
+      "sha256": "da352c30cc14dcff82483825c7a483a2806ec035a008d780fd01c653a8f4617a",
       "executable": false
     },
     "DEMO.md": {
@@ -2356,7 +2356,7 @@
       "executable": false
     },
     "src/features/execution/notification-dispatch.ts": {
-      "sha256": "f9288276432a658a9ff7f953e1d56112c0a682ef64e3ff3ac2e4f293a6355c81",
+      "sha256": "b2a3207b796bb760ef86c1c39fcfcf75b63fbc5df923fc538269801eac523295",
       "executable": false
     },
     "src/features/execution/notification-render.ts": {
@@ -6660,7 +6660,7 @@
       "executable": false
     },
     "tests/execution/default-notification-cases.mjs": {
-      "sha256": "03fb9736a37b818982638e158f8fa041bb572ac80dba5fa1e868bdd6aab2044a",
+      "sha256": "cc863fe93528e28ac8760ed110d509f42ba8dadf30058fc6793c4379a9ee7bf2",
       "executable": false
     },
     "tests/execution/graph-license-cases.mjs": {

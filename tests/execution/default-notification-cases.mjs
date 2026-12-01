@@ -98,4 +98,12 @@ export async function defaultNotificationChecks({ call, db, time }) {
   const held = await ok('/work', { ...request, deduplicationKey: 'held-notice' }, 'actor', 201);
   await db.prepare("UPDATE workspace_settings SET settings_json='{}' WHERE workspace_id=?").bind(workspace).run();
   assert.deepEqual(await eventsFor('actor', held), [], 'The hold prevents delivery when the event is committed');
+
+  await db.prepare('UPDATE memberships SET roles_json=? WHERE workspace_id=? AND user_id=?').bind('["hr"]', workspace, 'other').run();
+  const hr = await ok('/departments', { name: 'People Operations', kind: 'hr' }, 'issuer', 201);
+  await ok(`/departments/${hr.id}/members`, { revision: hr.revision, userId: 'other', active: true });
+  const hrWork = await ok('/work', { ...request, departmentId: hr.id, sensitivity: 'hr', deduplicationKey: 'hr-notice' }, 'issuer', 201);
+  await ok(`/work/${hrWork.id}/department`, { departmentId: null, assigneeId: 'other', revision: hrWork.revision, reason: 'Move with HR scope retained' });
+  assert.deepEqual(await eventsFor('other', hrWork), ['ticket.assigned'], 'A scoped HR assignee receives the handoff notice');
+  assert.deepEqual(await eventsFor('actor', hrWork), [], 'The HR handoff stays within its retained audience');
 }

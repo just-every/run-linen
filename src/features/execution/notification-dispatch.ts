@@ -40,8 +40,7 @@ async function defaultPortalMessage(ctx: CoreContext, workId: string, event: Not
   const reader = await notificationReader(ctx, recipientId);
   const work = await readableNotificationWork(reader, workId);
   if (notice.recipient === 'requester' && work.requester_id !== recipientId) return null;
-  if (notice.recipient === 'assignee' && (!reader.principal.roles.some(role => role === 'owner' || role === 'operator') ||
-    !workDepartmentStaff(reader.principal, work))) return null;
+  if (notice.recipient === 'assignee' && !workDepartmentStaff(reader.principal, work)) return null;
   const preference = await recipientPreference(reader, { event, channel: 'portal', mandatory: 0 });
   const message = notice.messages[preference.language];
   return preference.enabled && message ? { subject: message[0], body: message[1].replace('{workId}', workId) } : null;
