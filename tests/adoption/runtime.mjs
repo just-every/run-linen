@@ -59,6 +59,8 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  const restoredRole=(await ok('/department-roles','GET',undefined,dest)).items.find(role=>role.name==='Facilities reader');
  assert.equal(manifest.tables.work_ticket_workflow_versions,1);
  assert.ok(manifest.excluded.some(reason=>reason.startsWith('work_ticket_workflow_notices:')));
+ for (const table of ['platform_scim_credentials', 'platform_scim_users'])
+  assert.ok(manifest.excluded.some(reason => reason.startsWith(table + ':')));
  const archivedWorkflow=manifest.chunks.filter(chunk=>chunk.kind==='records')
   .flatMap(chunk=>JSON.parse(chunks.get(chunk.ordinal).toString())).find(record=>record.table==='work_ticket_workflow_versions');
  let retainedWorkflow,cursor;

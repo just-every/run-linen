@@ -49,6 +49,8 @@ export function supported(table: string) { return (nativeTables as readonly stri
 // Deliberate exclusions are checked against the actual migrated schema in tests.
 // Credentials, live authority, locks and derivative recovery indexes are never restored.
 export const excludedTables: Record<string,string> = {
+ platform_scim_credentials:'live SCIM provisioning credentials; configure a new credential after restore',
+ platform_scim_users:'SCIM identity bindings retained only in full-installation archives',
  work_attachment_bytes:'saved-import attachment bytes are exported separately with native attachment metadata',
  bs_settings:'signed installation Business settings; never workspace import authority',
  bs_overrides:'installation Business overrides; retained in full-installation archives',

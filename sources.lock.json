@@ -2296,7 +2296,7 @@
       "executable": false
     },
     "src/features/adoption/schema.ts": {
-      "sha256": "c20de93f231dbe8fc93dfa971a4c96939415880679437a115198fec1927e9cba",
+      "sha256": "e5ba62e8cdf6c82e6aed49d0b8133d0213b9ddc8e376bc179239782a031084b2",
       "executable": false
     },
     "src/features/adoption/servicenow-import/context.ts": {
@@ -6876,7 +6876,7 @@
       "executable": false
     },
     "tests/adoption/runtime.mjs": {
-      "sha256": "323ceb0568cb9b6e52da00e15ed3a39b650cf944c475da294b99ec44e531e2a1",
+      "sha256": "bf602938a1e1d7c9bf0900a9ccb416b831b620bfb541b0f2c17239a44a5e7a97",
       "executable": false
     },
     "tests/adoption/servicenow-import-cases.mjs": {
