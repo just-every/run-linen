@@ -1550,13 +1550,13 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 
 *Tier:* Core · *Rules:* D-2
 
-**Requirement.** Declare a major incident, assign an incident commander, open a Slack or Teams war room, page responders through Oncall, PagerDuty or Opsgenie, and keep a timeline and update cadence.
+**Requirement.** Declare a major incident, assign an incident commander, open a Slack or Teams war room, page responders through Oncall, PagerDuty or Opsgenie, and keep a timeline and update cadence. The current commander or a workspace owner can hand off command to an active responder with incident access.
 
 **Acceptance.**
 1. Declare a P1 for SSO and a Slack channel opens.
 2. Oncall is paged.
-3. The commander is recorded.
-4. A missed update cadence prompts the commander.
+3. The commander is visible on the incident, with transfers recorded in its timeline. Stale or unauthorized handoffs are refused.
+4. A missed update cadence prompts the current commander, including after a handoff.
 
 #### INC-002 — Monitoring and alert intake
 
@@ -3065,7 +3065,7 @@ Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0c
 | `ASSET-009` | CMDB and service dependencies | target | partial | `tests/services/dependency-cases.mjs`, `tests/ui/dependency-journey.mjs` | Not asserted: that connects_to records a non-dependency connection, and that an absent relationship is unknown and inferred impact establishes no outage. CI types, provenance, impact, freshness and uncertainty are asserted. |
 | `ASSET-010` | Physical audits | target | partial | `src/features/work/asset-audits.ts`, `tests/work/asset-custody-cases.mjs`, `tests/ui/asset-audit-journey.mjs` | Not asserted: that a completed audit takes no further scans. Expected lists, one open audit, scans, reconciliation and follow-ups are asserted. |
 | `ASSET-011` | Hardware requests and device swaps for existing employees | target | partial | `src/features/work/requests.ts`, `src/features/work/asset-swaps.ts`, `src/ui/assets.tsx`, `tests/ui/asset-custody-journey.mjs`, `tests/work/bundle-cases.mjs`, `tests/adoption/asset-contract-cases.mjs` | A technician records an approved desk pickup from available serial records. The return duty keeps the swap, ticket and bundle open. An attributed workspace-owner write-off with a reason resolves the duty. A physically returned laptop remains held for wipe verification. Workspace archive tests cover receipt and write-off history, isolation and erasure. Counted stock integration, refresh eligibility, remote fulfillment in points 1–5, verified wipe and loaner reminders in point 6 remain open. |
-| `INC-001` | Major incidents | target | partial | `src/features/services/incidents.ts`, `tests/services/run.mjs` | No war room or Oncall/PagerDuty connector. |
+| `INC-001` | Major incidents | target | partial | `src/features/services/incidents.ts`, `src/features/services/integrations.ts`, `src/ui/service-space.tsx`, `tests/services/employee-notice-cases.mjs` via `tests/services/run.mjs`, `tests/ui/operations-console-journeys.mjs` | Local API and browser cases cover scoped command handoff, its history and overdue reminders to the new commander. Live Slack or Teams war rooms and external on-call paging remain unproven. |
 | `INC-002` | Monitoring and alert intake | target | partial | `src/features/services/integrations.ts`, `tests/services/run.mjs`, `tests/ui/service-notice-journey.mjs` | Local coverage includes native signed Uptime and PagerDuty intake, signed Datadog and Spool relays, deduplication, service-scoped failure-mode grouping, a shared timeline and rotation queue, and source recovery with employee recovery checks still open. Native Datadog and Spool adapters, live Oncall paging and owner confirmation of named-source binding remain open. |
 | `INC-003` | Status communication | target | partial | `src/features/services/integrations.ts`, `tests/services/run.mjs` | No Lamp or Statuspage connector. |
 | `INC-004` | Engineering escalation | target | missing |  | No Jira/GitHub/Linear/Vector escalation. |

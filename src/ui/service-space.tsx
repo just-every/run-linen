@@ -62,6 +62,16 @@ export function ServiceSpace({
     canEdit = session.principal.roles.some((r) =>
       ["owner", "operator"].includes(r),
     );
+  const canHandoff = section === "incidents" && canEdit && d?.major === true
+    && !d.adoption?.historical && !["restored", "closed"].includes(d.status)
+    && (d.commander === session.user.id || session.principal.roles.includes("owner"));
+  const members = useRemote<{id: string; name: string; active: number; roles_json: string}[]>(canHandoff ? "/members" : null);
+  const responders = members.data?.filter(member => {
+    if (!member.active || member.id === d?.commander) return false;
+    const roles: string[] = JSON.parse(member.roles_json);
+    return roles.includes("owner") || (roles.includes("operator") &&
+      (record?.visibility !== "restricted" || record?.ownerId === member.id || record?.participants.includes(member.id)));
+  }) ?? [];
   const serviceOptions = services.data?.items.map((r) => ({
     value: r.id,
     label: text(r.data.name),
@@ -220,11 +230,14 @@ export function ServiceSpace({
           record &&
           d && (
             <>
-              <RecordHistory path={`/service-history/${record.id}`} label={`${section === "changes" ? "Change" : section === "problems" ? "Problem" : section === "software-assets" ? "Software asset" : "Service"} activity`} version={record.updatedAt} />
+              <RecordHistory path={`/service-history/${record.id}`} label={`${section === "changes" ? "Change" : section === "problems" ? "Problem" : section === "software-assets" ? "Software asset" : "Service"} activity`} version={record.updatedAt} personName={section === "incidents" ? personName : undefined} />
               <div className="resource-details">
                 <Facts
                   entries={[
                     ["Accountable owner", personName(record.ownerId)],
+                    ...(section === "incidents" && d.major === true
+                      ? [["Incident commander", personName(d.commander || record.ownerId)] as [string, unknown]]
+                      : []),
                     ["Visibility", visibilityLabel(record.visibility)],
                     ["Recorded", date(record.createdAt)],
                     ["Last changed", date(record.updatedAt)],
@@ -246,6 +259,17 @@ export function ServiceSpace({
               {["problems", "changes"].includes(section) && <LinkedTickets kind={section === "problems" ? "problem" : "change"} targetId={record.id} />}
               {section === "incidents" && (
                 <>
+                  {canHandoff && (members.loading ? <Loading /> : members.error
+                    ? <ErrorNotice error={members.error} retry={members.refresh} />
+                    : responders.length ? <ActionForm
+                        title="Hand off incident command"
+                        path={`/incidents/${record.id}/command-handoff`}
+                        defaults={{ revision: record.revision }}
+                        fields={[{ name: "commanderId", label: "New incident commander", type: "select", required: true,
+                          options: responders.map(member => ({ value: member.id, label: member.name })) }]}
+                        submit="Hand off command"
+                        onSaved={detail.refresh}
+                      /> : <Notice>No other active responder has access to this incident.</Notice>)}
                   <h2>What is known about recovery</h2>
                   <Notice>
                     Parent recovery does not establish every employee’s

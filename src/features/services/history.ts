@@ -12,7 +12,7 @@ function personSubjects(value: unknown): string[] {
   if (!value || typeof value !== 'object') return [];
   if (Array.isArray(value)) return value.flatMap(personSubjects);
   return Object.entries(value).flatMap(([key, item]) =>
-    ['personId', 'requesterId', 'beneficiaryId', 'holderId', 'recipientId'].includes(key) && typeof item === 'string' ? [item] : personSubjects(item));
+    ['personId', 'requesterId', 'beneficiaryId', 'holderId', 'recipientId', 'commander'].includes(key) && typeof item === 'string' ? [item] : personSubjects(item));
 }
 export function serviceEvent(db: D1Database, p: Principal, r: Pick<ServiceRecord, 'id' | 'kind' | 'visibility' | 'ownerId' | 'participants'>,
   before: Record<string, unknown>, after: Record<string, unknown>, event: string, at: string, eventId?: string) {

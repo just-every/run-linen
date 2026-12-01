@@ -612,7 +612,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0c3bc9eb9e5004fb41ff0210d8f7e5437a317d50a73c2a60b8d229bcf184116b",
+      "sha256": "ef5562821531323895e171cf5e5430dc99c9535455ea0b1b9ba59adebbb820b3",
       "executable": false
     },
     "ADOPTION.md": {
@@ -648,7 +648,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "44e71d9e110ebaa5ca41e8cfda31bcfa9bc7d8eb1be4e739715fd39c74f85a16",
+      "sha256": "732a663019f042244f22b98782add34a88b9bb6c6a3c73374ac836c799d687e0",
       "executable": false
     },
     "DEMO.md": {
@@ -2612,7 +2612,7 @@
       "executable": false
     },
     "src/features/history/registry.ts": {
-      "sha256": "c53c2f16e0edb1c54a6c596121953e3d57b1b0444bbfa5d4038e6e92e5b19a86",
+      "sha256": "a4bafbb79fa5f73d9dcee2cf21d0c35b599181f97ba49bb2d93c4c7e290961e6",
       "executable": false
     },
     "src/features/history/service-erasure.ts": {
@@ -2836,7 +2836,7 @@
       "executable": false
     },
     "src/features/services/API.md": {
-      "sha256": "4ed3baa9d66868373cd598ac42b0b3a47312e752c3d7dbaece608fedded4478d",
+      "sha256": "61df2ad37b3e1fa62631b3074888bf077e5da7292777f5f2e7449333d4c182a9",
       "executable": false
     },
     "src/features/services/calendar-ics.ts": {
@@ -2916,15 +2916,15 @@
       "executable": false
     },
     "src/features/services/history.ts": {
-      "sha256": "fc5535a1dda427df5e444fa4798a69a8fbbecb2991087bd450d1a8260200b208",
+      "sha256": "c14002092c6c27b2508716a693957a7d74f45997de6ecab0d8745c1c0cfe90fb",
       "executable": false
     },
     "src/features/services/incidents.ts": {
-      "sha256": "2fa0fdb2ffd2912a26ba76a6470e8b1e33fd78792cabb785054707463ed531ae",
+      "sha256": "53df210fd261cba87eac17de1484686a2c9ec27fb160362bd202f9ad4a4689e0",
       "executable": false
     },
     "src/features/services/index.ts": {
-      "sha256": "e42e92fb8a63eb19e14ea4e81e94e823aad9dadb67237ec60f7d1e5b66bb9e21",
+      "sha256": "7a471a85763f81c4488cfaf664675c764dc7df51f4e561f7862a3f82b33c163d",
       "executable": false
     },
     "src/features/services/intake.ts": {
@@ -2932,7 +2932,7 @@
       "executable": false
     },
     "src/features/services/integrations.ts": {
-      "sha256": "f65aa9bf5ddebd0a99e77d2b28440acccde128fa6edc17676a3fbac55d8f710d",
+      "sha256": "56067a408265a948f8ab31f84c449122800a4f8e84ecd6413f172db1be64d84a",
       "executable": false
     },
     "src/features/services/monitoring-source.ts": {
@@ -3052,7 +3052,7 @@
       "executable": false
     },
     "src/features/services/store.ts": {
-      "sha256": "b8563fb36cbdcc119db1feb78a20ae06b3121c2c76bf5f4d38ccca8d3fbb9a04",
+      "sha256": "049451af2626826f6ab8b039473a1efaa199ee1d221e30e7f6f5142d87d58d63",
       "executable": false
     },
     "src/features/services/webhooks.ts": {
@@ -6464,7 +6464,7 @@
       "executable": false
     },
     "src/ui/record-history.tsx": {
-      "sha256": "cea86938646f06ef103dd794a372dd9fc8eb440052d48d5bbd7b9298b1b82ef7",
+      "sha256": "242023493b9c3b1f24be301e9a130667fc56fba0069dcb71337a72adb1c968fe",
       "executable": false
     },
     "src/ui/recurring-work.tsx": {
@@ -6564,7 +6564,7 @@
       "executable": false
     },
     "src/ui/service-space.tsx": {
-      "sha256": "24f7541f0d822f83b209da8ec8b9a22e11f0b6ed93c0880d24265b2583d36ffc",
+      "sha256": "4b0acd8ae065de7bb83d91fe654bb064191ff379661963e442cc4279d1f53de9",
       "executable": false
     },
     "src/ui/settings.tsx": {
@@ -7124,7 +7124,7 @@
       "executable": false
     },
     "tests/services/employee-notice-cases.mjs": {
-      "sha256": "e7a95db5331a48ece5ef48d5c93635d8f4fcd3fcf42b4e83d96d8aefb908d26d",
+      "sha256": "bfe453b8260fd7427f06b9d50cac9a39ccd59521f7126d4c882e2c76de3eff84",
       "executable": false
     },
     "tests/services/integration-worker.ts": {
@@ -7148,7 +7148,7 @@
       "executable": false
     },
     "tests/services/run.mjs": {
-      "sha256": "44a5496031d1ba6adc5401b9242e7e5d275a8ad3f48718d6e5805cca67446776",
+      "sha256": "3e079fc94a703a4e9669f51d63e90f0042a40c22121c3ea9f45c9de1242845a9",
       "executable": false
     },
     "tests/services/software-license-cases.mjs": {
@@ -7388,7 +7388,7 @@
       "executable": false
     },
     "tests/ui/operations-console-journeys.mjs": {
-      "sha256": "26c4f3cca1b868222ac4f13d50d16f6c0e66b8523b713d7b19f01d5912fea0a7",
+      "sha256": "0367ee0439fcf729fa36e30bee7d99b1fdd4585256f1bbc9d570bf5f53a19dbd",
       "executable": false
     },
     "tests/ui/pending-person-journey.mjs": {

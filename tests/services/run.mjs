@@ -1,4 +1,4 @@
-import { employeeNoticeChecks, monitoringCorrelationChecks } from './employee-notice-cases.mjs';
+import { employeeNoticeChecks, incidentCommandChecks, monitoringCorrelationChecks } from './employee-notice-cases.mjs';
 import { softwareLicenseChecks } from './software-license-cases.mjs';
 import { templateChecks } from './template-cases.mjs';
 import { calendarChecks } from './calendar-cases.mjs';
@@ -119,6 +119,7 @@ try{
  const beforeReplay=(await ok('GET',`/service-history/${submitted.record_id}`)).items;
  await ok('POST',`/service-notifications/${submitted.id}/reconcile`,{});
  assert.deepEqual((await ok('GET',`/service-history/${submitted.record_id}`)).items,beforeReplay,'DESK-017 terminal reconciliation replay adds no event');
+ await incidentCommandChecks(request, db, service);
 
  // Signed monitoring sources share the public intake lifecycle, not provider success claims.
  const monitoringService=await ok('POST','/services',{name:'SSO monitoring',description:'New sign-ins',businessImpact:'Employees cannot sign in',source:'owner',observedAt:new Date().toISOString()});
