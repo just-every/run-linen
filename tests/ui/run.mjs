@@ -87,8 +87,13 @@ try {
     }
     if (!ready) throw Error("Isolated worker did not become ready");
   }
-  await new Promise((yes, no) => {
-    const child = spawn(process.execPath, [process.argv[2] || "tests/ui/browser.mjs"], {
+  const driver = process.argv[2] || "tests/ui/browser.mjs";
+  if (driver === "tests/ui/asset-tag-browser.mjs") {
+    if (!worker) throw Error("Asset tag acceptance needs the isolated Worker to seed a second workspace");
+    const { assetTagBrowser } = await import("./asset-tag-browser.mjs");
+    await assetTagBrowser(url, await worker.getD1Database("DB", "linen"));
+  } else await new Promise((yes, no) => {
+    const child = spawn(process.execPath, [driver], {
       cwd: root,
       stdio: "inherit",
       // The browser driver uses the real account home even when RER runs in an isolated home.

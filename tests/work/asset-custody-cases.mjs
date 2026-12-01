@@ -66,6 +66,33 @@ export async function assetCustodyChecks(api, personId, attachments) {
   console.log('PASS ASSET-004 procurement, physical receipts, assignment/repair/return, loan, retirement, required ITAD certificate and serial history');
 }
 
+export async function assetTagLookupChecks(api) {
+  const tag = "TAG-LAPTOP+042";
+  const serial = "TAG-TEST-SERIAL";
+  const asset = await api("/assets", { serial, assetTag: tag, source: "Stock receipt" });
+  assert.equal(asset.status, 201);
+  const lookup = (value, headers) => api(`/assets/lookup?${new URLSearchParams({ tag: value })}`, undefined, headers);
+  const found = await lookup(`  ${tag}  `);
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.value, { id: asset.value.id });
+  assert.equal(found.headers.get("cache-control"), "private, no-store");
+  assert.equal((await lookup(tag, { "x-user": "employee", "x-roles": '["owner"]' })).status, 403);
+  assert.equal((await lookup(" ")).status, 400);
+  assert.equal((await lookup("A".repeat(201))).status, 400);
+  const missing = await lookup("UNKNOWN-TAG");
+  assert.equal(missing.status, 404);
+  for (const unrelated of [tag.toLowerCase(), tag.slice(0, -1), serial, "' OR 1=1 --"]) {
+    const result = await lookup(unrelated);
+    assert.equal(result.status, missing.status);
+    assert.deepEqual(result.value, missing.value);
+  }
+  assert.equal((await api("/assets", { serial: serial + "-2", assetTag: tag, source: "Stock receipt" })).status, 201);
+  const duplicate = await lookup(tag);
+  assert.equal(duplicate.status, missing.status);
+  assert.deepEqual(duplicate.value, missing.value);
+  console.log("PASS CHANNEL-005 exact asset tag lookup, current roles, input bounds and indistinguishable misses");
+}
+
 export async function assetAuditChecks(api, personId) {
   const ok=(response,status=200)=>{assert.equal(response.status,status,'ASSET-010 '+JSON.stringify(response.value));return response.value;};
   const tags=[];

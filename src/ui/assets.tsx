@@ -4,6 +4,7 @@ import { LinkedTickets } from './work-relationships';
 import { AssetFinancials } from './asset-financials';
 import { AssetContracts } from "./asset-contracts";
 import { AssetAudits } from "./asset-audits";
+import { AssetTagLookup } from "./asset-tag-lookup";
 import { StockRooms } from "./stock";
 import { usePeopleLabels } from "./people-labels";
 import { useState } from "react";
@@ -29,6 +30,7 @@ export function AssetsSpace({selectedId}:{selectedId?:string}) {
           receipt or return identity for the matching lifecycle duty.
         </Notice>
       )}
+      {selectedId ? <a href="#/assets">All devices</a> : <AssetTagLookup />}
       {!selectedId && <AssetAudits onChanged={list.refresh} />}
       {!selectedId && <StockRooms people={people.data?.items ?? []} onChanged={list.refresh} />}
       {list.loading ? (

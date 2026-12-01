@@ -13,6 +13,7 @@ const checks = [
   ["Employee service desk browser", process.execPath, ["tests/ui/run.mjs"], { LINEN_BROWSER_GROUP: 'core' }],
   ["Configuration browser", process.execPath, ["tests/ui/run.mjs"], { LINEN_BROWSER_GROUP: 'configuration' }],
   ["Service operations browser", process.execPath, ["tests/ui/run.mjs"], { LINEN_BROWSER_GROUP: 'operations' }],
+  ["Asset tag browser", process.execPath, ["tests/ui/run.mjs", "tests/ui/asset-tag-browser.mjs"]],
   ["Emitted HTTP", process.execPath, ["tests/runtime.mjs"]],
   ["Configuration and sandbox", process.execPath, ["tests/platform/config-runtime.mjs"]],
   ["Service desk and lifecycle", process.execPath, ["tests/work/runtime.mjs"]],
