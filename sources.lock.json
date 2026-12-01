@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "348b315e665a2bfc0b462649a0c02341fa8c43372a30a30fe2e42efed723298a",
+      "sha256": "0e3c1300cf187c14aa042232dc119242642e1d2f9509f57b8259a272957f2e48",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "89567a3f04ce6f0e188e0700a57600bd9fabaab9a40eed2db45c52ce7d970af9",
+      "sha256": "cfe11572fb53bd1ba632c59b98461f433ba72b3faccecca75c2ac69b1cd150ba",
       "executable": false
     },
     "DEMO.md": {
@@ -1800,7 +1800,7 @@
       "executable": false
     },
     "scripts/verify.mjs": {
-      "sha256": "a61dde07e949ded63c85b3de7c5b6849561487ee1d436f6bb5926e68e3b2b9f0",
+      "sha256": "818653f8bb75754a48d0cf7c95f0eb1ddea0585e657b39487ff182501576e57e",
       "executable": false
     },
     "seed.json": {
@@ -7165,6 +7165,10 @@
     },
     "tests/ui/sandbox-routing-journey.mjs": {
       "sha256": "bfbda1738be165956999fe53824950cd442a85a17dd18d23f15377dca6d773a9",
+      "executable": false
+    },
+    "tests/ui/satisfaction-browser.mjs": {
+      "sha256": "2bd8261e21562610c0d6ab3c25debe28f640b1d02751e50b530ccfb787f5270b",
       "executable": false
     },
     "tests/ui/screen-proof.mjs": {
