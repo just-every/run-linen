@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 /** Paid-edge generation is covered in work/UI suites. Native archive verifies content-only
  * candidates and durable reviewed rejection, including destination source guards and erasure. */
-export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth) {
+export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth,harness) {
   const tenant=await ok('/fixtures/tenant','POST',{},sourceAuth);
   const source=await auth(await request('/login','POST',{email:tenant.email,password:'destination secure password'}));
   const member=await ok('/members','POST',{email:'kb004-archive-person@test.invalid',name:'Knowledge Archive Person',password:'knowledge archive employee password',roles:['employee']},source,201);
@@ -30,15 +31,35 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth) {
   await ok('/knowledge','POST',{id:firstArticle.id,revision:firstArticle.revision,title:firstArticle.title,body:firstArticle.body+'\nReviewer follow-up: record whether access returned.',scope:firstArticle.scope,expiresAt:firstArticle.expires_at,review:true},source,201);
   const publishedBody=(await ok('/knowledge?q=Network','GET',undefined,source)).items.find(a=>a.id===published.articleId).body;
   assert.ok((await ok('/fixtures/records','GET',undefined,source)).articleVersions.filter(v=>v.article_id===published.articleId).some(v=>JSON.parse(v.content_json).body===generatedBody),'KB-004 a superseded article version exists before erasure');
+  const name = 'Reviewed network guide.pdf';
+  const pdf = await readFile(new URL('../ui/fixtures/knowledge-guide.pdf', import.meta.url));
+  const form = new FormData();
+  form.set('file', new Blob([pdf], { type: 'application/pdf' }), name);
+  const attachment = await ok(`/knowledge/${published.articleId}/attachments`, 'POST', form, source, 201);
+  const sourcePath = `/knowledge/${published.articleId}/attachments/${attachment.id}`;
+  const workspace = (await ok('/session', 'GET', undefined, source)).principal.workspaceId;
+  const db = await harness.database();
+  const bucket = await harness.attachments();
+  const sourceKey = `${workspace}/knowledge/${published.articleId}/${attachment.id}`;
+  const original = await db.prepare('SELECT name,size,created_at FROM work_knowledge_attachments WHERE workspace_id=? AND article_id=? AND id=?')
+    .bind(workspace, published.articleId, attachment.id).first();
+  assert.ok(original);
+  assert.equal((await request(sourcePath, 'GET', undefined, source)).status, 200);
+  const readAudit = await db.prepare("SELECT detail_json FROM audit_events WHERE workspace_id=? AND target=? AND action='work.knowledge_attachment_read'")
+    .bind(workspace, published.articleId).first();
+  assert.deepEqual(JSON.parse(readAudit.detail_json), { attachmentId: attachment.id });
   const exp=await ok('/exports','POST',{idempotencyKey:'knowledge-draft-native'},source,201);
   let manifest;
   for(let i=0;i<30;i++){const next=await ok(`/exports/${exp.id}/advance`,'POST',{},source);if(next.state==='ready'){manifest=next;break;}}
   assert.ok(manifest);
+  assert.equal(manifest.tables.work_knowledge_attachments, 1);
   const destination=await ok('/fixtures/tenant','POST',{},sourceAuth);
   const dest=await auth(await request('/login','POST',{email:destination.email,password:'destination secure password'}));
+  assert.equal((await request(sourcePath, 'GET', undefined, dest)).status, 404, 'Another workspace cannot use the source URL');
   const imported=await ok('/imports','POST',{manifest,idempotencyKey:'knowledge-draft-native'},dest,201);
   for(const chunk of manifest.chunks){const response=await request(`/exports/${exp.id}/chunks/${chunk.ordinal}`,'GET',undefined,source);assert.equal(response.status,200);await ok(`/imports/${imported.id}/chunks/${chunk.ordinal}`,'PUT',Buffer.from(await response.arrayBuffer()),dest,200,true);}
   const report=await ok(`/imports/${imported.id}/dry-run`,'POST',{},dest);assert.equal(report.unresolvedReferences,0,JSON.stringify(report));
+  assert.equal(report.attachmentBytes, pdf.length);
   let restored;
   for(let i=0;i<30;i++){const result=await ok(`/imports/${imported.id}/resume`,'POST',{acceptSemanticLoss:true},dest);if(result.state!=='applying'){
     if(result.state!=='restored') {
@@ -54,6 +75,18 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth) {
   assert.ok(rejected.sources.every(s=>s.content.includes('Knowledge Archive Person')));
   const portablePublished=drafts.find(d=>d.group.value==='portable published guidance');assert.equal(portablePublished.state,'published');assert.equal(portablePublished.modelAttemptId,null);
   const restoredArticle=(await ok('/knowledge?q=Network','GET',undefined,dest)).items.find(a=>a.id===portablePublished.articleId);
+  assert.equal(restoredArticle.scope, 'operators');
+  assert.equal(restoredArticle.attachments.length, 1);
+  const [restoredAttachment] = restoredArticle.attachments;
+  assert.equal(restoredAttachment.name, name);
+  assert.notEqual(restoredAttachment.id, attachment.id);
+  const restoredPath = `/knowledge/${restoredArticle.id}/attachments/${restoredAttachment.id}`;
+  const restoredFile = await request(restoredPath, 'GET', undefined, dest);
+  assert.equal(restoredFile.status, 200);
+  assert.deepEqual(Buffer.from(await restoredFile.arrayBuffer()), pdf);
+  assert.deepEqual(await db.prepare('SELECT name,size,created_at FROM work_knowledge_attachments WHERE article_id=? AND id=?')
+    .bind(restoredArticle.id, restoredAttachment.id).first(), original);
+  assert.equal((await request(restoredPath, 'GET', undefined, source)).status, 404, 'The source cannot use the destination URL');
   assert.equal(restoredArticle.body,publishedBody);assert.equal(restoredArticle.sources.length,3);
   assert.ok(restoredArticle.sources.every(s=>!publishedTickets.some(t=>s.href.includes(t.id))),'KB-004 published source links remap to destination records');
   assert.equal((await ok('/connections','GET',undefined,dest)).some(c=>c.provider==='openai'),false,'KB-004 restore does not recreate model connection authority');
@@ -62,6 +95,11 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth) {
   let erasure=await ok('/adoption/erase','POST',{identity:member.id},source);
   for(let i=0;i<20&&erasure.state!=='completed';i++){await ok('/fixtures/sweep','POST',{},source);erasure=await ok(`/adoption/erase/${erasure.id}/resume`,'POST',{},source);}
   assert.equal(erasure.state,'completed',JSON.stringify(erasure));
+  assert.equal((await request(sourcePath, 'GET', undefined, source)).status, 404);
+  assert.equal(await bucket.head(sourceKey), null, 'Erasure physically deletes the withdrawn article file');
+  assert.equal(await db.prepare('SELECT 1 FROM work_knowledge_attachments WHERE workspace_id=? AND article_id=?')
+    .bind(workspace, published.articleId).first(), null);
+  console.log('PASS KB-005 workspace archive retains scoped attachment metadata and original bytes, denies foreign URLs, audits privileged downloads, and erases withdrawn files');
   assert.ok(!(await ok('/knowledge-drafts','GET',undefined,source)).items.some(d=>d.id===candidate.id));
   assert.ok(!(await ok('/knowledge?q=Network','GET',undefined,source)).items.some(a=>a.id===published.articleId));
   // Inspect real D1 custody after the public erasure action, including versions

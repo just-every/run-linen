@@ -50,6 +50,7 @@ export const scalarReferences: Readonly<Record<string, readonly ReferenceSelecto
     work_lifecycle: [person('person_id'), person('sponsor_id'), business('work_id', 'work_records'), business('sponsor_work_id', 'work_records'), { ...business('id'), identity: true }],
     work_obligations: [person('beneficiary_id'), person('owner_id'), person('completed_by'), person('waived_by'), business('work_id', 'work_records'), business('lifecycle_id', 'work_lifecycle'), business('depends_on', 'work_obligations'), business('operation_id', 'execution_operations'), business('group_id', 'work_groups'), business('catalog_id', 'work_catalog'), { ...business('id'), identity: true }],
     work_knowledge: [person('reviewer_id'), business('department_id', 'work_departments'), { ...business('id'), identity: true }],
+    work_knowledge_attachments: [business('article_id', 'work_knowledge'), { ...business('id'), identity: true }],
     work_erasure: [person('person_id')],
     work_calendars: [{ ...business('id'), identity: true }],
     work_catalog_values: [{ ...business('id'), identity: true }],

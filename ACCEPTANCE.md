@@ -2223,7 +2223,7 @@ Core · target · **partial** · Rules D-2
 2. Attach a PDF to a scoped article and see an employee outside its audience denied the file.
 3. Create an article from the troubleshooting template with its sections pre-filled.
 
-**Evidence.** Acceptance 2. `tests/ui/knowledge-attachment-journey.mjs` via the Configuration browser group proves an editor uploads a PDF on the Knowledge page, an employee downloads the original bytes, the same URL returns 404 after the article audience changes, and the editor retains access.
+**Evidence.** Acceptance 2. `tests/ui/knowledge-attachment-journey.mjs` via the Configuration browser group proves an editor uploads a PDF on the Knowledge page, an employee downloads the original bytes, the same URL returns 404 after the article audience changes, and the editor retains access. `tests/adoption/knowledge-draft-cases.mjs` checks that workspace archives restore the scoped attachment and its original bytes, unrelated companies cannot use its URL, privileged downloads are audited, and erasure removes files from withdrawn derived articles.
 **Gap.** Inline images, feedback and review tasks, helpfulness scores, and article templates remain owed.
 
 ### Reporting

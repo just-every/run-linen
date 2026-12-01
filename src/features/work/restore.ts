@@ -38,6 +38,7 @@ const tables = new Set([
   "work_lifecycle",
   "work_obligations",
   "work_knowledge",
+  "work_knowledge_attachments",
   "work_article_versions",
   "work_catalog_values",
   "work_catalog",
@@ -154,6 +155,11 @@ export async function restoreAdoptionRecord(
     !["employees", "operators", "hr"].includes(String(row.scope))
   )
     throw new ApiError(422, "restore_scope", "Known article scope required");
+  if (input.table === 'work_knowledge_attachments' && !await ctx.env.DB.prepare(
+    `SELECT 1 FROM work_knowledge a WHERE a.workspace_id=? AND a.id=? AND NOT EXISTS(
+      SELECT 1 FROM work_knowledge_drafts d WHERE d.workspace_id=a.workspace_id AND d.article_id=a.id AND d.state='erased')`,
+  ).bind(ctx.principal.workspaceId, String(row.article_id)).first())
+    throw new ApiError(422, 'restore_parent', 'A retained article is required to restore its attachment');
   if (input.table === 'work_canned_responses') {
     validateCannedBody(row.body);
     if (typeof row.title !== 'string' || !row.title.trim() || row.title.length > 200 || !Number.isInteger(row.revision) || Number(row.revision) < 1)

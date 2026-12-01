@@ -2,6 +2,7 @@ import { now } from '../../platform/http';
 import type { WorkContext } from './core';
 import type { DraftSource } from './knowledge-draft-sources';
 import type { KnowledgeDraftRow } from './knowledge-draft-store';
+import { eraseArticleAttachmentStatements } from './knowledge-attachments';
 
 /** Called from the existing authorized erasure pipeline, before source rows are redacted.
  * Entire derived text and snapshots are withdrawn, including historical article revisions.
@@ -27,6 +28,7 @@ export async function eraseKnowledgeDraftPerson(ctx:WorkContext,subject:string,t
       ctx.env.DB.prepare("UPDATE work_knowledge SET title='[erased]',body='[erased]',reviewer_id=NULL,reviewed_at=NULL,revision=revision+1,updated_at=? WHERE workspace_id=? AND id=?").bind(now(),ctx.principal.workspaceId,row.article_id),
       ctx.env.DB.prepare("UPDATE work_article_versions SET content_json=? WHERE workspace_id=? AND article_id=?")
         .bind(JSON.stringify({title:'[erased]',body:'[erased]',review:false}),ctx.principal.workspaceId,row.article_id),
+      ...eraseArticleAttachmentStatements(ctx.env.DB, ctx.principal.workspaceId, row.article_id),
     );
     await ctx.env.DB.batch(statements);count++;
   }

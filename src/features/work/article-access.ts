@@ -41,4 +41,5 @@ export async function assertReadableArticle(ctx: WorkContext, articleId: string)
   if (!article || (article.scope !== "employees" && !departmentStaffPrincipal(ctx.principal, article.department_id)))
     throw new ApiError(404, "not_found", "Current reviewed article inaccessible or expired");
   await assertKnowledgeArticleSources(ctx, articleId);
+  return article;
 }

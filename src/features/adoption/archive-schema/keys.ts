@@ -49,6 +49,7 @@ export const archiveKeyFields: Readonly<Record<string, readonly string[]>> = {
     work_lifecycle: ['id'],
     work_obligations: ['id'],
     work_knowledge: ['id'],
+    work_knowledge_attachments: ['workspace_id', 'article_id', 'id'],
     work_erasure: ['workspace_id', 'person_id'],
     work_calendars: ['id'],
     work_catalog_values: ['id'],
