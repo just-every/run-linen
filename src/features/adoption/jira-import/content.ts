@@ -41,6 +41,7 @@ export function plainText(value: Json | undefined): { text: string; omitted: boo
   function render(value: Json, depth: number): string {
     const node = object(value);
     if (node && depth < 32) {
+      if (node.attrs != null) omitted = true;
       if (node.type === 'text' && typeof node.text === 'string') {
         if (Array.isArray(node.marks) && node.marks.length) omitted = true;
         return node.text;
@@ -48,7 +49,7 @@ export function plainText(value: Json | undefined): { text: string; omitted: boo
       if (node.type === 'hardBreak') return '\n';
       if (Array.isArray(node.content)) {
         const inline = ['paragraph','heading','codeBlock'].includes(String(node.type));
-        if (!inline && !['blockquote','bulletList','orderedList','listItem','panel','table','tableRow','tableCell','tableHeader'].includes(String(node.type))) omitted = true;
+        if (node.type !== 'paragraph') omitted = true;
         return node.content.map(child => render(child, depth + 1)).join(inline ? '' : '\n');
       }
     }
@@ -74,6 +75,7 @@ export function visibility(comment: { [key: string]: Json }, jsm: boolean, embed
       }
     }
   }
-  if (!flags.length || flags.some(flag => typeof flag !== 'boolean' || flag !== flags[0])) return;
-  return flags[0] && comment.visibility == null && embedded?.visibility == null ? 'public' : 'private';
+  if (flags.some(flag => typeof flag !== 'boolean' || flag !== flags[0])) return;
+  if (comment.visibility != null || embedded?.visibility != null) return 'private';
+  if (flags.length) return flags[0] ? 'public' : 'private';
 }

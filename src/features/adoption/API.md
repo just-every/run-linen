@@ -99,8 +99,8 @@ Native export has an explicit migrated-table policy (`schema.ts`). Fulfilment am
 ### Saved Jira Service Management ticket history
 
 `POST /api/v1/adoption/jira-imports/dry-run` is owner-only and read-only.
-Supply `{input:{account,files:[{name,base64}]}}`. Use a stable, non-secret Jira
-site slug for `account`. The files are exact saved Jira Cloud issue or issue
+Supply `{input:{account,files:[{name,base64}]}}`. Use the non-secret Jira Cloud
+subdomain for `account`. The files are exact saved Jira Cloud issue or issue
 search JSON and optional JSM comment page responses. See the
 [Jira import guide](../../../docs/JIRA-MIGRATION.md) for limits and source fields.
 The response gives the reviewed fingerprint, issue keys, public/private and

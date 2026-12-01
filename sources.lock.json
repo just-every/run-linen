@@ -728,7 +728,7 @@
       "executable": false
     },
     "docs/JIRA-MIGRATION.md": {
-      "sha256": "4bdc561ad6a8b64d899425fbbd5c18fe38a9a0373bda6a268244f18405013ec4",
+      "sha256": "b010bf00be90e93d69baab7398e8a83bf226fc1a4e0a1ad00597e9c1cb9dcf7f",
       "executable": false
     },
     "docs/joining-moving-leaving.md": {
@@ -1948,7 +1948,7 @@
       "executable": false
     },
     "src/features/adoption/API.md": {
-      "sha256": "1020703aaf54121fbf29311c3afd20926ffc4b80f2f0ff0fc29b10b19d19e792",
+      "sha256": "80d9ba6bb35494486f4b73cf56b061be746cd37e9bab3d44437399a6c1393452",
       "executable": false
     },
     "src/features/adoption/archive-content/application.ts": {
@@ -2132,11 +2132,11 @@
       "executable": false
     },
     "src/features/adoption/jira-import/content.ts": {
-      "sha256": "f026e5ad5fe44ddb4e69844582937e42f93b65d9e0f383de08fb9389d01d0edb",
+      "sha256": "d286af1387a8886fd54693c0e17672387227b4a1efb36986165c45e60eefb54c",
       "executable": false
     },
     "src/features/adoption/jira-import/format.ts": {
-      "sha256": "858827fb3583b1747af17ef8732dab5bb23840edf91cfc6107ad96cc3dfff4c0",
+      "sha256": "2feb54130ce1c7f8e278fabe2abadce3a8d50f02e46c8cb4ec4a670f9786e0d9",
       "executable": false
     },
     "src/features/adoption/jira-import/history.ts": {
@@ -6564,7 +6564,7 @@
       "executable": false
     },
     "tests/adoption/fixtures/jira/issues.json": {
-      "sha256": "77017788fcc9245e68c2ab7d897d57c6195a59e6b69eee0e5ad76973aab1783d",
+      "sha256": "c75e5d789132d7abd26afa5e479eae7874f41932c89b30b2fd4090c8e1a08c21",
       "executable": false
     },
     "tests/adoption/fixtures/zendesk/synthetic-linen-1.ndjson": {
@@ -6596,7 +6596,7 @@
       "executable": false
     },
     "tests/adoption/jira-import-cases.mjs": {
-      "sha256": "adb287f8ec36b3b28030b31fd880cb7af684d0106c9cb9890ef5b2611ef13a58",
+      "sha256": "e1ee7a21f8f69d8ee33c91291f7474ec6813648e795cf4fe5adf8e29d488d2ee",
       "executable": false
     },
     "tests/adoption/knowledge-draft-cases.mjs": {
@@ -7104,7 +7104,7 @@
       "executable": false
     },
     "tests/ui/jira-import-journey.mjs": {
-      "sha256": "400b414eb895f85dae0ee48e6339b584991343c6eb787bdcb9bbfec4dcb20844",
+      "sha256": "4840551d22577743746479db357840e5310da2904cd74eae100f6f6eedd41c1d",
       "executable": false
     },
     "tests/ui/knowledge-draft-journey.mjs": {

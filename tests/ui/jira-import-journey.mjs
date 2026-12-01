@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 export async function jiraImportJourney({ page, base }) {
   await page.goto(base + '/app#/imports');
   const importer = page.getByRole('region', { name: 'Import Jira Service Management history' });
-  await importer.getByLabel('Jira site slug').fill('synthetic-linen-browser');
+  await importer.getByLabel('Jira site slug').fill('synthetic-linen');
   await importer.getByLabel('Saved Jira JSON files').setInputFiles([
     'tests/adoption/fixtures/jira/issues.json',
     'tests/adoption/fixtures/jira/HELP-41-comments.json',
@@ -32,6 +32,7 @@ export async function jiraImportJourney({ page, base }) {
   const internal = history.getByRole('listitem').filter({ hasText: 'Internal diagnostic details.' });
   await internal.getByText('Private service note').waitFor();
   await internal.getByText(/Casey Technician/).waitFor();
+  await history.getByRole('listitem').filter({ hasText: 'Internal follow-up present only in the Jira issue.' }).getByText('Private service note').waitFor();
   const reply = history.getByRole('listitem').filter({ hasText: 'A spare display is available.' });
   await reply.getByText(/Jordan Reporter/).waitFor();
   assert.equal(await reply.getByText('Private service note').count(), 0);
