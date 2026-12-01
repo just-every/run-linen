@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "parent": null,
   "edition": "runeditrun/linen",
-  "manifest": "1fe29b9b108cbe98d16ab500d10173c81bfb069d7a23758d34dad8351ec7e099",
+  "manifest": "b1466ebe7c3a85e67c4b904a2c07a5b88374f98d26ea9f67f544a86eff7cab0f",
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
@@ -515,6 +515,7 @@
           "tests",
           "engineering-agent",
           "scripts/verify.mjs",
+          "test-budget.json",
           "OPERATIONS.json",
           "OPERATIONS.md",
           "package.json",
@@ -575,6 +576,10 @@
     }
   ],
   "files": {
+    ".github/scripts/check-test-budget.mjs": {
+      "sha256": "b4bc0d7ed386c832a861335ceea3c9fa533a5b0cdcfab286455e2990bea264f1",
+      "executable": false
+    },
     ".github/workflows/rer-managed.yml": {
       "sha256": "7f5f61b7c2548b27e2fc5c3e7b10bd874bb1de2232a98531c97b09dcd4043d73",
       "executable": false
@@ -588,7 +593,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "7dea623d376ebea54e50eedb3dcb2c33df07e7413a17fa4fafc8f0cde4a3e6d4",
+      "sha256": "cce538cf321edd2ab6deee595a68edce92a44b5d5729b3d2040cfcc1c9711706",
       "executable": false
     },
     ".gitignore": {
@@ -748,7 +753,7 @@
       "executable": false
     },
     "edition.json": {
-      "sha256": "1fe29b9b108cbe98d16ab500d10173c81bfb069d7a23758d34dad8351ec7e099",
+      "sha256": "b1466ebe7c3a85e67c4b904a2c07a5b88374f98d26ea9f67f544a86eff7cab0f",
       "executable": false
     },
     "engineering-agent/cli.mjs": {
@@ -6479,6 +6484,10 @@
       "sha256": "70da863482e0e2f02739bbe51831853e12e9a1ff33d6b40a499cd157437e5f3f",
       "executable": false
     },
+    "test-budget.json": {
+      "sha256": "4a60eaecaa8d0b2a837c5126a07a54557ac183ac333be15bc0c6539a7ae4ae9d",
+      "executable": false
+    },
     "tests/acceptance/README.md": {
       "sha256": "693533c3fb22a0f9355dace3deb24f50de8eca69a667c56469a852771a349829",
       "executable": false
@@ -6703,10 +6712,6 @@
       "sha256": "b71dd201e4cc62861069ffa6faa5245aa76fa3dff62fb65574f48d1ae3404702",
       "executable": false
     },
-    "tests/intelligence/loader.mjs": {
-      "sha256": "23a127579c4464cb43c648e1ae881546a666cb6d4c5a469f053d76c881b8da3c",
-      "executable": false
-    },
     "tests/intelligence/native-worker.ts": {
       "sha256": "ebd0350d57925e924922d24f0cd8ba035830e235368f9073fae7a2212317f91f",
       "executable": false
@@ -6721,10 +6726,6 @@
     },
     "tests/intelligence/protocol-cases.mjs": {
       "sha256": "d46416ca411d60a4994cd38306af3a5ca89ef86d4ea1912fadbee77f45701897",
-      "executable": false
-    },
-    "tests/intelligence/provider-smoke.mjs": {
-      "sha256": "cf58dbaae31fdd3a2bb2834bb28bbca781a615a6b86fa967458ff24c1efc8683",
       "executable": false
     },
     "tests/intelligence/repair-runtime.mjs": {
@@ -6952,7 +6953,7 @@
       "executable": false
     },
     "tests/ui/brand-journey.mjs": {
-      "sha256": "92c3e4ce6916ba4804a582727e4e3f812e0093d79385e0f70610f4d2b8e9ce5c",
+      "sha256": "24f5231dbf8357a7e82d4f5706ac266c44002422018f9376a5d630d4d89c2e9e",
       "executable": false
     },
     "tests/ui/browser.mjs": {
@@ -7211,10 +7212,6 @@
       "sha256": "6e89f0a9e0d7505435e16012a48fb062397c627470906bb53bc6629eb6f448f4",
       "executable": false
     },
-    "tests/ui/typed-history-journey.mjs": {
-      "sha256": "dccb8bb99dd0a1eef0ac63ae22b895f0fb4397e9f15313f9e8d2b7518033ec7f",
-      "executable": false
-    },
     "tests/ui/viewport-evidence.mjs": {
       "sha256": "f2c3ab640af39a30afcd540520bf1584bd7f4bdcf1a2216293020413f34b174f",
       "executable": false
@@ -7436,7 +7433,7 @@
       "executable": false
     },
     "tests/work/runtime.mjs": {
-      "sha256": "06ba227b88c0e1d988fc1723d4ab77edc9be38e629d2755547c85f09c9a133a1",
+      "sha256": "5d1ee4eba9e210ea318f42d40e1d4ad0002ed037c5a00771a5cff30fabc69b7b",
       "executable": false
     },
     "tests/work/search-cases.mjs": {
@@ -7444,7 +7441,7 @@
       "executable": false
     },
     "tests/work/sla-policy-cases.mjs": {
-      "sha256": "ab0d10e246f87ddef006bca18cfd7dd00c5057bc12f52390de0628f829d7cf66",
+      "sha256": "03062370bb953c29433bd394dc46dddf310223b8b68dc9ef2a5c81dc9f31dcb9",
       "executable": false
     },
     "tests/work/time-cases.mjs": {
@@ -7464,7 +7461,7 @@
       "executable": false
     },
     "tests/work/worker.ts": {
-      "sha256": "0e2142c7ba6c0abc3f1485942a3b1fd983b92f15d7d0e1f0e0025b49e172fa45",
+      "sha256": "68665cabaa803dfb214b81592813f64539c993b38460d1d7ef5abeb7c0edfc1e",
       "executable": false
     },
     "tsconfig.json": {

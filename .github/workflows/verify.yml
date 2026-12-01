@@ -19,6 +19,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      - run: node .github/scripts/check-test-budget.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec rer check --profile first-party
       - run: node src/base/contract-docs.mjs check

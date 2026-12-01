@@ -506,6 +506,7 @@
           "tests",
           "engineering-agent",
           "scripts/verify.mjs",
+          "test-budget.json",
           "OPERATIONS.json",
           "OPERATIONS.md",
           "package.json",

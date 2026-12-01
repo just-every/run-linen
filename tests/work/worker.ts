@@ -9,7 +9,6 @@ import { Hono } from "hono";
 import {
   registerWorkRoutes,
   restoreAdoptionRecord,
-  businessDue,
   workIntakePort,
 } from "../../src/features/work";
 import type { AppEnv } from "../../src/platform/types";
@@ -204,10 +203,6 @@ app.post("/test/restore", async (c) =>
     ),
   ),
 );
-app.post("/test/calendar", async (c) => {
-  const b = await c.req.json();
-  return c.json({ due: businessDue(b.start, b.minutes, b.calendar) });
-});
 app.post("/test/intake-port", async (c) => {
   const b = await c.req.json();
   const ctx = { env: c.env, principal: c.get("principal") };

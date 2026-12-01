@@ -154,7 +154,7 @@ async function holidayCalendarChecks(workspaceApi, db) {
   const bind = (name, position, priority, calendarId) => api('/sla-policies', { name, position, priority, calendarId, firstResponseMinutes: 45, nextResponseMinutes: 30, resolutionMinutes: 60 });
   check(await bind('Catalog only P1', 1, 'P1', catalog.id), 201);
   check(await bind('Catalog and listed P3', 2, 'P3', combined.id), 201);
-  check(await bind('Listed only P4', 3, 'P4', listed.id), 201);
+  check(await bind('Listed only P4', 5, 'P4', listed.id), 201);
   async function due(key, priority, openedAt) {
     const work = check(await api('/work', { title: `Calendar ${key}`, body: 'The floor printer is offline.', deduplicationKey: `sla-cal-${key}` }, employee), 201);
     // Test time fixture: the ticket was opened at the given instant.
@@ -179,6 +179,17 @@ async function holidayCalendarChecks(workspaceApi, db) {
     'DESK-004 owner-listed dates add to the federal catalog: Friday (catalog) and Monday (listed) are both skipped, the target lands Tuesday 9:30 am');
   assert.deepEqual(await due('listed', 'P4', '2026-07-02T20:30:00.000Z'), ['Listed only P4', '2026-07-03T13:15:00.000Z', '2026-07-03T13:30:00.000Z'],
     'DESK-004 without the catalog only the listed date applies: the observed Friday 3 July is a working day');
+
+  // Friday 30 October, 4 pm EDT: one working hour remains before the clocks go back.
+  const openedAt = '2026-10-30T20:00:00.000Z';
+  for (const { priority, position, name, holidays, dueAt } of [
+    { priority: 'P2', position: 3, name: 'DST weekend', holidays: [], dueAt: '2026-11-02T15:00:00.000Z' },
+    { priority: 'P4', position: 4, name: 'DST weekend and office closure', holidays: ['2026-11-02'], dueAt: '2026-11-03T15:00:00.000Z' },
+  ]) {
+    const calendar = check(await api('/calendars', { ...office, name, holidays, holidayCatalog: null }), 201);
+    check(await api('/sla-policies', { name, position, priority, calendarId: calendar.id, firstResponseMinutes: 120, nextResponseMinutes: 30, resolutionMinutes: 120 }), 201);
+    assert.deepEqual(await due(name, priority, openedAt), [name, dueAt, dueAt]);
+  }
 }
 
 /** DESK-004 points 3 and 6: first-match binding on category and priority together, a priority change rebinding from the opening, and resolution met by closing. */
