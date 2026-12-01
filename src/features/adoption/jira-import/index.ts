@@ -1,6 +1,7 @@
 import type { Hono } from 'hono';
+import { readD1ImportJob } from '../../../modules/import-kit/src/d1/index';
 import type { AppEnv } from '../../../platform/types';
-import { requestContext } from '../freshservice-import/context';
+import { jobContext, requestContext } from '../freshservice-import/context';
 import { registerSavedTicketImportRoutes } from '../saved-ticket-import';
 import { parseJira } from './format';
 import { jiraMapping, MAPPING_VERSION } from './mapping';
@@ -30,9 +31,25 @@ export function registerJiraImportRoutes(parent: Hono<AppEnv>) {
     const guard = context.authorization.predicate('read', context.destination);
     const jobs = await c.env.DB.prepare(`SELECT id,state,checkpoint,total FROM ik_jobs
       WHERE destination=? AND principal_id=? AND namespace LIKE 'jira:%' AND (${guard.sql})
-      ORDER BY rowid DESC LIMIT 100`)
+      ORDER BY state IN ('queued','applying') DESC, rowid DESC LIMIT 100`)
       .bind(context.destination, context.authorization.principalId, ...guard.params ?? []).all();
     c.header('Cache-Control', 'private, no-store');
     return c.json({ jobs: jobs.results });
+  });
+  parent.get(`${base}/:id/tickets`, async c => {
+    c.header('Cache-Control', 'private, no-store');
+    const id = c.req.param('id');
+    const context = await jobContext(c, id, 'jira');
+    await readD1ImportJob(id, { ...context, mappingVersion: MAPPING_VERSION });
+    const guard = context.authorization.predicate('read', context.destination);
+    const tickets = await c.env.DB.prepare(`SELECT w.id, json_extract(w.context_json,'$.sourceIssueKey') AS issueKey
+      FROM ik_d1_entries e JOIN ik_provenance p ON p.job_id=e.owner_job_id AND p.source_identity=e.source_identity
+        AND p.target_kind='work' AND p.reversed=0
+      JOIN work_records w ON w.workspace_id=p.destination AND w.id=p.target_id
+      WHERE e.job_id=? AND w.workspace_id=? AND json_extract(w.context_json,'$.importedFrom')='jira'
+        AND (${guard.sql})
+      ORDER BY e.ordinal`)
+      .bind(id, context.destination, ...guard.params ?? []).all<{ id: string; issueKey: string }>();
+    return c.json({ tickets: tickets.results });
   });
 }

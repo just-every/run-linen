@@ -42,11 +42,19 @@ export async function jiraImportChecks({ ok, request, owner, employee, foreign, 
   assert.deepEqual((await ok(base, 'GET', undefined, owner)).jobs, [{ id: job.id, state: 'applying', checkpoint: 1, total: 2 }]);
   assert.deepEqual((await ok(base, 'GET', undefined, foreign)).jobs, []);
   assert.equal((await request(`${base}/${job.id}/resume`, 'POST', {}, foreign)).status, 404);
+  assert.equal((await request(`${base}/${job.id}/tickets`, 'GET', undefined, foreign)).status, 404);
   const completed = await ok(`${base}/${job.id}/resume`, 'POST', {}, owner);
   assert.equal(completed.state, 'completed');
   assert.equal(completed.checkpoint, 2);
   assert.deepEqual(await ok(`${base}/${job.id}/resume`, 'POST', {}, owner), completed);
   assert.equal((await ok(base, 'POST', create, owner, 201)).id, job.id);
+  const importedTickets = await ok(`${base}/${job.id}/tickets`, 'GET', undefined, owner);
+  assert.deepEqual(importedTickets.tickets, Object.entries(ids).map(([issueKey, id]) => ({ issueKey, id })));
+  const replay = await ok(base, 'POST', { ...create, operationKey: 'jira-fixture-replay' }, owner, 201);
+  assert.notEqual(replay.id, job.id);
+  await ok(`${base}/${replay.id}/resume`, 'POST', {}, owner);
+  assert.equal((await ok(`${base}/${replay.id}/resume`, 'POST', {}, owner)).state, 'completed');
+  assert.deepEqual(await ok(`${base}/${replay.id}/tickets`, 'GET', undefined, owner), importedTickets);
 
   const ticket = await ok(`/work/${ids['HELP-41']}`, 'GET', undefined, owner);
   const second = await ok(`/work/${ids['HELP-42']}`, 'GET', undefined, owner);
@@ -73,6 +81,7 @@ export async function jiraImportChecks({ ok, request, owner, employee, foreign, 
     assert.equal((await request(`/work/${ids['HELP-41']}`, 'GET', undefined, unauthorized)).status, 404);
     assert.equal((await request(`/work/${ids['HELP-41']}/activity`, 'GET', undefined, unauthorized)).status, 404);
     assert.ok([403, 404].includes((await request(`${base}/${job.id}/artifacts/1`, 'GET', undefined, unauthorized)).status));
+    assert.ok([403, 404].includes((await request(`${base}/${job.id}/tickets`, 'GET', undefined, unauthorized)).status));
   }
 
   const db = await h.db();

@@ -25,7 +25,10 @@ export async function jiraImportJourney({ page, base }) {
   await importer.getByRole('heading', { name: 'Unfinished Jira imports' }).waitFor();
   await importer.getByRole('button', { name: 'Resume Jira import' }).click();
   await importer.getByText('Jira import completed · 2 of 2 issues processed').waitFor();
-  await importer.getByRole('link', { name: 'Jira issue 10401' }).click();
+  await importer.getByRole('link', { name: 'HELP-41', exact: true }).waitFor();
+  await page.reload();
+  await importer.getByRole('button', { name: 'View last completed Jira import' }).click();
+  await importer.getByRole('link', { name: 'HELP-41', exact: true }).click();
   await page.getByText('Jira HELP-41', { exact: true }).waitFor();
   await page.getByText('Imported Jira history is paused.', { exact: true }).waitFor();
   const history = page.getByRole('list', { name: 'Ticket activity' });

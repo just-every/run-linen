@@ -109,8 +109,10 @@ omitted comment counts, diagnostics, per-issue omissions and native target IDs.
 POST the same input, `reviewedFingerprint`, `acceptOmissions:true` and an
 `operationKey` to `/api/v1/adoption/jira-imports` to create the job. GET that
 path lists up to 100 jobs belonging to the current importing owner and
-workspace. POST `/:id/apply` or `/:id/resume` to advance one durable issue
-checkpoint. GET `/:id` reads progress. `/:id/history`, `/:id/artifacts` and
+workspace, with unfinished jobs first. POST `/:id/apply` or `/:id/resume` to
+advance one durable issue checkpoint. GET `/:id` reads progress, and
+`/:id/tickets` lists available imported tickets by original issue key.
+`/:id/history`, `/:id/artifacts` and
 `/:id/artifacts/:ordinal` expose job provenance and retained originals to the
 importing owner. `/:id/undo` and `/:id/rollback` keep the saved-import engine's
 conflict protection for later native edits. Related erasure removes retained

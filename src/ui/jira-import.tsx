@@ -15,7 +15,7 @@ interface Review {
   records: { sourceId: string; targets: { id: string }[]; omissions: Omission[] }[];
 }
 interface Job { id: string; state: string; checkpoint: number; total: number }
-interface ImportedRecord { sourceId: string; targetId: string; targetKind: string; reversed: boolean }
+interface ImportedTicket { id: string; issueKey: string }
 
 async function savedFile(file: File) {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -29,7 +29,7 @@ export function JiraImport() {
   const jobs = useRemote<{ jobs: Job[] }>(base);
   const [review, setReview] = useState<{ input: Input; report: Review; operationKey: string }>();
   const [active, setActive] = useState<Job>();
-  const applied = useRemote<{ records: ImportedRecord[] }>(active?.state === 'completed' && !review ? `${base}/${active.id}/history` : null);
+  const applied = useRemote<{ tickets: ImportedTicket[] }>(active?.state === 'completed' ? `${base}/${active.id}/tickets` : null);
   const [busy, setBusy] = useState(false);
   const [fileError, setFileError] = useState<unknown>(null);
   const [accepted, setAccepted] = useState(false);
@@ -92,14 +92,13 @@ export function JiraImport() {
   }
 
   const report = review?.report;
-  const tickets = report
-    ? report.records.flatMap(record => record.targets.map(target => ({ id: target.id, label: report.issueKeys[record.sourceId] })))
-    : applied.data?.records.filter(record => record.targetKind === 'work' && !record.reversed)
-      .map(record => ({ id: record.targetId, label: `Jira issue ${record.sourceId}` })) ?? [];
+  const jobsToShow = jobs.data?.jobs.filter(job => job.id !== active?.id) ?? [];
+  const unfinished = jobsToShow.filter(job => ['queued','applying'].includes(job.state));
+  const lastCompleted = jobsToShow.find(job => job.state === 'completed');
   return <section className="history" aria-labelledby="jira-import-title">
     <h2 id="jira-import-title">Import Jira Service Management history</h2>
     <form className="inline-form" onSubmit={preview} onChange={clearReview}>
-      <p>Add saved Jira Cloud issue or issue-search JSON and any saved JSM comment pages. Use the same site slug each time so Linen can recognise tickets it has already seen.</p>
+      <p>Add saved Jira Cloud issue or issue-search JSON and any saved JSM comment pages. Use your Jira Cloud subdomain as the site slug.</p>
       <label>Jira site slug<input name="account" required pattern="[a-z0-9][a-z0-9\-]{0,79}" placeholder="your-company" disabled={busy} /></label>
       <label>Saved Jira JSON files<input name="files" type="file" accept=".json,application/json" multiple required disabled={busy} /></label>
       <button className="action secondary" disabled={busy}>Preview Jira import</button>
@@ -128,17 +127,20 @@ export function JiraImport() {
     </section>}
     {active && <p role="status">Jira import {active.state} · {active.checkpoint} of {active.total} issues processed</p>}
     <ErrorNotice error={applied.error} retry={applied.refresh} />
-    {active?.state === 'completed' && tickets.length > 0 && <ul aria-label="Imported Jira tickets">
-      {tickets.map(ticket => <li key={ticket.id}><a href={`#/work/${ticket.id}`}>{ticket.label}</a></li>)}
+    {active?.state === 'completed' && Boolean(applied.data?.tickets.length) && <ul aria-label="Imported Jira tickets">
+      {applied.data?.tickets.map(ticket => <li key={ticket.id}><a href={`#/work/${ticket.id}`}>{ticket.issueKey}</a></li>)}
     </ul>}
     {active && ['queued','applying'].includes(active.state) && <button className="action secondary" disabled={busy} onClick={() => apply(active)}>Resume Jira import</button>}
     <ErrorNotice error={jobs.error} retry={jobs.refresh} />
-    {jobs.data?.jobs.some(job => job.id !== active?.id && ['queued','applying'].includes(job.state)) && <section>
+    {unfinished.length > 0 && <section>
       <h3>Unfinished Jira imports</h3>
-      {jobs.data.jobs.filter(job => job.id !== active?.id && ['queued','applying'].includes(job.state)).map(job =>
+      {unfinished.map(job =>
         <p key={job.id}>{job.checkpoint} of {job.total} issues processed · <button className="action secondary" disabled={busy}
           onClick={() => { clearReview(); void apply(job); }}>Resume Jira import</button></p>)}
     </section>}
+    {lastCompleted && !active && !report && <button className="action secondary" disabled={busy} onClick={() => setActive(lastCompleted)}>
+      View last completed Jira import
+    </button>}
     {!report && !active && <Notice>Preview checks your files without saving them. Import saves tickets as paused history for workspace owners.</Notice>}
   </section>;
 }

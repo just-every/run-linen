@@ -632,7 +632,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "5f7d91d357f19c79c473249173022e10454a04a60d5f1848fa0f4d98a06c2594",
+      "sha256": "735e8bc0a9ae1640a6e13158b4e6bae71bc99236cb5ceea113278850679f1c3f",
       "executable": false
     },
     "CLAUDE.md": {
@@ -728,7 +728,7 @@
       "executable": false
     },
     "docs/JIRA-MIGRATION.md": {
-      "sha256": "b010bf00be90e93d69baab7398e8a83bf226fc1a4e0a1ad00597e9c1cb9dcf7f",
+      "sha256": "ead99e49a568575f1bb8993a21c30a8b5b839512c187aa34a4085b6a6fc53a8e",
       "executable": false
     },
     "docs/joining-moving-leaving.md": {
@@ -1316,7 +1316,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "70d685a990dd477e589ec1fd18a53aee57fc4c8df62e07fc9cea68b26f5fbbd8",
+      "sha256": "5f58409fb9587a523def1b6bac6c984050e0153dad2738378b92713b6ddff0df",
       "executable": false
     },
     "packaging.json": {
@@ -1584,7 +1584,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "9b4b7fff89172caac1b67d7e0fc87d2d7e44cbb1d70f0b8aa63641aa1696fcdb",
+      "sha256": "7dcb311526d57d101df2e4fdaedbd42062c34e81beb2d6b8dd49484e018637ea",
       "executable": false
     },
     "rer-project.json": {
@@ -1804,7 +1804,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "f0902215e47af77741f920b2be488e45c298fe00399df6389de70af46e2f7a92",
+      "sha256": "1c8a48facf0a067da309b34ce744b518a44705e9b7403e090d1aef4bbf6375d7",
       "executable": false
     },
     "src/application.ts": {
@@ -1948,7 +1948,7 @@
       "executable": false
     },
     "src/features/adoption/API.md": {
-      "sha256": "80d9ba6bb35494486f4b73cf56b061be746cd37e9bab3d44437399a6c1393452",
+      "sha256": "be54b34c2cca8214a0ea2c97ca0203c6c0a94f6c0c731883df7983c9f8dab299",
       "executable": false
     },
     "src/features/adoption/archive-content/application.ts": {
@@ -2144,7 +2144,7 @@
       "executable": false
     },
     "src/features/adoption/jira-import/index.ts": {
-      "sha256": "53fb42f75e13ca8690d6d86a42455150c1e5a23014b9dbba28adef53670403b5",
+      "sha256": "d1ca4105657bfead42772538ec3d78adc493679dcfcb2cf65fb7d17b6805d4f8",
       "executable": false
     },
     "src/features/adoption/jira-import/mapping.ts": {
@@ -6148,7 +6148,7 @@
       "executable": false
     },
     "src/ui/jira-import.tsx": {
-      "sha256": "bfb145974567b424a88e9b944d5c90e7e9e9bf26d0d9a404a2cc3bf874339daa",
+      "sha256": "13ec9bfdb69fea911a6f4cd0c912356bd60b1f77857bb148b97e2e4be6f6894f",
       "executable": false
     },
     "src/ui/knowledge-drafts.tsx": {
@@ -6596,7 +6596,7 @@
       "executable": false
     },
     "tests/adoption/jira-import-cases.mjs": {
-      "sha256": "e1ee7a21f8f69d8ee33c91291f7474ec6813648e795cf4fe5adf8e29d488d2ee",
+      "sha256": "fd29abe2d6c3dbd57bd7b65695af6b6d48609122154911a529b49886862a712c",
       "executable": false
     },
     "tests/adoption/knowledge-draft-cases.mjs": {
@@ -6808,7 +6808,11 @@
       "executable": false
     },
     "tests/platform/base-auth-runtime.mjs": {
-      "sha256": "b4f885920c12ddcffeb8ce2129196e3e9a239229944423d32422c9ef2fbf302f",
+      "sha256": "67e543ffed556aaf22103e2abc85398f0af96e7c3b2abc4bccc253ab7496f5e2",
+      "executable": false
+    },
+    "tests/platform/base-auth-server.mjs": {
+      "sha256": "726dc219e8de6beea016245137183722d9003304732e01ba1904cf8e9384aa65",
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
@@ -7104,7 +7108,7 @@
       "executable": false
     },
     "tests/ui/jira-import-journey.mjs": {
-      "sha256": "4840551d22577743746479db357840e5310da2904cd74eae100f6f6eedd41c1d",
+      "sha256": "e6ccaf2bc6cacffaac79ac444dca352445581dd2a796b5092c621b834274e134",
       "executable": false
     },
     "tests/ui/knowledge-draft-journey.mjs": {
