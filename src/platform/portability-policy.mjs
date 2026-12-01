@@ -1,5 +1,6 @@
 import { prepareArchiveIdentityProjection } from '../features/history/archive-identities.mjs';
 import { historyExportRow,validateHistoryStaged } from '../features/history/portability.mjs';
+import { validateKnowledgeAttachmentArchive } from './knowledge-attachment-portability.mjs';
 // Retain accounts, memberships, all domain history, Freshservice custody and R2
 // bytes. An archive is data custody, never permission to resume remote effects.
 export const portabilityPolicy={
@@ -13,7 +14,8 @@ export const portabilityPolicy={
  // Keep the existing archive secret inventory compatible with pre-MCP archives.
  // Export removes the hash below; staged validation refuses any active/hash-bearing
  // credential before native restore can write objects or records.
- async validateStaged({db,tables,projectArchiveRow}){
+ async validateStaged({db,tables,projectArchiveRow,manifest}){
+  if(!await validateKnowledgeAttachmentArchive({db,tables,manifest}))return false;
   if(!await validateHistoryStaged(db,tables,projectArchiveRow))return false;
   const rest=tables.rest_credentials;
   if(rest && await db.prepare(`SELECT 1 FROM "${rest.replaceAll('"','""')}" WHERE secret_hash IS NOT NULL OR state<>'revoked' LIMIT 1`).first())return false;

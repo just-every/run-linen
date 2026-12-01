@@ -156,6 +156,7 @@ try{
   env.DB.prepare("INSERT INTO work_knowledge_attachments VALUES('workspace','retained-article',?,?,?,?)").bind(retainedKnowledge.id,retainedKnowledge.name,retainedKnowledge.size,retainedKnowledge.created_at),
  ]);
  await env.ATTACHMENTS.put('workspace/knowledge/retained-article/retained-article-file','Reviewed network guide');
+ await env.ATTACHMENTS.put('workspace/knowledge/retained-article/erased-article-file','Erased guide still queued for cleanup');
  const erasedArchivePerson='synthetic-linen-13001',erasedArchiveEvent='synthetic-linen-13002';
  const originalArchiveHistory={schema:'linen.history',version:1,action:'work.assigned',record:{kind:'ticket',id:'work'},actor:{kind:'person',id:erasedArchivePerson,name:'synthetic-linen-13003'},subjects:[],protection:'normal',changes:[{field:'assigneeId',before:erasedArchivePerson,after:'owner'}]};
  const redactedArchiveHistory={...originalArchiveHistory,actor:{kind:'person',id:'[erased]',name:'Erased person'},changes:[{field:'assigneeId',before:{redacted:'erasure',person:true},after:'owner'}],redacted:'erasure',redactedAt:stamp};
@@ -180,6 +181,12 @@ try{
  await seedSoftwareLicensing(env,stamp);
  await close()
  await run(['exec','rer','export','--output',archive])
+ for await(const record of fileRecords(archive)) {
+  if(record.kind!=='manifest')continue;
+  assert.ok(record.objects.some(object=>object.key==='workspace/knowledge/retained-article/retained-article-file'));
+  assert.ok(!record.objects.some(object=>object.key==='workspace/knowledge/retained-article/erased-article-file'));
+  break;
+ }
  const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[];
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){

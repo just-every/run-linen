@@ -1788,7 +1788,7 @@
       "executable": false
     },
     "scripts/installer/transfer.mjs": {
-      "sha256": "3c606ba48d126176b9f700df7a712111d15accfb121882eb5c682d190692db78",
+      "sha256": "32f0c97238d4fb7da930b049ecedf5f79caeb23449eb64b99b4ef219d031810e",
       "executable": false
     },
     "scripts/installer/ui/background.svg": {
@@ -5651,6 +5651,10 @@
       "sha256": "91b6c5a589cf5e2216ae36ff38a3217203080f2f2a498928791a5a66b6dbc3ae",
       "executable": false
     },
+    "src/platform/knowledge-attachment-portability.mjs": {
+      "sha256": "28426de563c3ab33db976f14991b228722f94e84b3d98405b255dbf8584d3930",
+      "executable": false
+    },
     "src/platform/limits.ts": {
       "sha256": "e972cd3e6058990a4d138b8204330370a0f12f850831c3a4797eba7f00fcfd29",
       "executable": false
@@ -5664,7 +5668,7 @@
       "executable": false
     },
     "src/platform/portability-policy.mjs": {
-      "sha256": "ea0539e24b8acdf62c0e8ab8f79e1731071b8b37c3753014c6538a9692b25c7f",
+      "sha256": "09dfb1322e471ba9271cf7380cac16eee0cc56497a7b51ba6767246782a45170",
       "executable": false
     },
     "src/platform/privacy.ts": {
@@ -6784,7 +6788,7 @@
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
-      "sha256": "cfa1b10d6f62e9335deb2ef3650033a96e470a162049beb733fb62406be93247",
+      "sha256": "5f166727b154beada660aace7b603ab60b66dd8a79e4d4bb48a246a9bf050032",
       "executable": false
     },
     "tests/platform/config-runtime.mjs": {
