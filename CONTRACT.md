@@ -1457,7 +1457,7 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 4. A line has at most one open (raised or ordered) request.
 5. A request not yet sent to its buyer is labelled "raised in Linen, not sent". A Purse attempt without a confirmed outcome shows that confirmation is pending.
 6. The owner or operator records the order placed with the buyer and its reference, cancels it with a reason, or receives the ordered quantity, which adds it to the count; every movement is kept with its evidence.
-7. With Purse configured, reaching the threshold automatically sends a draft with the reorder quantity and USD estimate. Lose Purse's response after it creates the draft, retry the same purchase request, and reopen the stock page to see the original Purse draft reference. Verify that Purse created just one draft.
+7. With Purse configured, reaching the threshold automatically sends a draft with the reorder quantity and USD estimate. Lose Purse's response after it creates the draft, retry the same purchase request, and reopen the stock page to see the original Purse draft reference. Verify that Purse created just one draft. While delivery is in progress, another send or manual decision cannot take over the request.
 
 #### ASSET-006 — Software license management and compliance
 

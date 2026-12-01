@@ -790,6 +790,12 @@
       "name": "0921_stock_purse.sql",
       "sha256": "419c7e9ac39ac56146447407709cac14370e37af391b35afb52a2e9026908cc5",
       "sql": "CREATE TABLE work_stock_purse_connection (\n  workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id),\n  generation TEXT NOT NULL,\n  origin TEXT NOT NULL,\n  config_json TEXT NOT NULL,\n  secret_ciphertext TEXT NOT NULL\n);\n\nALTER TABLE work_stock_purchases ADD COLUMN purse_generation TEXT;\nALTER TABLE work_stock_purchases ADD COLUMN purse_body TEXT;\nALTER TABLE work_stock_purchases ADD COLUMN purse_reference TEXT;\nALTER TABLE work_stock_purchases ADD COLUMN purse_attempts INTEGER NOT NULL DEFAULT 0;\nALTER TABLE work_stock_purchases ADD COLUMN purse_rejected INTEGER NOT NULL DEFAULT 0;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0922_stock_purse_dispatch.sql",
+      "sha256": "a6f72ef41a75f97710cdbb8c690344f0f7dd72affb2a2879211769fa5c27c7f0",
+      "sql": "ALTER TABLE work_stock_purchases ADD COLUMN purse_dispatch_until TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

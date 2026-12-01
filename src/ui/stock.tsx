@@ -91,6 +91,7 @@ function PurchaseRequest({ line, purchase, purseConfigured, onChanged }: { line:
       path={`/stock-purchases/${purchase.id}/send`} submit={purchase.purse_unconfirmed ? "Retry delivery" : "Send draft"} fields={[]}
       savedNotice="Purse delivery status updated." onSaved={onChanged} />}
     {raised && <ActionForm title="Record the order" path={`/stock-purchases/${purchase.id}/order`} submit="Record order" onSaved={onChanged}
+      explanation={purchase.purse_unconfirmed ? "Check Purse for the draft before placing a separate order." : undefined}
       fields={[{ name: "orderReference", label: `${purchase.buyer} order reference`, required: true }]} />}
     {purchase.state === "ordered" && <ActionForm title="Receive into stock" path={`/stock-purchases/${purchase.id}/receive`} submit="Receive" onSaved={onChanged}
       fields={[{ name: "evidence", label: "Receipt evidence", type: "textarea", required: true }]} />}

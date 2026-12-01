@@ -80,7 +80,7 @@ export async function allocateStock(ctx: WorkContext, lineId: string, input: Rec
       await sendStockPurchase(ctx, purchaseRaised, true);
     } catch (error) {
       // Delivery can be retried on the purchase. The allocation is already committed.
-      if (!(error instanceof ApiError)) throw error;
+      if (!(error instanceof ApiError)) console.error("Purse delivery did not finish after a stock allocation");
     }
   }
   return { movementId, purchaseRaised, line: await readStockLine(ctx, lineId) };

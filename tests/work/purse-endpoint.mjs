@@ -27,6 +27,7 @@ export async function startPurseEndpoint({ actual = false, loseFirst = false } =
   const path = '/api/purse/integration/requests';
   const drafts = new Map(), attempts = [], errors = [];
   let drop = loseFirst, reject = false;
+  let pause;
   const server = createServer(async (req, res) => {
     try {
       assert.equal(req.method, 'POST');
@@ -66,6 +67,12 @@ export async function startPurseEndpoint({ actual = false, loseFirst = false } =
         drafts.set(key, { draft: result.request, body });
       }
       attempts.push({ key, body, ...result });
+      if (pause) {
+        const current = pause;
+        pause = undefined;
+        current.arrived();
+        await current.resume;
+      }
       if (drop) {
         drop = false;
         req.socket.destroy();
@@ -84,6 +91,12 @@ export async function startPurseEndpoint({ actual = false, loseFirst = false } =
     location, attempts, drafts, errors, actual: Boolean(upstream),
     dropNextResponse() { drop = true; },
     rejectNextRequest() { reject = true; },
+    pauseNextResponse() {
+      let resume, arrived;
+      const received = new Promise(resolve => { arrived = resolve; });
+      pause = { arrived, resume: new Promise(resolve => { resume = resolve; }) };
+      return { received, resume };
+    },
     close: () => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())),
   };
 }

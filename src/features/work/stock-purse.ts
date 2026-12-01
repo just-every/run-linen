@@ -100,7 +100,9 @@ export function purseDraftBody(connection: PurseConnection, purchase: {
 export async function purseDraftSender(env: Env, connection: PurseConnection) {
   const origin = purseOrigin(env, connection.origin);
   const endpoint = origin + "/api/purse/integration/requests";
-  const token = await decryptSecret(env.ENCRYPTION_KEY, connection.secret_ciphertext);
+  const token = await decryptSecret(env.ENCRYPTION_KEY, connection.secret_ciphertext).catch(() => {
+    throw new ApiError(503, "purse_credentials_unavailable", "The connection could not be opened. Ask an owner to check the Purse connection.");
+  });
   return async (purchaseId: string, body: string, estimateCents: number) => {
     try {
       const response = await request(endpoint, {

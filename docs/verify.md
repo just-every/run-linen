@@ -562,4 +562,8 @@ token through the private environment as `LINEN_TEST_PURSE_TOKEN` and set
 `LINEN_TEST_PURSE_TERMS`. Run `node tests/work/runtime.mjs` in Linen.
 The loopback proxy drops a successful Purse response and verifies that Purse
 returns the original draft on replay. The test creates two drafts in the
-disposable installation. Omit `LINEN_TEST_PURSE_ORIGIN` for the HTTP fixture run.
+disposable installation. Omit `LINEN_TEST_PURSE_ORIGIN` for the HTTP fixture run,
+which also checks concurrent dispatch, manual takeover, refused and uncertain
+responses, and an unreadable connection. The native archive journey checks
+that purchase fields survive export and restore and that the restored
+installation requires a new Purse connection.

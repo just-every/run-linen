@@ -324,7 +324,7 @@ try {
   await assetAuditChecks(api, person.value.id);
   await assetStockChecks(api, person.value.id);
   await db.exec(`INSERT INTO workspaces VALUES('purse-other-company','Purse test workspace','2026-01-01'); INSERT INTO memberships VALUES('purse-other-company','owner','["owner"]',1)`);
-  await purseStockChecks(api, person.value.id);
+  await purseStockChecks(api, person.value.id, db);
   await assetContractChecks(api,db);
   await assetFinancialChecks(api,(path,headers={})=>mf.dispatchFetch(`http://localhost${path}`,{headers}));
   const lifecycle = {
