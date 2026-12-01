@@ -67,7 +67,8 @@ export async function joinerDeliveryJourney(page, api, personId, out) {
     const receipt = await action(it, "Record a custody change", {
       command: "receive", evidence: "New hire confirmed physical possession",
     }, `/assets/${laptop.id}/commands`);
-    await it.getByText(receipt.custodyEventId, { exact: true }).waitFor();
+    await it.getByRole("status").filter({ hasText: "Custody event recorded:" })
+      .getByText(receipt.custodyEventId, { exact: true }).waitFor();
     await it.reload();
     const custodyHistory = it.getByText("Serial-level custody history", { exact: true });
     await custodyHistory.click();

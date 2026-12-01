@@ -7076,7 +7076,7 @@
       "executable": false
     },
     "tests/ui/joiner-delivery-journey.mjs": {
-      "sha256": "c06dca16c3064c0ca3e9b308b0af2a2742b7ce18a15cfd9b55c48d70aac193df",
+      "sha256": "c15e80486efc804af307dbb3babfc29e1c7fb2303f25c695f01f781826455541",
       "executable": false
     },
     "tests/ui/knowledge-draft-journey.mjs": {
