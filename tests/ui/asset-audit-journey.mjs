@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { action, fields } from './connected-helpers.mjs';
-import { startPurseEndpoint } from '../work/purse-endpoint.mjs';
+import { startPurseEndpoint } from '../work/asset-custody-cases.mjs';
 // ASSET-010: audit a stock room at phone and desktop width; 18 of 20 expected devices scanned, two missing open follow-ups.
 export async function assetAuditJourney({page,api,base,out}) {
   for (const [width,location] of [[390,'Denver stock room'],[1440,'Denver IT closet']]) {

@@ -88,7 +88,7 @@ try {
     if (!ready) throw Error("Isolated worker did not become ready");
   }
   await new Promise((yes, no) => {
-    const child = spawn(process.execPath, [process.argv[2] || "tests/ui/browser.mjs"], {
+    const child = spawn(process.execPath, [process.argv[2] || "tests/ui/browser.mjs", ...process.argv.slice(3)], {
       cwd: root,
       stdio: "inherit",
       // The browser driver uses the real account home even when RER runs in an isolated home.

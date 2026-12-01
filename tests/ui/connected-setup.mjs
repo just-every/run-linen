@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { action, fields, createConnection, local } from './connected-helpers.mjs';
 import { captureJourney } from './viewport-evidence.mjs';
+
 export async function connectedSetup({page,api,base,out,fixture}) {
   await page.goto(base+'/app#/members');
   const employee=await action(page,'Add a workspace member',{name:'Avery Colleague',email:'avery@example.test',password:'synthetic-Connected-browser-2026',roles:['employee']},'/members','Save',201);
@@ -87,4 +88,30 @@ export async function nativeGrantPair({page,api,base,employee,actor,probe,catalo
   await page.getByRole('button',{name:'Issue these two permissions'}).click();
   await page.waitForFunction(()=>[...document.querySelectorAll('p')].filter(e=>e.textContent.includes('Recorded · exact reviewed scope')).length===2);
   const pair=(await api('/grants')).filter(g=>g.principal_id===actor.id&&g.target===catalog.target);assert.equal(pair.length,2);return pair;
+}
+
+export async function scimJourney({ page, base }) {
+  await page.goto(base + '/app#/members')
+  const disclosure = page.getByText('SCIM provisioning', { exact: true })
+  await disclosure.click()
+  const allowAgents = page.getByRole('checkbox', { name: 'Allow agent provisioning' })
+  assert.equal(await allowAgents.isChecked(), false)
+  await allowAgents.check()
+  await page.getByRole('button', { name: 'Create SCIM credential' }).click()
+  await page.getByLabel('SCIM bearer credential').waitFor()
+  const response = await page.evaluate(async () => {
+    const url = document.querySelector('input[readonly][value*="/api/scim/v2/"]').value
+    const secret = [...document.querySelectorAll('label')].find(label => label.textContent === 'SCIM bearer credential').control.value
+    const result = await fetch(url + '/Users', { headers: { Authorization: 'Bearer ' + secret } })
+    return { status: result.status, body: await result.json() }
+  })
+  assert.equal(response.status, 200)
+  assert.deepEqual(response.body.Resources, [])
+  const revoke = page.getByRole('button', { name: 'Revoke SCIM credential' })
+  await revoke.waitFor()
+  await disclosure.click()
+  await disclosure.click()
+  assert.equal(await page.getByLabel('SCIM bearer credential').count(), 0)
+  await revoke.click()
+  await page.getByRole('button', { name: 'Create SCIM credential' }).waitFor()
 }

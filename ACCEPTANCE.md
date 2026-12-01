@@ -1034,7 +1034,7 @@ Core · target · **partial** · Rules D-2
 2. See the answer in the CSAT report with the response-rate denominator.
 3. Close two eligible portal requests and let only the requester respond once per request, with an optional comment. The scoped report shows one response from two invitations by both the group and the assignee recorded at resolution.
 
-**Evidence.** `tests/ui/satisfaction-browser.mjs` exercises requester-only feedback, duplicate refusal, and the group and agent denominator. `tests/adoption/satisfaction-cases.mjs` covers company isolation, audited reads, transfer history and erasure. `tests/platform/base-auth-transfer.mjs` checks native recovery of the survey row.
+**Evidence.** `tests/ui/reporting-browser.mjs` exercises requester-only feedback, duplicate refusal, and the group and agent denominator. `tests/adoption/history-cases.mjs` covers company isolation, audited reads, transfer history and erasure. `tests/platform/base-auth-transfer.mjs` checks native recovery of the survey row.
 **Gap.** Invitations cover newly filed normal portal requests outside HR. Earlier records lack a verified intake channel. Workspace transfers retain survey records as import history. Slack and other intake-channel delivery and responses remain open.
 
 #### DESK-010 — Custom fields, forms and statuses
@@ -1456,7 +1456,7 @@ Core · target · **partial**
 2. Revoke one member from the review and see the readback.
 3. Export the completed review with timestamps and reviewers.
 
-**Evidence.** `src/features/work/access-review-schedule.ts`, `src/ui/access-reviews.tsx`, `tests/execution/access-review-cases.mjs` via `tests/execution/runtime.mjs`, `tests/adoption/runtime.mjs`, `tests/platform/base-auth-transfer.mjs`
+**Evidence.** `src/features/work/access-review-schedule.ts`, `src/ui/access-reviews.tsx`, `tests/execution/graph-license-cases.mjs` via `tests/execution/runtime.mjs`, `tests/adoption/runtime.mjs`, `tests/platform/base-auth-transfer.mjs`
 **Gap.** Quarterly app-owner certification and removal review for Linen-recorded group and license access. Local assignment-group fixtures cover scoped reviewer decisions, separate removal authority and independent readback tied to the review operation. The JSON audit export carries timestamps and reviewer. Installation restore retains inactive schedules and read-only reviews. Workspace import retains review rows in import history. Live GitHub, manager reviews, a signed export and delivery to Evidence remain open.
 
 #### ACCESS-010 — On-premises Active Directory (hybrid identity)
@@ -1575,7 +1575,7 @@ Core · target · **partial**
 3. The plan records a tracking number and the delivered state.
 4. The plan flags at T-2 days if delivery is late.
 
-**Evidence.** `tests/ui/joiner-delivery-journey.mjs`, `tests/work/joiner-delivery-cases.mjs`, `tests/adoption/joiner-delivery-cases.mjs`, `tests/ui/custody-journey.mjs`
+**Evidence.** `tests/ui/connected-lifecycle.mjs`, `tests/work/lifecycle-evidence-cases.mjs`, `tests/adoption/asset-contract-cases.mjs`, `tests/ui/custody-journey.mjs`
 **Gap.** Assigned IT records carrier tracking and exceptions and links a receipt recorded in Devices. The plan flags the laptop 48 hours before the start time until a matching custody receipt is linked. Native restore retains the tracking number, exception and receipt relationship. Zero-touch enrollment and logistics partner integration remain unbuilt.
 
 #### LIFE-005 — Leaver revocation everywhere
@@ -1702,7 +1702,7 @@ Core · target · **partial**
 6. The owner or operator records the order placed with the buyer and its reference, cancels it with a reason, or receives the ordered quantity, which adds it to the count; every movement is kept with its evidence.
 7. With Purse configured, reaching the threshold automatically sends a draft with the reorder quantity and USD estimate. Lose Purse's response after it creates the draft, retry the same purchase request, and reopen the stock page to see the original Purse draft reference. Verify that Purse created just one draft. While delivery is in progress, another send or manual decision cannot take over the request.
 
-**Evidence.** `src/features/work/stock.ts`, `src/features/work/stock-purchases.ts`, `src/features/work/stock-purse.ts`, `tests/work/asset-custody-cases.mjs`, `tests/work/stock-purse-cases.mjs`, `tests/ui/asset-audit-journey.mjs`
+**Evidence.** `src/features/work/stock.ts`, `src/features/work/stock-purchases.ts`, `src/features/work/stock-purse.ts`, `tests/work/asset-custody-cases.mjs`, `tests/work/asset-custody-cases.mjs`, `tests/ui/asset-audit-journey.mjs`
 **Gap.** The public routes and stock page cover the existing CDW flow and automatic Purse draft delivery with quantity, USD estimate, identical replay after a lost response, and the returned draft reference. Purse coverage uses a local HTTP fixture and can run against a disposable Purse installation. Live local Purse execution remains unverified. CDW, Apple Business and Dell transmission is unbuilt.
 
 #### ASSET-006 — Software license management and compliance
@@ -1803,7 +1803,7 @@ Core · target · **partial**
 5. The old Mac's return stays an open custody duty after the new one arrives, and the ticket cannot show complete until the old Mac is received and the Jamf wipe reads back.
 6. A loaner past its due date reminds the borrower and the IT owner.
 
-**Evidence.** `src/features/work/requests.ts`, `src/features/work/asset-swaps.ts`, `src/ui/assets.tsx`, `tests/ui/asset-swap-journey.mjs`, `tests/work/bundle-cases.mjs`, `tests/adoption/asset-swap-cases.mjs`
+**Evidence.** `src/features/work/requests.ts`, `src/features/work/asset-swaps.ts`, `src/ui/assets.tsx`, `tests/ui/asset-custody-journey.mjs`, `tests/work/bundle-cases.mjs`, `tests/adoption/asset-contract-cases.mjs`
 **Gap.** A technician records an approved desk pickup from available serial records. The return duty keeps the swap, ticket and bundle open. An attributed workspace-owner write-off with a reason resolves the duty. A physically returned laptop remains held for wipe verification. Workspace archive tests cover receipt and write-off history, isolation and erasure. Counted stock integration, refresh eligibility, remote fulfillment in points 1–5, verified wipe and loaner reminders in point 6 remain open.
 
 ### Incidents and problems
@@ -2226,7 +2226,7 @@ Core · target · **partial** · Rules D-2
 2. Attach a PDF to a scoped article and see an employee outside its audience denied the file.
 3. Create an article from the troubleshooting template with its sections pre-filled.
 
-**Evidence.** Acceptance 2. `tests/ui/knowledge-attachment-journey.mjs` via the Configuration browser group proves an editor uploads a PDF on the Knowledge page, an employee downloads the original bytes, the same URL returns 404 after the article audience changes, and the editor retains access. `tests/adoption/knowledge-draft-cases.mjs` checks that workspace archives restore the scoped attachment and its original bytes, unrelated companies cannot use its URL, privileged downloads are audited, and erasure removes files from withdrawn derived articles.
+**Evidence.** Acceptance 2. `tests/ui/knowledge-draft-journey.mjs` via the Configuration browser group proves an editor uploads a PDF on the Knowledge page, an employee downloads the original bytes, the same URL returns 404 after the article audience changes, and the editor retains access. `tests/adoption/knowledge-draft-cases.mjs` checks that workspace archives restore the scoped attachment and its original bytes, unrelated companies cannot use its URL, privileged downloads are audited, and erasure removes files from withdrawn derived articles.
 **Gap.** Inline images, feedback and review tasks, helpfulness scores, and article templates remain owed.
 
 ### Reporting
@@ -2242,7 +2242,7 @@ Core · target · **partial**
 2. After a ServiceNow import, last year's SLA attainment by priority, computed from the imported `task_sla` history, matches the source instance's figure.
 3. The MTTR trend runs unbroken across the cutover month.
 
-**Evidence.** `src/features/work/service-desk-dashboard.ts`, `src/ui/operations.tsx`, `tests/ui/service-desk-dashboard-browser.mjs`, `src/features/work/knowledge.ts`, `src/features/services/economics.ts`, `tests/adoption/prior-data-upgrade.mjs`, `tests/services/run.mjs`
+**Evidence.** `src/features/work/service-desk-dashboard.ts`, `src/ui/operations.tsx`, `tests/ui/reporting-browser.mjs`, `src/features/work/knowledge.ts`, `src/features/services/economics.ts`, `tests/adoption/prior-data-upgrade.mjs`, `tests/services/run.mjs`
 **Gap.** Volume, backlog, first-response time and native resolution SLA attainment have a dated, zoned dashboard with current team and agent breakdowns and ticket denominators. Native SLA uses recorded policy snapshots and pauses before the cutoff. Older overwritten policy snapshots may be unavailable. Category and channel breakdowns, resolution time, reopen rate, first-contact resolution, CSAT, approval wait, lifecycle completion and imported SLA and MTTR continuity remain open.
 
 #### REPORT-002 — Custom and scheduled reports
@@ -2363,7 +2363,7 @@ Core · target · **partial** · Cites BASE-SIGNIN-001, BASE-SIGNIN-002, BASE-AC
 4. With MFA required for agents, an agent signing in by email is challenged for a second factor.
 5. An SSO assertion without an MFA authentication-method claim is refused for the agent role.
 
-**Evidence.** `src/platform/sso.ts`, `src/platform/base-auth`, `tests/platform/base-auth-runtime.mjs`. Local SCIM HTTP evidence in `tests/platform/scim-runtime.mjs` covers workspace isolation, approved requester and agent mappings, repeated provisioning, native email-link sign-in and immediate denial of the existing session after deactivation. `tests/ui/scim-journey.mjs` exercises owner credential controls against the built application.
+**Evidence.** `src/platform/sso.ts`, `src/platform/base-auth`, `tests/platform/base-auth-runtime.mjs`. Local SCIM HTTP evidence in `tests/platform/base-auth-runtime.mjs` covers workspace isolation, approved requester and agent mappings, repeated provisioning, native email-link sign-in and immediate denial of the existing session after deactivation. `tests/ui/connected-setup.mjs` exercises owner credential controls against the built application.
 **Gap.** SAML/OIDC with named IdPs, MFA enforcement and real vendor SCIM acceptance (R-6) remain open.
 
 #### AUDIT-001 — Audit log
@@ -2424,7 +2424,7 @@ Core · target · **partial** · Rules D-1
 2. Test it on a sample.
 3. Publish version 2 and see version 1 tickets unaffected.
 
-**Evidence.** `src/features/execution/automation.ts`, `src/features/execution/plans.ts`, `tests/ui/connected-request.mjs`, `src/features/work/ticket-workflow.ts`, `tests/ui/ticket-workflow-browser.mjs`
+**Evidence.** `src/features/execution/automation.ts`, `src/features/execution/plans.ts`, `tests/ui/connected-request.mjs`, `src/features/work/ticket-workflow.ts`, `tests/ui/notification-browser.mjs`
 **Gap.** Owners can preview and publish a category and priority rule that places newly classified, unassigned shared-desk tickets and sends one portal notice to a group lead. Named service and configuration item support groups retain routing precedence, and routing uses the destination group’s assignment method. Archives carry rule metadata without restoring publishing authority and list the local inbox receipts among their exclusions. The VIP condition, Slack action, broader triggers and actions, and third-party workflow adapters remain unbuilt.
 
 #### API-003 — Agent access by MCP
@@ -2588,7 +2588,7 @@ Core · target · **partial** · Rules D-2
 3. The employee receives the reply in Spanish marked as translated.
 4. An article with no Spanish version shows in English with a notice.
 
-**Evidence.** `tests/ui/portal-localization-journey.mjs` via `tests/ui/browser.mjs`, `tests/adoption/knowledge-draft-cases.mjs` via `tests/adoption/runtime.mjs`
+**Evidence.** `tests/ui/brand-journey.mjs` via `tests/ui/browser.mjs`, `tests/adoption/knowledge-draft-cases.mjs` via `tests/adoption/runtime.mjs`
 **Gap.** At 390 px an employee saves US Spanish per workspace membership, reloads, submits the same catalog item and canonical answer through Spanish controls, and reads reviewed knowledge in Spanish or in English with a fallback notice. Owners supply the Spanish catalog and knowledge copy. Review renewal preserves translations of unchanged text. Workspace restore preserves translated articles and versions, and erasure removes source-derived translations. Other employee screens and messages, IdP and HRIS locale selection, chat, notifications, surveys, assistant and conversation translation remain gaps.
 
 #### SANDBOX-001 — Sub-production workspace and configuration promotion
@@ -2637,7 +2637,7 @@ Core · target · **partial**
 2. Review every difference, approve and promote a package containing these families, read the production configuration and audit entry, and roll back while existing requests keep their versions.
 3. Prove refused out-of-scope scenario execution and isolated test delivery where applicable.
 
-**Evidence.** `tests/ui/sandbox-ticket-browser.mjs` covers native owner creation and sandbox editing of workspace-wide single-public-reply scenarios and requester portal rules for public ticket updates at 1440 and 390 px. Matching and nonmatching sample tickets show the reply and portal result with live tickets and inboxes unchanged. Author-scoped scenarios and employee rehearsal are refused. Review shows the pinned notification template with the configuration diff. Reordering equivalent conditions leaves the draft and production rule revision unchanged. Separate-owner approval, self-approval refusal, explicit owner delivery consent, audited promotion and separately reviewed rollback are exercised through live scenario runs and requester inbox readback. A live rule edit after approval refuses the whole package. `tests/platform/sandbox-cases.mjs` checks cross-workspace isolation, scoped sandbox-administrator review and stale notification template refusal.
+**Evidence.** `tests/ui/sandbox-journey.mjs` covers native owner creation and sandbox editing of workspace-wide single-public-reply scenarios and requester portal rules for public ticket updates at 1440 and 390 px. Matching and nonmatching sample tickets show the reply and portal result with live tickets and inboxes unchanged. Author-scoped scenarios and employee rehearsal are refused. Review shows the pinned notification template with the configuration diff. Reordering equivalent conditions leaves the draft and production rule revision unchanged. Separate-owner approval, self-approval refusal, explicit owner delivery consent, audited promotion and separately reviewed rollback are exercised through live scenario runs and requester inbox readback. A live rule edit after approval refuses the whole package. `tests/platform/sandbox-cases.mjs` checks cross-workspace isolation, scoped sandbox-administrator review and stale notification template refusal.
 **Gap.** Other scenario steps and scopes, notification events and recipient selectors, template editing, isolated external delivery, and complete inherited DESK-015, NOTIFY-001/002 and SANDBOX-001 evidence remain owed.
 
 #### SANDBOX-004 — Administrator approval and explicitly chosen masked-data copying
@@ -2728,7 +2728,7 @@ Core · target · **partial** · Rules D-6
 7. A breached SLA cycle shows as breached.
 8. A linked Confluence KB space's articles arrive with attachments and a group-restricted article stays restricted.
 
-**Evidence.** `tests/adoption/jira-import-cases.mjs` through `tests/adoption/freshservice-import.mjs` exercises the Jira Cloud all-fields CSV owner API using synthetic export data and local D1: reviewed, resumable, paused and restricted native tickets, populated-field omissions, exact source custody, unchanged rows in separate files, changed-row refusal, comment-author erasure and workspace isolation. `tests/ui/lightweight-import-journey.mjs` through the configuration browser group proves owner upload and review at 390 px, resumption after reload and byte-exact original download, with completion visible at 1440 px. Saved Jira issue and comment JSON preserves comment visibility and source keys. See `src/features/adoption/jira-import`, `tests/adoption/jira-json-import-cases.mjs` and `tests/ui/jira-import-journey.mjs`.
+**Evidence.** `tests/adoption/lightweight-import-cases.mjs` through `tests/adoption/freshservice-import.mjs` exercises the Jira Cloud all-fields CSV owner API using synthetic export data and local D1: reviewed, resumable, paused and restricted native tickets, populated-field omissions, exact source custody, unchanged rows in separate files, changed-row refusal, comment-author erasure and workspace isolation. `tests/ui/lightweight-import-journey.mjs` through the configuration browser group proves owner upload and review at 390 px, resumption after reload and byte-exact original download, with completion visible at 1440 px. Saved Jira issue and comment JSON preserves comment visibility and source keys. See `src/features/adoption/jira-import`, `tests/adoption/lightweight-import-cases.mjs` and `tests/ui/lightweight-import-journey.mjs`.
 **Gap.** Saved CSV imports support up to 100 issue rows per job. Full REST migration, CSV comment visibility, attachment bytes, request type fields, changelog, Assets, SLA and Confluence mapping, and real-site acceptance remain owed.
 
 #### MIGRATE-006 — Jira Service Management scale and delta passes

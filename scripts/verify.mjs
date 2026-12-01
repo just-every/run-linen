@@ -8,7 +8,7 @@ const root = resolve(import.meta.dirname, '..')
 const output = resolve(process.env.LINEN_VERIFY_OUTPUT || '.wrangler/verification')
 const checks = [
   ["Native sign-in and scoped API", process.execPath, ["tests/platform/base-auth-runtime.mjs"]],
-  ["SCIM users and session revocation", process.execPath, ["tests/platform/scim-runtime.mjs"]],
+  ["SCIM users and session revocation", process.execPath, ["tests/platform/base-auth-runtime.mjs", "scim"]],
   ["Native archive and recovery", process.execPath, ["tests/platform/base-auth-transfer.mjs"]],
   ["Account continuity across upgrade", process.execPath, ["tests/platform/account-upgrade-runtime.mjs"]],
   ["Employee service desk browser", process.execPath, ["tests/ui/run.mjs"], { LINEN_BROWSER_GROUP: 'core' }],
@@ -32,7 +32,7 @@ const checks = [
   ["Intelligence protocols and budgets", process.execPath, ["tests/intelligence/runtime.mjs"]],
   ["Conversational intake and evidence", process.execPath, ["tests/intelligence/repair-runtime.mjs"]],
   ["Incumbent import", process.execPath, ["tests/adoption/freshservice-import.mjs"]],
-  ["ServiceDesk Plus import", process.execPath, ["tests/adoption/servicedesk-plus-import.mjs"]],
+  ["ServiceDesk Plus import", process.execPath, ["tests/adoption/freshservice-import.mjs", "servicedesk-plus"]],
   ["Archive restore and erasure", process.execPath, ["tests/adoption/runtime.mjs"]],
   ["Department privacy browser", process.execPath, ["tests/ui/run.mjs", "tests/ui/department-browser.mjs"]],
   ["Connected service recovery browser", process.execPath, ["tests/ui/connected-run.mjs"]],
@@ -42,12 +42,12 @@ const checks = [
   ['software provider browser', process.execPath, ['tests/ui/software-license-run.mjs']],
   ['software license browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/software-license-browser.mjs']],
   ['report builder and exports browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs']],
-  ['portal satisfaction survey browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/satisfaction-browser.mjs']],
-  ['service desk dashboard browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/service-desk-dashboard-browser.mjs']],
-  ['sandbox ticket and portal rehearsal browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/sandbox-ticket-browser.mjs']],
-  ['Northwind adaptation browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/northwind-browser.mjs']],
+  ['portal satisfaction survey browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs', 'satisfaction']],
+  ['service desk dashboard browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs', 'dashboard']],
+  ['sandbox ticket and portal rehearsal browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/sandbox-journey.mjs', 'ticket-rehearsal']],
+  ['Northwind adaptation browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/brand-journey.mjs', 'northwind']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
-  ['ticket workflow browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/ticket-workflow-browser.mjs']],
+  ['ticket workflow browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs', 'ticket-workflow']],
 ]
 const shardValue = process.env.LINEN_VERIFY_SHARD
 let shard
