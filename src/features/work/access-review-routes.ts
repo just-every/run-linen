@@ -23,6 +23,8 @@ export function registerAccessReviewRoutes(app: Hono<AppEnv>) {
     const ctx={env:c.env,principal:c.get('principal')};
     const review=await accessReview(ctx,c.req.param('id'));
     permit(ctx,['owner']);
+    if (review.historical)
+      throw new ApiError(409,'access_review_historical','Restored reviews are read-only');
     const item=review.items.find(item=>item.id===c.req.param('item'));
     if (!item?.execution || item.execution.state!=='effect_verified')
       throw new ApiError(409,'access_review_readback_pending','Wait for execution to record the provider result');

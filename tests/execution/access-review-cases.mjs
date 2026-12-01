@@ -9,7 +9,7 @@ export async function accessReviewChecks(call, db) {
 
   const app = await ok('/applications', {
     name: 'GitHub', ownerId: 'other', approverIds: [], connector: 'GitHub access via Graph assignment group',
-    sensitivity: 'internal', entitlements: ['write', 'read', 'unverified'].map(kind=>({
+    sensitivity: 'internal', entitlements: ['write', 'read', 'unverified', 'prior', 'private'].map(kind=>({
       name:kind, target:`review-${kind}`, costCents:0, billingPeriod:'month',
     })),
   },'issuer',201);
@@ -38,6 +38,7 @@ export async function accessReviewChecks(call, db) {
     if (entitlement.name!=='unverified')
       await ok(`/operations/${operation.id}/verify`,{verifierVersion:1});
   }
+  await db.prepare("UPDATE work_records SET sensitivity='hr' WHERE id=?").bind(workByEntitlement.private.id).run();
 
   const today = new Date().toISOString().slice(0,10);
   assert.equal((await call('/access-review-schedules',{applicationId:app.id,firstOn:today},'other')).status,403);
@@ -51,7 +52,8 @@ export async function accessReviewChecks(call, db) {
   assert.equal(scheduled.scheduledOn,today);
   const path = `/access-reviews/${scheduled.id}`;
   const review = await ok(path,undefined,'other');
-  assert.deepEqual(review.items.map(i=>i.entitlementName),['read','write'],'only verified app grants are reviewed');
+  assert.deepEqual(review.items.map(i=>i.entitlementName),['prior','read','write'],
+    'only verified app grants within the assigned reviewer’s source scope are reviewed');
   assert.deepEqual((await ok('/access-reviews',undefined,'employee')).items,[]);
   assert.equal((await call(path,undefined,'actor')).status,404);
   await db.batch([
@@ -60,8 +62,13 @@ export async function accessReviewChecks(call, db) {
   ]);
   assert.equal((await call(path+'/export',undefined,'other','review-foreign')).status,404,'workspace boundary covers exports');
 
-  const [retain,remove] = review.items;
+  const [prior,retain,remove] = review.items;
+  const priorPath = `${path}/items/${prior.id}`;
   const retainPath = `${path}/items/${retain.id}`, removePath = `${path}/items/${remove.id}`;
+  await db.prepare("UPDATE work_records SET sensitivity='hr' WHERE id=?").bind(workByEntitlement.read.id).run();
+  assert.equal((await call(path+'/export',undefined,'other')).status,404,'a later HR restriction closes the reviewer’s export');
+  assert.equal((await call(retainPath+'/decision',{decision:'certify'},'other')).status,404);
+  await db.prepare("UPDATE work_records SET sensitivity='normal' WHERE id=?").bind(workByEntitlement.read.id).run();
   assert.equal((await call(retainPath+'/decision',{decision:'certify'},'issuer')).status,403,'workspace owner cannot decide for reviewer');
   assert.equal((await call(retainPath+'/decision',{decision:'certify'},'employee')).status,404);
   await ok(retainPath+'/decision',{decision:'certify'},'other');
@@ -71,9 +78,9 @@ export async function accessReviewChecks(call, db) {
   await db.prepare("UPDATE memberships SET active=1 WHERE workspace_id='w' AND user_id='other'").run();
   await ok(removePath+'/decision',{decision:'remove'},'other');
   const pending = await ok(path+'/export');
-  assert.equal(pending.state,'removals_pending');
-  assert.equal(pending.items[1].status,'removal_pending');
-  assert.equal(pending.items[1].execution,null,'a review decision does not execute');
+  assert.equal(pending.state,'awaiting_decisions','an undecided item remains visible alongside pending removal');
+  assert.equal(pending.items.find(item=>item.id===remove.id).status,'removal_pending');
+  assert.equal(pending.items.find(item=>item.id===remove.id).execution,null,'a review decision does not execute');
   assert.ok((await ok('/fixture',{reviewGroups:true})).reviewGroups.includes('review-write'));
 
   const removal = await grant('review-write','group.remove');
@@ -91,23 +98,54 @@ export async function accessReviewChecks(call, db) {
   const observedGroups=(await ok('/fixture',{reviewGroups:true})).reviewGroups;
   assert.ok(!observedGroups.includes('review-write') && observedGroups.includes('review-read'),'only the exact flagged access is removed');
   const afterExecution = await ok(path);
-  assert.equal(afterExecution.items[1].execution.state,'effect_verified');
-  assert.equal(afterExecution.items[1].status,'removal_pending','effect-only readback does not settle the review');
+  assert.equal(afterExecution.items.find(item=>item.id===remove.id).execution.state,'effect_verified');
+  assert.equal(afterExecution.items.find(item=>item.id===remove.id).status,'removal_pending','effect-only readback does not settle the review');
   await ok('/fixture',{invalidProbe:true});
   assert.equal((await call(removePath+'/verify',{},'issuer')).status,409);
-  assert.equal((await ok(path+'/export')).state,'removals_pending','failed independent readback stays pending');
+  assert.equal((await ok(path+'/export')).items.find(item=>item.id===remove.id).status,'removal_pending','failed independent readback stays pending');
   await ok('/fixture',{});
   await ok(removePath+'/verify',{});
+  // A separate workflow may remove the same entitlement before the reviewer decides.
+  const priorGrant = await grant('review-prior','group.remove');
+  const originalPrior = workByEntitlement.prior;
+  const priorPlan = await ok('/plans',{workId:originalPrior.id,revision:originalPrior.revision,idempotencyKey:'review-prior-removal',
+    steps:[{...JSON.parse(operations.prior.step_json),action:'group.remove',grantId:priorGrant.id,grantVersion:priorGrant.version}]},'actor',201);
+  const [priorRemoval] = await ok(`/plans/${priorPlan.id}/dispatch`,{expectedRevision:priorPlan.revision},'actor');
+  await ok('/execution/process',{});
+  await ok(`/operations/${priorRemoval.id}/verify`,{verifierVersion:1});
+  await ok(priorPath+'/decision',{decision:'remove'},'other');
+  const pendingPrior = (await ok(path+'/export')).items.find(item=>item.id===prior.id);
+  assert.equal(pendingPrior.status,'removal_pending','an earlier removal cannot satisfy a later review decision');
+  assert.equal(pendingPrior.execution,null,'an unrelated operation is not review evidence');
+  const queuedPrior = await ok(priorPath+'/removal',{grantId:priorGrant.id,grantVersion:priorGrant.version});
+  await ok('/execution/process',{});
+  await ok(priorPath+'/verify',{});
   const evidence = await ok(path+'/export',undefined,'other');
   assert.equal(evidence.state,'complete');
   assert.equal(evidence.applicationName,'GitHub');
   assert.equal(evidence.reviewerId,'other');
   assert.ok(evidence.exportedAt && evidence.openedAt);
-  assert.deepEqual(evidence.items.map(i=>[i.status,i.decidedBy]),[['certified','other'],['removal_verified','other']]);
+  assert.deepEqual(evidence.items.map(i=>[i.status,i.decidedBy]),[
+    ['removal_verified','other'],['certified','other'],['removal_verified','other'],
+  ]);
   assert.ok(evidence.items.every(i=>i.decidedAt));
-  assert.equal(evidence.items[0].sourceOperationId,operations.read.id);
-  assert.equal(evidence.items[1].execution.operationId,queued.operationId);
-  assert.ok(evidence.items[1].execution.observedAt && evidence.items[1].execution.verificationId);
+  assert.equal(evidence.items[0].execution.operationId,queuedPrior.operationId);
+  assert.equal(evidence.items[1].sourceOperationId,operations.read.id);
+  assert.equal(evidence.items[2].execution.operationId,queued.operationId);
+  assert.ok(evidence.items[2].execution.observedAt && evidence.items[2].execution.verificationId);
+
+  // Simulate the native archive's inert projection at the application doors.
+  await db.batch([
+    db.prepare('UPDATE work_access_reviews SET inert=1 WHERE workspace_id=? AND id=?').bind('w',scheduled.id),
+    db.prepare('UPDATE work_access_review_schedules SET active=0,next_on=? WHERE workspace_id=? AND application_id=?')
+      .bind(today,'w',app.id),
+  ]);
+  assert.equal((await ok('/access-review-schedules/process',{})).opened,0);
+  assert.equal((await ok(path+'/export')).historical,true);
+  assert.equal((await call(retainPath+'/decision',{decision:'certify'},'other')).body.error.code,'access_review_historical');
+  assert.equal((await call(removePath+'/removal',{grantId:removal.id,grantVersion:removal.version},'issuer'))
+    .body.error.code,'access_review_historical');
+  await ok('/access-review-schedules',{applicationId:app.id,firstOn:'2099-01-01'},'issuer',201);
 
   // The next snapshot omits the verified removal while retaining the certified entitlement.
   await db.prepare("UPDATE work_access_review_schedules SET first_on='2020-01-31',next_on='2020-01-31' WHERE application_id=?")

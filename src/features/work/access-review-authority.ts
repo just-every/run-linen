@@ -5,6 +5,7 @@ import { sourceGrant, removalFor, newerGrant } from './access-review-evidence';
 export async function reviewRemovalSource(ctx: CoreContext, itemId: string, reviewId?: string) {
   const {workspaceId,userId} = ctx.principal, db = ctx.env.DB;
   const item = await db.prepare(`SELECT i.source_operation_id,i.beneficiary_id FROM work_access_review_items i
+    JOIN work_access_reviews r ON r.workspace_id=i.workspace_id AND r.id=i.review_id AND r.inert=0
     JOIN memberships m ON m.workspace_id=i.workspace_id AND m.user_id=? AND m.active=1
     WHERE i.workspace_id=? AND i.id=? AND i.decision='remove' AND (? IS NULL OR i.review_id=?)
     AND EXISTS(SELECT 1 FROM json_each(m.roles_json) WHERE value IN ('owner','operator','integration'))`)

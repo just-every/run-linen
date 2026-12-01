@@ -33,6 +33,8 @@ export async function queueReviewRemoval(ctx: WorkContext, reviewId: string, ite
   await currentWorkPrincipal(ctx);
   permit(ctx,['owner']);
   const review = await accessReview(ctx,reviewId);
+  if (review.historical)
+    throw new ApiError(409,'access_review_historical','Restored reviews are read-only');
   const item = review.items.find(item=>item.id===itemId);
   if (!item || item.decision!=='remove')
     throw new ApiError(409,'access_review_removal_unavailable','Choose a flagged review item');

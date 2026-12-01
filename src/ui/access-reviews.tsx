@@ -10,6 +10,7 @@ interface Review {
   openedAt: string;
   reviewerName: string;
   assignedToYou: boolean;
+  historical: boolean;
 }
 
 interface ReviewItem {
@@ -66,6 +67,7 @@ export function AccessReviewSpace({ selectedId }: {selectedId?:string}) {
       <Hero title={`${record.applicationName} access review`}>
         <p className="lead">{labels[record.state]} · {record.scheduledOn}</p>
         <p>Assigned reviewer {record.reviewerName}. Opened {date(record.openedAt)}.</p>
+        {record.historical && <p>Restored review. Decisions and removals are read-only.</p>}
         <a className="action secondary" href={`/api/v1/access-reviews/${record.id}/export`}>Download audit record (JSON)</a>
       </Hero>
       <section className="history" aria-label="Entitlements under review">
@@ -76,7 +78,7 @@ export function AccessReviewSpace({ selectedId }: {selectedId?:string}) {
           return <article className="connection-record" key={item.id}>
             <h3>{item.beneficiaryName} · {item.entitlementName}</h3>
             <p>{labels[item.status]}{item.decidedAt && ` · ${date(item.decidedAt)}`}</p>
-            {item.status==='awaiting_decision' && record.assignedToYou && <ActionForm title="Record decision"
+            {!record.historical && item.status==='awaiting_decision' && record.assignedToYou && <ActionForm title="Record decision"
               path={path+'/decision'} fields={[{name:'decision',label:'Access decision',type:'select',required:true,
                 options:[{value:'certify',label:'Certify access'},{value:'remove',label:'Flag for removal'}]}]}
               submit="Record decision" onSaved={review.refresh}/>}
@@ -84,8 +86,8 @@ export function AccessReviewSpace({ selectedId }: {selectedId?:string}) {
               {item.execution?.state==='effect_verified' ? 'The provider result is recorded. Independent workflow verification is pending.'
                 : item.execution ? 'Execution status: '+item.execution.state?.replaceAll('_',' ') : 'Waiting for a standing removal grant and execution.'}
             </p>}
-            {item.status==='removal_pending' && !item.execution && owner && <RemovalGrant path={path} onQueued={review.refresh}/>}
-            {item.status==='removal_pending' && item.execution?.state==='effect_verified' && owner &&
+            {!record.historical && item.status==='removal_pending' && !item.execution && owner && <RemovalGrant path={path} onQueued={review.refresh}/>}
+            {!record.historical && item.status==='removal_pending' && item.execution?.state==='effect_verified' && owner &&
               <ActionForm title="Verify removal" path={path+'/verify'} fields={[]} submit="Check independent readback" onSaved={review.refresh}/>}
             {item.execution?.observedAt && <p>Readback recorded {date(item.execution.observedAt)}.</p>}
           </article>;
