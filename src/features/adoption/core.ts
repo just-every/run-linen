@@ -1,9 +1,11 @@
 import type { Env, Principal } from '../../platform/types';
 import { ApiError, id, now } from '../../platform/http';
 import { plainMessage } from './messages';
+import type { ErasurePort } from './retention';
 export interface AdoptionContext {
     env: Env;
     principal: Principal;
+    erasurePorts?: ReadonlyMap<string, ErasurePort>;
 }
 export type Row = Record<string, string | number | null>;
 export function check(v: unknown, code: string, status = 422): asserts v {

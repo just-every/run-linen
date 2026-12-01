@@ -1827,7 +1827,7 @@
       "executable": false
     },
     "src/application.ts": {
-      "sha256": "50dbe87d98f222727b0d7cfa9fc043c2325360e8ec5d337b9ec198c2a35dd925",
+      "sha256": "546d5c8c3c007f4c0bd09fb123fee362fe4ac0a7b760d80398eb8400ebbcc9b4",
       "executable": false
     },
     "src/base/contract-anchor.mjs": {
@@ -1967,7 +1967,7 @@
       "executable": false
     },
     "src/features/adoption/API.md": {
-      "sha256": "789f1f244ffa656893b5a05db158b1d5fc1c9d0fee9e2192ceddd586c9cc5626",
+      "sha256": "b1d2a28c01adab4ab7964fcdab17c12599a4b7b1c44e176dd71e3ca22f854200",
       "executable": false
     },
     "src/features/adoption/archive-content/application.ts": {
@@ -2087,7 +2087,7 @@
       "executable": false
     },
     "src/features/adoption/core.ts": {
-      "sha256": "3bf11b1757b74cc11d2aaebfea4ba17ffc59ceb44168981dc93d0ea0886b6ff0",
+      "sha256": "bfa68c39859f14bf4915d1a46e0ec957bfaf5959532c2c5b21d2484708ccc0cd",
       "executable": false
     },
     "src/features/adoption/csv.ts": {
@@ -2099,7 +2099,7 @@
       "executable": false
     },
     "src/features/adoption/erasure-ports.ts": {
-      "sha256": "b4fd3a48c3002cb431cc8e9c71d7276f0a7638a6b01918a3bc66f56ce136db35",
+      "sha256": "71d5c6ac42dcb7f5f6a85cfe4b644d6d49705c1bd572deac2b3745426470af86",
       "executable": false
     },
     "src/features/adoption/export.ts": {
@@ -2147,7 +2147,7 @@
       "executable": false
     },
     "src/features/adoption/index.ts": {
-      "sha256": "2b5ae75e0edebd816abb2d1417500c4dd6d25b16ca17834c175e83f0dc231f99",
+      "sha256": "5eed2e878b6e5a29b72a443bcc9b279d14cd845dd91bb25db1d909656c6e4b00",
       "executable": false
     },
     "src/features/adoption/lightweight-import/files.ts": {
@@ -2187,7 +2187,7 @@
       "executable": false
     },
     "src/features/adoption/retention.ts": {
-      "sha256": "57442e5e7ae4494d84ae8973448af90c551386aadab3b7f8ede6efb9d43b8a26",
+      "sha256": "1dceead623296e0e9bba64b88c4009204685f8548fa80f0d25a29f102aec53d3",
       "executable": false
     },
     "src/features/adoption/saved-ticket-import.ts": {

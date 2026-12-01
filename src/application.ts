@@ -12,8 +12,8 @@ import { registerExecutionRoutes, handleNotificationWebhook, standingIntakeExecu
 import { registerServiceRoutes, registerServiceWebhooks } from './features/services'
 import { registerIntelligenceRoutes, setStandingIntakeExecution } from './features/intelligence'
 import { registerEngineeringAgentRoutes } from './features/intelligence/engineering'
-import { registerFreshserviceImportRoutes } from './features/adoption/freshservice-import'
-import { registerServiceNowImportRoutes } from './features/adoption/servicenow-import'
+import { registerFreshserviceImportRoutes, freshserviceErasurePort } from './features/adoption/freshservice-import'
+import { registerServiceNowImportRoutes, servicenowErasurePort } from './features/adoption/servicenow-import'
 import { registerAdoptionRoutes } from './features/adoption'
 import { registerLightweightImportRoutes } from './features/adoption/lightweight-import'
 import { registerSnipeitImportRoutes } from './features/adoption/snipeit-import'
@@ -62,7 +62,7 @@ export function createApplication() {
   registerExecutionRoutes(authenticated)
   registerServiceRoutes(authenticated)
   registerIntelligenceRoutes(authenticated)
-  registerAdoptionRoutes(authenticated)
+  registerAdoptionRoutes(authenticated, [freshserviceErasurePort, servicenowErasurePort])
   registerFreshserviceImportRoutes(authenticated)
   registerServiceNowImportRoutes(authenticated)
   registerSnipeitImportRoutes(authenticated)
