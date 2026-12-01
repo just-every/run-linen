@@ -16,20 +16,37 @@ export const freshserviceErasurePort: ErasurePort = {name:'freshservice-import',
   const affectedOriginals=new Set<string>();
   const linkedArtifacts=(record:{payload:unknown}):string[]=>{if(!mentions(record.payload))return [];const hashes=(record.payload as {sourceArtifacts?:unknown}).sourceArtifacts;if(!Array.isArray(hashes)||!hashes.every(h=>typeof h==='string'))throw new Error('SOURCE_ARTIFACT_RELATION_MISSING');return hashes;};
   const source=(record:{payload:unknown})=>{const hashes=linkedArtifacts(record);if(hashes.some(hash=>!affectedOriginals.has(hash)))throw new Error('SOURCE_ARTIFACT_CLOSURE_CHANGED');return mentions(record.payload);};
-  const native:D1Sql[]=items.flatMap(({work_id})=>[
-    removeSavedAttachments(w,work_id),
-    {sql:"UPDATE work_records SET title='[erased]',context_json='{}',requester_id='[erased]',beneficiary_id='[erased]',revision=revision+1 WHERE workspace_id=? AND id=?",params:[w,work_id]},
-    {sql:"UPDATE work_messages SET body='[erased]',author_id='[erased]' WHERE workspace_id=? AND work_id=?",params:[w,work_id]},
-    {sql:'DELETE FROM freshservice_import_items WHERE workspace_id=? AND work_id=?',params:[w,work_id]},
-  ]);
   const context=await importContext(ctx,'freshservice-erasure');
   const upgrade=await upgradeD1ImportErasureIndex(context,4);
   if(!upgrade.complete)throw new ApiError(409,'freshservice_erasure_index_pending','Import erasure index advanced; resume this erasure job');
   // Resolve the linked byte closure before entering the kit. Matchers stay pure;
   // a newly observed affected artifact aborts instead of escaping this erasure.
   const jobs=(await ctx.env.DB.prepare('SELECT * FROM ik_jobs WHERE destination=?').bind(w).all()).results;
-  for(const job of jobs){const plan=(await loadPlans([job],context.storage.database)).get(String(job.id))!;for(const entry of plan.entries)linkedArtifacts(entry.source).forEach(hash=>affectedOriginals.add(hash));}
-  native.unshift({sql:`SELECT CASE WHEN (SELECT COUNT(*) FROM freshservice_import_items WHERE workspace_id=?)=? AND NOT EXISTS(SELECT 1 FROM json_each(?) e LEFT JOIN freshservice_import_items i ON i.workspace_id=? AND i.work_id=json_extract(e.value,'$.work_id') WHERE i.import_revision IS NOT json_extract(e.value,'$.import_revision') OR i.identities_json IS NOT json_extract(e.value,'$.identities_json')) THEN 1 ELSE json('FRESHSERVICE_ERASURE_INVENTORY_CHANGED') END`,params:[w,inventory.length,JSON.stringify(inventory),w]});
+  const affectedWork=new Set(items.map(item=>item.work_id));
+  const existingWork=new Set(inventory.map(item=>item.work_id));
+  for(const job of jobs) {
+    const plan=(await loadPlans([job],context.storage.database)).get(String(job.id))!;
+    for(const entry of plan.entries) {
+      const hashes=linkedArtifacts(entry.source);
+      if (!hashes.length) continue;
+      hashes.forEach(hash=>affectedOriginals.add(hash));
+      // An identity may occur only in a saved filename or other attachment metadata.
+      const payload=entry.source.payload as {attachments?:unknown};
+      if (!Array.isArray(payload.attachments)) continue;
+      for (const effect of entry.effects) {
+        if (effect.targetKind==='work' && existingWork.has(effect.targetId)) affectedWork.add(effect.targetId);
+      }
+    }
+  }
+  const native:D1Sql[]=[
+    {sql:`SELECT CASE WHEN (SELECT COUNT(*) FROM freshservice_import_items WHERE workspace_id=?)=? AND NOT EXISTS(SELECT 1 FROM json_each(?) e LEFT JOIN freshservice_import_items i ON i.workspace_id=? AND i.work_id=json_extract(e.value,'$.work_id') WHERE i.import_revision IS NOT json_extract(e.value,'$.import_revision') OR i.identities_json IS NOT json_extract(e.value,'$.identities_json')) THEN 1 ELSE json('FRESHSERVICE_ERASURE_INVENTORY_CHANGED') END`,params:[w,inventory.length,JSON.stringify(inventory),w]},
+    ...[...affectedWork].flatMap(workId=>[
+      removeSavedAttachments(w,workId),
+      {sql:"UPDATE work_records SET title='[erased]',context_json='{}',requester_id='[erased]',beneficiary_id='[erased]',revision=revision+1 WHERE workspace_id=? AND id=?",params:[w,workId]},
+      {sql:"UPDATE work_messages SET body='[erased]',author_id='[erased]' WHERE workspace_id=? AND work_id=?",params:[w,workId]},
+      {sql:'DELETE FROM freshservice_import_items WHERE workspace_id=? AND work_id=?',params:[w,workId]},
+    ]),
+  ];
   try { await retireD1ImportCustody({target:{kind:'work',id:'freshservice-erasure:'+hash},values:[identity],related:{source,original:(_bytes,original)=>affectedOriginals.has(original.sha256)}},native,context,[{sql:'INSERT INTO freshservice_import_privacy VALUES(?,1) ON CONFLICT(workspace_id) DO UPDATE SET revision=revision+1',params:[w]}]); }
   catch(error){const message=error instanceof Error?error.message:'';throw new ApiError(409,/^[A-Z][A-Z0-9_]+$/.test(message)?message:'freshservice_erasure_failed','Freshservice source erasure remains pending; reconcile retained import custody');}
 }};

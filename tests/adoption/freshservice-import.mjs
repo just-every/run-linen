@@ -44,9 +44,9 @@ try{
  const ticket = JSON.parse(await readFile(directory+'ticket-103.json', 'utf8'));
  const privateBytes = Buffer.alloc(42, 0xff);
  const replyBytes = Buffer.from('Public replacement details');
- const ticketBytes = Buffer.alloc(260 * 1024, 0xa9);
+ const ticketBytes = createHash('shake256', {outputLength:260 * 1024}).update('synthetic printer scan').digest();
  pages.conversations[0].attachments = [
-  {id:902, name:'replacement.txt', content_type:'text/plain', size:replyBytes.length},
+  {id:902, name:'replacement.txt', content_type:'Text/Plain', size:replyBytes.length},
   {id:904, name:'missing.txt', content_type:'text/plain', size:1},
  ];
  Object.assign(ticket.ticket, {id:104, requester_id:78, attachments:[
@@ -69,6 +69,12 @@ try{
   ['801','public',hash(replyBytes)], ['802','private',hash(privateBytes)],
  ]);
  assert.ok(ticketReview.omissions.some(item => item.field === 'attachments' && item.reason.startsWith('1 attachment')));
+ for (const field of ['conversations[].body','conversations[].updated_at','conversations[].incoming',
+  'conversations[].attachments[].attachment_url','conversations[].attachments[].content_type']) {
+  assert.ok(ticketReview.omissions.some(item => item.field === field), field);
+ }
+ assert.ok(review.records.find(r=>r.sourceId==='104').omissions.some(item=>item.field==='description'));
+ assert.equal(ticketReview.attachments[0].contentType,'text/plain');
  assert.ok(!JSON.stringify(review).includes(privateBytes.toString('base64')));
  assert.equal((await request(`${base}/dry-run`,'POST',{input},employeeAuth)).status,403);
  for (const change of [{conversationId:'801'}, {ticketId:'102'}, {base64:'AA=='}]) {
@@ -76,6 +82,10 @@ try{
   Object.assign(invalid.files.find(file => file.attachmentId === '901'), change);
   assert.equal((await request(`${base}/dry-run`,'POST',{input:invalid},owner)).status,422);
  }
+ const withSignedUrl = structuredClone(input), signedPage = structuredClone(pages);
+ signedPage.conversations[0].attachments[0].attachment_url = '/attachments/902?%61ccess_token=fixture-credential';
+ withSignedUrl.files.find(file=>file.format==='conversations-json').base64 = jsonBytes(signedPage);
+ assert.equal((await request(`${base}/dry-run`,'POST',{input:withSignedUrl},owner)).status,409);
  const duplicate = structuredClone(input);
  duplicate.files.push({...input.files.find(file => file.attachmentId === '901'), name:'duplicate.txt'});
  assert.equal((await request(`${base}/dry-run`,'POST',{input:duplicate},owner)).status,422);
@@ -189,6 +199,28 @@ try{
  console.log('PASS tenant/mapped-identity denial and native adoption erasure removes retained custody, withdraws originals and rejects unsanitized replay');
  console.log('PASS unrelated saved-ticket JSON job retains exact original through erasure, resumes into native work and remains undoable');
  console.log('PASS unproved legacy session denied; freshly authenticated owner resumes, reads retained bytes and undoes');
+ // An erased person can appear only in attachment metadata on someone else's ticket.
+ const attachmentIdentity = 'filename-only@example.test';
+ const evidence = Buffer.from('Synthetic evidence for attachment metadata erasure');
+ const metadataInput = {account:'attachment-metadata',files:[
+  {name:'ticket-105.json',format:'ticket-json',base64:jsonBytes({ticket:{...ticket.ticket,id:105,attachments:[
+   {id:905,name:`${attachmentIdentity}.txt`,content_type:'text/plain',size:evidence.length},
+  ]}})},
+  {name:'saved-evidence.txt',format:'attachment-file',ticketId:'105',attachmentId:'905',base64:evidence.toString('base64')},
+ ]};
+ const metadataReview=await ok(`${base}/dry-run`,'POST',{input:metadataInput},owner);
+ const metadataWork=metadataReview.records[0].targets[0].id;
+ const metadataJob=await ok(base,'POST',{input:metadataInput,reviewedFingerprint:metadataReview.fingerprint,operationKey:'metadata-erasure',acceptOmissions:true},owner,201);
+ await complete(metadataJob.id,owner);
+ const [metadataFile]=(await ok('/work/'+metadataWork,'GET',undefined,owner)).attachments;
+ await checkDownload(metadataFile,evidence,owner);
+ const metadataErasure=await ok('/adoption/erase','POST',{identity:attachmentIdentity},owner);
+ assert.ok(!metadataErasure.pendingDomains.includes('freshservice-import'),JSON.stringify(metadataErasure));
+ assert.equal((await request('/attachments/'+metadataFile.id,'GET',undefined,owner)).status,404);
+ assert.equal(await db.prepare('SELECT 1 FROM work_attachment_bytes WHERE attachment_id=?').bind(metadataFile.id).first(),null);
+ const metadataOriginals=await ok(`${base}/${metadataJob.id}/artifacts`,'GET',undefined,owner);
+ assert.ok(metadataOriginals.artifacts.every(file=>file.status==='unavailable'));
+ console.log('PASS an identity found only in attachment metadata withdraws the native bytes and linked originals');
  await ticketMiningChecks({ok,request,owner,employeeAuth:strangerAuth,otherOwnerAuth:steward,db});
  await snipeitImportChecks({ok,request,login,owner,snapshot});
  await serviceNowImportChecks({ok,request,owner,snapshot,db});

@@ -27,8 +27,8 @@ Supply exact file bytes in canonical base64. CSV and JSON use UTF-8.
   filename, byte size and optional content type. Ticket files inherit the
   opening request's public visibility on that ticket. Conversation files
   inherit the conversation's public or private visibility. Use a unique
-  upload name for each file. The ticket displays the filename from the source
-  metadata.
+  upload name for each file. Linen uses the source filename for downloads and
+  reports any filename or content-type changes in the review.
 
 This importer accepts 1–100 tickets, up to 100 conversations per ticket, and
 1–30 files totaling up to 1 MiB per reviewed job, including attachment bytes. Dates must
@@ -69,7 +69,9 @@ right. Unmapped historical identities are opaque and have no account.
    Planning and authentication use SELECT-only SQL. Review returned counts,
    native target IDs, omissions, rejection diagnostics and `fingerprint`.
    Each ticket lists the files that will be applied, their source IDs, sizes,
-   SHA-256 hashes and visibility.
+   SHA-256 hashes and visibility. Omissions identify ticket, conversation and
+   attachment metadata retained only in source history, including HTML bodies,
+   conversation update timestamps and download URLs when supplied.
 2. `POST /api/v1/adoption/freshservice-imports` with the same `input`, exact
    `reviewedFingerprint`, stable `operationKey` and `acceptOmissions: true`.
    Changed bytes, mapping, account, destination or operator invalidate review.
@@ -106,15 +108,16 @@ native actions follow Linen's existing authority checks.
 
 The mapped requester can see the restricted ticket's public messages and
 attachments. Owners can also see the private notes and their attachments.
-Migration history and exact
-originals can include all private conversations and stay owner-only. Import-kit
+Migration history and exact originals can include all private conversations and
+stay owner-only. Import-kit
 checks the live session, membership, owner role, tenant and privacy revision at
 atomic boundaries. A new source with an erased exact identity is refused.
 
 The ordinary adoption erasure flow runs the Freshservice custody port. It
 sanitizes affected retained plans, provenance and before-images, withdraws the
 saved artifacts linked to affected source records, and removes their native
-attachments. A shared CSV file containing an erased ticket is withdrawn
+attachments. An identity found only in attachment metadata also triggers
+withdrawal. A shared CSV file containing an erased ticket is withdrawn
 whole. Affected native conversations are redacted in full. The erasure journal and
 source tombstones prevent undo/resume resurrecting the erased source. Unrelated
 tickets remain separate. An unresolved erasure port must keep the adoption job

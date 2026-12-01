@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "0c576f35af575d619b376a9820038f4c92a6a359f0890078b3bbebdea8b8f560",
+      "sha256": "fdf8c32d747248436c389ac4d7e908466162be9a965863d1241601645d0d3ec2",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "98a7bad03d1bd4341fddbc90ae89a86f9621443429c79d9b1698673db44b34e4",
+      "sha256": "97169493a7369aefc1b3fc16b4c76f4ddfdc42751be4c6a6f760cf0a74265f64",
       "executable": false
     },
     "DEMO.md": {
@@ -720,7 +720,7 @@
       "executable": false
     },
     "docs/FRESHSERVICE-MIGRATION.md": {
-      "sha256": "81e9272e626fce3fc0a26f99a01cb845d97af52abf932f2a400928f3b4a7f835",
+      "sha256": "56db4fb35327e7b97d983f7dca4a861134dbdaa8950120ca0327f9f84e942224",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -2092,7 +2092,7 @@
       "executable": false
     },
     "src/features/adoption/freshservice-import/format.ts": {
-      "sha256": "0226b90f469e721ccab93cad996d391cdb3a3070e611edd39241b7bac11d68fd",
+      "sha256": "9c9db19cdfbc44481a99464a4988c91943835c02cf8cdf54f5b330fbb9abb164",
       "executable": false
     },
     "src/features/adoption/freshservice-import/index.ts": {
@@ -2100,11 +2100,11 @@
       "executable": false
     },
     "src/features/adoption/freshservice-import/mapping.ts": {
-      "sha256": "36de2049f18f5650703cdf68c02805846040106b5da86360314edc40834f161e",
+      "sha256": "56bf3df4c5624c712e38046bb0a6f1ee0c2e2824703403be2814cec6a6d5f513",
       "executable": false
     },
     "src/features/adoption/freshservice-import/privacy.ts": {
-      "sha256": "f1cf582147a4bcc9075384b5b66d816d17c280e255909d640cef603c73aa58e9",
+      "sha256": "a0494de4e460a24d9291c9c60d6cc8b5af1cffcc58658e5e57eff77b242a9a20",
       "executable": false
     },
     "src/features/adoption/freshservice-import/targets.ts": {
@@ -6552,7 +6552,7 @@
       "executable": false
     },
     "tests/adoption/freshservice-import.mjs": {
-      "sha256": "c241bffcc20e7f77e4f15f401eb528f5eb1de8086e06e25b2305f21d552bca91",
+      "sha256": "a2a0d515e9c0cf5df356bcb9c31420aaa0f89f6fc3ec2f61fa8aef2bea649f56",
       "executable": false
     },
     "tests/adoption/freshservice-network-fixture.ts": {

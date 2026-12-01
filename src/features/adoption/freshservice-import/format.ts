@@ -46,7 +46,7 @@ function linkAttachments(tickets: Map<string, Ticket>, files: { file: SavedFile;
     const attachments = ticket.attachments ??= [];
     requireInput(!attachments.some(item => item.sourceId === sourceId && item.conversationId === conversationId), 'Duplicate bytes for the same source attachment');
     attachments.push({
-      sourceId, conversationId, name: safeFileName(metadata.name),
+      sourceId, conversationId, name: safeFileName(metadata.name.toWellFormed()),
       contentType: safeContentType(typeof metadata.content_type === 'string' ? metadata.content_type : ''),
       visibility: conversation?.private ? 'private' : 'public',
       createdAt: metadata.created_at !== undefined ? timestamp(metadata.created_at) : conversation ? timestamp(conversation.created_at) : ticket.created,

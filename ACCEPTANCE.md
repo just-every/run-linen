@@ -2706,7 +2706,7 @@ Core · target · **partial** · Rules D-4, D-6
 3. Attachments and private notes match by hash and visibility.
 4. A scale run on an account seeded with 50,000 tickets with attachments completes within 24 hours with no request rejected for exceeding the rate limit.
 
-**Evidence.** `tests/adoption/freshservice-import.mjs` exercises owner review of saved ticket and conversation attachments, durable resume, exact SHA-256 downloads and native visibility. `src/features/adoption/freshservice.ts` and `tests/adoption/runtime.mjs` cover the separate coexistence path.
+**Evidence.** `tests/adoption/freshservice-import.mjs` exercises owner review of saved ticket and conversation attachments, reported field omissions, durable resume, exact SHA-256 downloads, native visibility and erasure of linked attachment bytes and originals. `src/features/adoption/freshservice.ts` and `tests/adoption/runtime.mjs` cover the separate coexistence path.
 **Gap.** Saved jobs accept up to 100 tickets and 1 MiB of source files. Live attachment retrieval, assets, catalog, knowledge, SLA and the 50,000-ticket run remain open.
 
 #### MIGRATE-002 — Jira Service Management migration

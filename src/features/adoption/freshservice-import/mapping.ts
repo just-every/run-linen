@@ -1,9 +1,42 @@
 import { canonicalJson, sha256, type ImportMapping } from '../../../modules/import-kit/src/d1/index';
-import { stableId, type ParsedExport } from './format';
+import { stableId, type ParsedExport, type Ticket } from './format';
 import { emptyRelated } from './targets';
 import { savedAttachmentKey } from '../../work/attachment-bytes';
 
 export const MAPPING_VERSION = 'linen-freshservice-files-v1';
+const csvFields = ['Ticket Id','Subject','Description','Status','Requester Email','Created Time','Last Updated Time','Type'];
+const ticketFields = ['id','subject','description_text','status','type','requester_id','created_at','updated_at'];
+const conversationFields = ['id','ticket_id','body_text','private','user_id','created_at'];
+const attachmentFields = ['id','name','size','content_type','created_at'];
+
+function freshserviceOmissions(ticket: Ticket) {
+  const omissions = new Map<string, string>();
+  const retain = (field: string) => omissions.set(field, 'Retained in source history only.');
+  const inspect = (parent: Record<string, unknown>, fields: string[], prefix: string, conversationId: string | null) => {
+    const attachmentPath = `${prefix}attachments`;
+    for (const field of Object.keys(parent)) {
+      if (!fields.includes(field) && (field !== 'attachments' || !Array.isArray(parent.attachments))) retain(prefix + field);
+    }
+    if (!Array.isArray(parent.attachments)) return 0;
+    let missing = 0;
+    for (const metadata of parent.attachments) {
+      const imported = ticket.attachments?.find(file => file.conversationId === conversationId && file.sourceId === String(metadata?.id));
+      if (!imported) { missing++; continue; }
+      for (const field of Object.keys(metadata)) if (!attachmentFields.includes(field)) retain(`${attachmentPath}[].${field}`);
+      if (metadata.name !== imported.name) omissions.set(`${attachmentPath}[].name`, 'Filename adjusted for safe download. The original stays in source history.');
+      if (metadata.content_type !== undefined && metadata.content_type !== imported.contentType) {
+        omissions.set(`${attachmentPath}[].content_type`, 'Content type normalized for native metadata. The original stays in source history.');
+      }
+    }
+    return missing;
+  };
+  const raw = ticket.raw as Record<string, unknown>;
+  let missing = inspect(raw, Object.hasOwn(raw, 'Ticket Id') ? csvFields : ticketFields, '', null);
+  for (const conversation of ticket.conversations) missing += inspect(conversation, conversationFields, 'conversations[].', String(conversation.id));
+  if (missing) omissions.set('attachments', `${missing} attachment(s) have metadata but no supplied bytes. Their metadata stays in source history.`);
+  return [...omissions].map(([field, reason]) => ({field, reason}));
+}
+
 export function mapping(parsed: ParsedExport, destination: string, namespace: string, system='freshservice', version=MAPPING_VERSION): ImportMapping {
   return { version, map(record) {
     const t = parsed.tickets.get(record.sourceId)!;
@@ -15,12 +48,14 @@ export function mapping(parsed: ParsedExport, destination: string, namespace: st
       { reason: `${system === 'freshservice' ? 'Embedded files' : 'Attachment bytes, embedded files'}, service-request item fields, assets, problems, changes, approvals, workflows and custom relationships are not mapped. Original supplied files are retained for owner review.` },
       ...(!parsed.identities[t.requester] ? [{field:'requester',reason:'Unresolved historical requester; no account created and record remains owner-only.'}] : []),
     ];
-    const raw = t.raw as any;
-    for (const key of Object.keys(raw)) if (!(key === 'attachments' && system === 'freshservice') && !['Ticket Id','Subject','Description','Status','Requester Email','Created Time','Last Updated Time','Type','id','subject','description','requester','created_at','updated_at','comments','description_text','status','type','requester_id'].includes(key)) unmapped.push({field:key,reason:'Retained in original/source history only; no native semantics or authority assigned.'});
     if (system === 'freshservice') {
-      const declaredFiles = [raw, ...t.conversations].reduce((count, parent) => count + (Array.isArray(parent.attachments) ? parent.attachments.length : 0), 0);
-      const missingFiles = declaredFiles - (t.attachments?.length ?? 0);
-      if (missingFiles > 0) unmapped.push({field:'attachments', reason:`${missingFiles} attachment(s) have metadata but no supplied bytes. Their metadata stays in source history.`});
+      unmapped.push(...freshserviceOmissions(t));
+    } else {
+      for (const key of Object.keys(t.raw as object)) {
+        if (![...csvFields, ...ticketFields, 'description','requester','comments'].includes(key)) {
+          unmapped.push({field:key,reason:'Retained in original/source history only; no native semantics or authority assigned.'});
+        }
+      }
     }
     if (!kind) return {effects:[],unmapped,rejection:'Unsupported ticket type; retained source only'};
     const messages = [{ id: stableId(workId,'description'), workspace_id:destination, work_id:workId, author_id:requester, visibility:'public',body:t.description,source_key:system+':description',created_at:t.created }, ...t.conversations.map(c => ({id:stableId(workId,'conversation',String(c.id)),workspace_id:destination,work_id:workId,author_id:parsed.identities[`user:${c.user_id}`] ?? stableId(namespace,`user:${c.user_id}`),visibility:c.private ? 'private' : 'public',body:c.body_text,source_key:`${system}:conversation:${c.id}`,created_at:new Date(c.created_at).toISOString()}))].sort((a,b)=>a.id.localeCompare(b.id));
