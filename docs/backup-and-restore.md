@@ -1,5 +1,9 @@
-Everything Linen keeps lives in the folder you run it from. A backup is one archive file you
-make with `rer export` and keep somewhere safe; `rer import` puts it back.
+For a local installation, `rer export` makes a native recovery archive and `rer import`
+restores it. Keep the archive and the exact adapted source revision together. A report
+download is for analysis and cannot be imported as an installation backup.
+
+The CLI archive commands target local storage. For a hosted installation, follow the
+provider backup responsibilities in [the deployment guide](/docs/deploy).
 
 ## Make a backup
 
@@ -13,9 +17,11 @@ Name the file with the date. Archives go in the `exports/` folder of your checko
 never serves, or at a full path outside the checkout, such as a backup drive. `rer` refuses any
 other place inside the folder, so an archive can never end up on a page.
 
-The archive holds your workspace, people, requests, conversations, attachments and history, with
-a check of its own integrity. It deliberately leaves out signed-in sessions and stored provider
-credentials. Keep it as private as the data in it.
+The archive holds your workspace, people, requests, conversations, attachments, history
+and persisted configuration, including portal branding, ticket field definitions and
+values, and SLA calendars and policies. It has an integrity check. Retain source changes
+in Git and keep separately protected recovery settings, signed-in sessions and provider
+credentials out of the archive. Keep the archive as private as the data in it.
 
 ## Restore
 
@@ -58,7 +64,24 @@ installation, for example `'alex@example.com'`. Keep the quotes, not the angle b
   repeats an action on its own after a restore, and restored history never brings back
   permission to act: current grants are checked again at every action.
 
-## Keep a habit
+## Rehearse an upgrade of an adapted installation
+
+1. Commit the adaptation, including any additive migrations, and keep that commit reachable.
+   Record `git rev-parse HEAD` and `rer --version` alongside a fresh private archive. Keep
+   a copy of your owner configuration instructions and provider recovery information.
+2. Restore the archive in a separate clean checkout of that exact adapted commit. Use an
+   absolute archive path when the file lives elsewhere. Carry out the owner setup and check
+   that you can read a representative request, its field values and any attachment. Also
+   check the branding, field definitions and policy. Keep external work on hold.
+3. Prepare the upgrade on your adaptation branch using Git. Review upstream changes to
+   settings, routes and migrations, preserve applied migration files, and rerun your
+   adaptation checks against the candidate. Stop the rehearsal instance, switch that
+   same checkout to the candidate and run `rer setup` with the original owner email.
+   Restart with `rer dev` and repeat the readbacks. Switching commits in the same rehearsal
+   checkout keeps the restored local store available for the upgrade.
+4. Keep the pre-upgrade archive and its exact adapted commit. If the upgrade fails, recover
+   by restoring that pair into a clean checkout. Checking out older source over a migrated
+   database does not reverse its migrations.
 
 Make a backup before every update of Linen and on a regular schedule, keep more than one, and try
 a restore into a spare checkout now and then. A backup you have never restored is a hope, not a
