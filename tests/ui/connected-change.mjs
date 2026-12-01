@@ -76,6 +76,10 @@ export async function connectedChanges(env) {
   await captureJourney(page,{path:out+'/J4-London-recovered-Sydney-unknown.png',fullPage:true});
   await page.goto(base+'/app#/simplifications/'+simplification.id);
   const measured=await action(page,'Measure the resulting service',{},'/measure');assert.equal(measured.state,'measuring');assert.ok(measured.data.machineMeasurement.totals.exposure>0);assert.equal(measured.data.comparison.avoidedCostUsd,null);assert.ok(measured.data.machineMeasurement.coverage.excluded.includes('human effort'));
+  await page.reload();
+  await page.getByText('Full evidence, versions and remaining uncertainty', { exact: true }).press('Enter');
+  const exposure = page.getByText('Machine measurement · Totals · Exposure', { exact: true });
+  assert.equal(await exposure.locator('xpath=following-sibling::dd').innerText(), String(measured.data.machineMeasurement.totals.exposure));
   await captureJourney(page,{path:out+'/J6-total-work-limits.png',fullPage:true});
   const second=await newChange(env,'Restore Sydney cohort with independent verification',employee.id);await authorize(env,second);
   assert.equal((await phase(env,second.id,'canary')).data.state,'canary-verified');

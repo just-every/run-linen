@@ -7268,7 +7268,7 @@
       "executable": false
     },
     "tests/ui/connected-change.mjs": {
-      "sha256": "71ae5f9f188d8b69c311fae28d989260eae9801d069e077f0995301811b45836",
+      "sha256": "9cfe042b3cd075003683731ff31a5ba3a53e5d5aea0476e461a9ebf11a0d2e4b",
       "executable": false
     },
     "tests/ui/connected-frontier.mjs": {
