@@ -107,6 +107,7 @@ export async function editChange(db: D1Database, p: Principal, r: ServiceRecord,
 }
 export async function authorizeChange(db: D1Database, p: Principal, r: ServiceRecord, b: Record<string, any>) {
     p=await currentPrincipal(db,p);
+    if(r.data.reviewState==='closed')throw new ApiError(409,'change_review_closed','The post-implementation review is closed');
     if (r.data.changeType==='standard') throw new ApiError(409,'catalog_approval','Standard changes use catalog preapproval and separate grant binding');
     if (!p.roles.some(x => ['owner', 'approver'].includes(x)))
         throw new ApiError(403, 'authority', 'Approver required');

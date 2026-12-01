@@ -49,7 +49,7 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  await attachArchiveRecurrence(ok,source);
  await classifyArchiveWork(ok,source);
  await attachArchiveCalendar(ok,request,source);
- await attachArchiveTemplates(ok,source);
+ const sourceReview=await attachArchiveTemplates(ok,source);
  await attachArchiveApplications(ok,source,(path,init)=>harness.fetch(origin+'/api/v1'+path,{...init,headers:{Origin:origin,...init.headers}}));
  const reviewApp=(await ok('/applications','GET',undefined,source)).items.find(app=>app.data.name==='Portable Salesforce');
  const firstOn=new Date().toISOString().slice(0,10);
@@ -77,7 +77,7 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  assert.equal(restoredRole.active,false,'Workspace transfer does not activate custom role authority');
  assert.deepEqual(restoredRole.permissions,['ticket.read']);
  assert.deepEqual(restoredRole.members,[],'Source assignments stay history-only in a different workspace');
- await checkArchiveTemplates(ok,dest);
+ await checkArchiveTemplates(ok,dest,sourceReview);
  await checkArchiveApplications(ok,request,dest);
  assert.equal(report.sourceCounts.work_access_review_schedules,1);
  assert.equal(report.sourceCounts.work_access_reviews,1);

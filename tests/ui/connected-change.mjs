@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 import { promises as fs } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -113,6 +113,147 @@ export async function connectedChanges(env) {
   const response=page.waitForResponse(r=>r.url().endsWith('/service-notifications/'+notice.id+'/reconcile'));await reconcile.getByRole('button',{name:'Check actual delivery'}).click();assert.equal((await response).status(),200);
   assert.equal((await api('/service-notifications')).items.find(n=>n.id===notice.id).state,'delivered');
   await captureJourney(page,{path:out+'/J4-native-delivery-readback.png',fullPage:true});
+}
+
+export async function postImplementationReview(env) {
+  const { api, base, browser, fixture, out } = env;
+  const owner = (await api('/session')).principal.userId;
+  const email = 'review-operator@example.test';
+  const reviewer = await api('/members', { name: 'Change review operator', email, password: 'synthetic-Connected-browser-2026', roles: ['operator'] });
+  const service = await api('/services', {
+    name: 'Production sign-in', description: 'Employee sign-in', businessImpact: 'Employees need new sessions',
+    source: 'Fixture service register', observedAt: later(0),
+  });
+  const signingSecret = randomBytes(32).toString('hex');
+  const connection = await api('/connections', {
+    provider: 'monitoring-webhook', name: 'Signed Uptime review fixture', config: {}, secret: JSON.stringify({ signingSecret }),
+  });
+  const checked = await api(`/connections/${connection.id}/test`, { revision: 1 });
+  assert.equal(checked.status, 'inbound-unobserved');
+  const externalMonitorId = 'synthetic-linen-pir-check';
+  const check = await api('/monitors', {
+    name: 'Production HTTPS sign-in', source: 'uptime', externalMonitorId, priority: 'P1',
+    serviceId: service.id, connectionId: connection.id, freshnessMs: 60000, cohorts: [reviewer.id],
+  });
+  await api('/oncall-rotations', {
+    serviceId: service.id, startsAt: later(-60000), endsAt: later(3600000), recipientIds: [owner],
+  });
+  const observationWindowMs = 15_000;
+  async function send(kind, id, observedAt) {
+    const body = JSON.stringify({ schemaVersion: 2, monitorId: externalMonitorId, kind, id, observedAt });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', signingSecret).update(timestamp + '.' + body).digest('base64url');
+    const response = await fetch(base + `/api/v1/webhooks/monitoring/${check.id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-lamp-timestamp': timestamp, 'x-lamp-signature': signature },
+      body,
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    const result = await response.json();
+    assert.equal(result.stale, false);
+    assert.equal(result.outOfOrder, false);
+    return result.status;
+  }
+
+  const context = await browser.newContext({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } });
+  try {
+    const operator = await context.newPage();
+    await signIn(operator, base, email);
+    // Use a separate beneficiary because the earlier failed rollback still fences its own resource.
+    const draft = await newChange({ ...env, serviceId: service.id }, 'Replace the sign-in bridge', reviewer.id);
+    const path = `/changes/${draft.id}`;
+    await operator.goto(base + '/app#' + path);
+    const edited = await action(operator, 'Edit watching checks', {
+      monitorIds: [check.id], observationWindowSeconds: observationWindowMs / 1000,
+    }, path, 'Save watching checks');
+    assert.deepEqual(edited.data.monitorIds, [check.id]);
+    assert.equal(edited.data.observationWindowMs, observationWindowMs);
+    await operator.reload();
+    await operator.getByText('Edit watching checks', { exact: true }).click();
+    assert.equal(await operator.getByRole('checkbox', { name: check.data.name, exact: true }).isChecked(), true);
+
+    await fixture({ partial: false, probeUnknown: false, failedRollback: false, failDeployment: false });
+    await env.page.reload();
+    await authorize(env, edited);
+    const canary = await phase(env, draft.id, 'canary');
+    assert.equal(canary.data.state, 'canary-verified');
+    const failureId = 'synthetic-linen-pir-failed';
+    const recoveryId = 'synthetic-linen-pir-recovered';
+    const healthyId = 'synthetic-linen-pir-window';
+    const failureAt = Date.parse(canary.data.implementationStartedAt) + 1;
+    assert.equal(await send('trigger', failureId, failureAt), 'failed');
+    await api('/services/process-due', {});
+    const incident = (await api('/incidents')).items.find(item => item.data.monitorId === check.id);
+    assert.equal(incident.data.suspectedChanges.find(cause => cause.changeId === draft.id).state, 'suspected');
+    assert.deepEqual(incident.data.onCallRecipients, [owner]);
+    assert.ok((await api('/service-notifications')).items.some(item => item.record_id === incident.id && item.kind === 'oncall-page'));
+    await api(`/incidents/${incident.id}/change-cause`, {
+      revision: incident.revision, changeId: draft.id, decision: 'confirmed',
+      evidenceIds: [failureId, canary.data.invocations.at(-1).executionId],
+      reason: 'The signed check failed during the new sign-in canary.',
+    });
+    const rollback = await phase(env, draft.id, 'compensate');
+    assert.equal(rollback.data.state, 'compensated');
+    const rollbackInvocation = rollback.data.invocations.at(-1);
+    assert.equal(rollbackInvocation.state, 'verified');
+    assert.ok(rollbackInvocation.evidenceIds.length);
+
+    const summary = 'The sign-in canary caused the incident. The previous release was restored and verified.';
+    const close = expected => action(operator, 'Close review', { summary }, path + '/review', 'Close post-implementation review', expected);
+    await operator.reload();
+    assert.equal((await close(409)).error.code, 'change_health_unready');
+    const review = operator.getByRole('region', { name: 'Post-implementation review', exact: true });
+    await review.getByRole('alert').getByText(/do not yet prove the observation window/).waitFor();
+    assert.equal((await api(path)).data.postImplementationReview, undefined);
+
+    const recoveredAt = Date.now();
+    assert.equal(await send('recovery', recoveryId, recoveredAt), 'healthy');
+    assert.equal((await close(409)).error.code, 'change_health_unready', 'One recovery event cannot prove the window');
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, recoveredAt + observationWindowMs - Date.now())));
+    assert.equal(await send('recovery', healthyId, Date.now()), 'healthy');
+    assert.equal((await close(409)).error.code, 'change_health_unready', 'The linked incident needs its recorded recovery');
+    await api('/services/process-due', {});
+    const recovered = await api('/incidents/' + incident.id);
+    const deploymentWrites = async () => (await (await fetch(base + '/__fixture/evidence')).json()).calls.filter(call => call.kind === 'deployment-write').length;
+    const writesBefore = await deploymentWrites();
+    const closed = await close(200);
+    assert.equal(await deploymentWrites(), writesBefore, 'Closing the review does not dispatch any provider effect');
+    assert.equal(closed.data.state, 'compensated');
+    assert.equal(closed.data.reviewState, 'closed');
+    const recorded = closed.data.postImplementationReview;
+    assert.equal(recorded.outcome, 'failed');
+    assert.deepEqual(recorded.incidentIds, [incident.id]);
+    assert.equal(recorded.incidentSources[0].revision, recovered.revision);
+    assert.deepEqual(recorded.incidentSources[0].monitorEvents.map(event => event.id), [failureId, recoveryId]);
+    assert.deepEqual(recorded.healthEvidence.checks[0].eventIds, [healthyId, recoveryId]);
+    assert.deepEqual(recorded.backouts[0].evidenceIds, rollbackInvocation.evidenceIds);
+    const operatorApi = apiFor(operator);
+    const replay = await operatorApi(path + '/review', { revision: rollback.revision, summary });
+    assert.equal(replay.revision, closed.revision);
+    assert.deepEqual(replay.data.postImplementationReview, recorded);
+    await assert.rejects(operatorApi(path + '/dispatch', {
+      revision: closed.revision, phase: 'compensate', idempotencyKey: 'synthetic-linen-pir-post-close',
+    }), /change_review_closed/);
+    assert.equal(await deploymentWrites(), writesBefore);
+
+    await operator.reload();
+    await review.getByText(summary, { exact: true }).waitFor();
+    const incidentLink = review.getByRole('link', { name: incident.data.title, exact: true });
+    assert.equal(await incidentLink.getAttribute('href'), '#/incidents/' + incident.id);
+    await review.getByText(/Uptime failure/).getByText(failureId, { exact: true }).waitFor();
+    await review.getByText(/Uptime recovery/).getByText(recoveryId, { exact: true }).waitFor();
+    await review.getByText(/Verified rollback/).getByText(rollbackInvocation.id, { exact: true }).waitFor();
+    await review.getByText('Health evidence', { exact: true }).click();
+    await review.getByText(healthyId, { exact: true }).waitFor();
+    await captureJourney(operator, { path: out + '/CHANGE-010-closed-review.png', fullPage: true });
+
+    const report = await api('/operations-kpis?' + new URLSearchParams({ start: later(-3600000), end: later(60000), timezone: 'UTC' }));
+    assert.equal(report.metrics.find(metric => metric.key === 'change.success').records.find(change => change.id === draft.id).outcome, 'failed');
+    assert.equal(report.metrics.find(metric => metric.key === 'change.caused-incidents').numerator, 1);
+  } finally {
+    await context.close();
+  }
+  console.log('PASS CHANGE-010 browser: watching checks, red and short-window refusals, signed Uptime evidence, linked Oncall incident and verified rollback');
 }
 
 

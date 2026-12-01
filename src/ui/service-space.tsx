@@ -5,6 +5,7 @@ import { NewRelease, ReleaseDetails } from './releases';
 import { LinkedTickets } from "./work-relationships";
 import { ChangeTemplates } from './change-templates';
 import { ChangeCalendar } from './change-calendar';
+import { ChangeReview } from './change-review';
 import { ProblemProposals } from './problem-proposals';
 import { DependencyDetails } from "./dependency-details";
 import { ProblemDetails } from "./problem-actions";
@@ -322,6 +323,7 @@ export function ServiceSpace({
                     canary or rollback is not complete until its independent
                     evidence is admitted.
                   </Notice>
+                  <ChangeReview key={record.id} record={record} canEdit={canEdit} refresh={detail.refresh} />
                 </>
               )}
               {section === "suppliers" && (

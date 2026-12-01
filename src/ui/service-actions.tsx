@@ -21,6 +21,7 @@ export function ServiceActions({
     operator = session.principal.roles.some((r) =>
       ["owner", "operator"].includes(r),
     );
+  if (section === "changes" && d.reviewState === "closed") return null;
   if (!operator) return section === "changes" ? <ChangeAuthority record={record} refresh={refresh}/> : null;
   return (
     <>

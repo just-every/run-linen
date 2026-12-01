@@ -28,18 +28,21 @@ export function serviceEvent(db: D1Database, p: Principal, r: Pick<ServiceRecord
 }
 
 /** Readers never expose the event payload or reconstruct erased historical values. */
-export async function serviceHistory(env: Env, p: Principal, r: ServiceRecord) {
+export async function serviceHistory(env: Env, p: Principal, r: ServiceRecord, hideReviewEvidence = false) {
   const db=env.DB;
   const rows = (await db.prepare('SELECT id,actor_id,kind,data_json,created_at FROM svc_events WHERE workspace_id=? AND record_id=? ORDER BY created_at,rowid')
     .bind(p.workspaceId, r.id).all<{ id: string; actor_id: string; kind: string; data_json: string; created_at: string }>()).results;
   return { items: await Promise.all(rows.map(async row => {
     const projected=await readHistoryEvent({env,principal:p},'service.record_changed',row.data_json,row.actor_id,row.id,'service');
     const delivery=projected.changes.find(change=>change.field==='deliveryState');
+    const changes = hideReviewEvidence
+      ? projected.changes.filter(change => !['postImplementationReview','healthEvidence'].includes(change.field))
+      : projected.changes;
     return { id: row.id, at: row.created_at, kind: row.kind==='notification-state-changed' ? 'notification' as const : 'change' as const, action: row.kind, visibility: 'private',
       ...(delivery ? {body:`Delivery state: ${delivery.after}`,delivery:{state:delivery.after}} : {}),
       actor: (projected.actor ? projected.actor.name ?? projected.actor.id : row.actor_id), actorKind: (projected.actor ? projected.actor.kind : 'person'),
-      changes: projected.changes, ...('source' in projected && projected.source ? {source:projected.source} : {}), ...(projected.redacted ? { redacted: projected.redacted, redactedAt: projected.redactedAt,
-        redaction: { reason: 'erasure', at: projected.redactedAt, cleared: projected.changes.length === 0 } } : {}) };
+      changes, ...('source' in projected && projected.source ? {source:projected.source} : {}), ...(projected.redacted ? { redacted: projected.redacted, redactedAt: projected.redactedAt,
+        redaction: { reason: 'erasure', at: projected.redactedAt, cleared: changes.length === 0 } } : {}) };
   })) };
 }
 

@@ -177,7 +177,7 @@ async function applyMonitorObservations(env: Env, p: Principal, monitor: ReturnT
                 incident = await newIncident(env.DB, p, { title: `${monitor.data.name}: ${observation.status}`, serviceId: monitor.data.serviceId,
                     impact: 'Observed service interruption; affected coverage requires confirmation', cohorts: monitor.data.cohorts || ['unassessed'],
                     visibility: 'operators', priority: observation.priority, monitorEventKey: monitor.id + ':' + observation.id,
-                    monitorId: monitor.id, monitorAlertKey: alertKey, monitorStartedAt: observation.observedAt, monitorEpisodeKey: monitor.id + ':' + observation.id, context: monitor.data.context });
+                    monitorId: monitor.id, monitorAlertKey: alertKey, monitorStartedAt: observation.observedAt, monitorEpisodeKey: monitor.id + ':' + observation.id, context: monitor.data.context }, observation.observedAt);
             } catch (error) {
                 const existing = await env.DB.prepare("SELECT * FROM svc_records WHERE workspace_id=? AND kind='incident' AND json_extract(data_json,'$.monitorEpisodeKey')=?")
                     .bind(p.workspaceId, monitor.id + ':' + observation.id).first<RecordRow>();
