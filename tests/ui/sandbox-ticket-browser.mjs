@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {apiFor,finishFirstRun,signIn} from './connected-helpers.mjs';
+import {action,apiFor,finishFirstRun,signIn} from './connected-helpers.mjs';
 
 const base=process.env.LINEN_TEST_URL;
 if(!base)throw Error('Use tests/ui/run.mjs tests/ui/sandbox-ticket-browser.mjs');
@@ -49,12 +49,19 @@ try {
   await Promise.all([owner,reviewer,employee].map(page=>page.setViewportSize({width,height:900})));
   const originalReply='We received your request.';
   const updatedReply='We checked your request and are preparing a replacement.';
-  const scenario=await api('/work-scenarios',{name:'Workspace reply '+width,scope:'workspace',steps:{message:{visibility:'public',body:originalReply}}});
-  const privateScenario=await reviewApi('/work-scenarios',{name:'Reviewer’s private reply '+width,scope:'author',steps:{message:{visibility:'public',body:'Private configuration'}}});
-  const template=await api('/notification-templates',{revision:0,name:'Public update '+width,subject:'Update on {{ticket.title}}',body:'Hi {{requester.first_name}}, there is a reply.',reason:'Public update template'});
-  const rule=await api('/notification-rules',{revision:0,name:'Requester copy '+width,event:'ticket.public_update',channel:'portal',conditions:{},recipients:[{type:'field',value:'requester'}],templateId:template.id,mandatory:false,enabled:false,reason:'Await review before enabling'});
   const work=(title,kind='request')=>employeeApi('/work',{title,body:'My display needs a replacement cable.',kind,deduplicationKey:crypto.randomUUID()});
   const original=await work('Existing ticket '+width),frozen=await api('/work/'+original.id);
+  await owner.goto(base+'/app#/work/'+original.id);
+  const scenario=await action(owner,'Create a workspace reply scenario',{name:'Workspace reply '+width,reply:originalReply},'/work-scenarios','Save workspace scenario',201);
+  assert.deepEqual(await api('/work/'+original.id),frozen);
+  const privateScenario=await reviewApi('/work-scenarios',{name:'Reviewer’s private reply '+width,scope:'author',steps:{message:{visibility:'public',body:'Private configuration'}}});
+  await owner.goto(base+'/app#/notifications');
+  await owner.getByRole('heading',{name:'Rules, templates & preferences'}).waitFor();
+  await owner.getByLabel('Edit an existing template').selectOption('');
+  const template=await action(owner,'New notification template',{name:'Public update '+width,subject:'Update on {{ticket.title}}',body:'Hi {{requester.first_name}}, there is a reply.',reason:'Public update template'},'/notification-templates','Save notification template',201);
+  await owner.getByLabel('Rule recipient type').selectOption('field');
+  const rule=await action(owner,'Add a notification rule',{name:'Requester copy '+width,event:'ticket.public_update',channel:'portal',recipient:'requester',templateId:template.id,enabled:false,consent:true,reason:'Await review before enabling'},'/notification-rules','Save notification rule',201);
+  const unchangedRule=await api('/notification-rules',{revision:0,name:'Other rule '+width,event:rule.event,channel:rule.channel,conditions:{state:'open',kind:'question'},recipients:rule.recipients,templateId:template.id,mandatory:false,enabled:false,reason:'Unrelated portal rule'});
   const inbox=await employeeApi('/notification-inbox');
   const sandboxName='Reviewed ticket rehearsal '+width;
   await owner.goto(base+'/app#/sandboxes');
@@ -67,6 +74,11 @@ try {
   const sample={scenarioId:scenario.id,ruleId:rule.id,sample:{kind:'request',state:'open'}};
   await refused(owner,path+'/test-ticket',{...sample,revision:draft.revision,scenarioId:privateScenario.id},404,'sandbox_ticket_configuration');
   await refused(employee,path+'/test-ticket',{...sample,revision:draft.revision},403,'forbidden');
+
+  const unchangedEditor=owner.locator('details').filter({has:owner.getByText('Edit portal rule: '+unchangedRule.name,{exact:true})});
+  await unchangedEditor.locator('summary').press('Enter');
+  const unchanged=await clickWrite(owner,unchangedEditor.getByRole('button',{name:'Save sandbox portal rule'}),path+'/ticket-configuration/portal-rule/'+unchangedRule.id,200,'PUT');
+  assert.deepEqual(unchanged,draft,'Reserializing conditions should leave the draft unchanged');
 
   const scenarioEditor=owner.locator('details').filter({has:owner.getByText('Edit ticket scenario: '+scenario.name,{exact:true})});
   await scenarioEditor.locator('summary').press('Enter');
@@ -87,6 +99,10 @@ try {
   await clickWrite(owner,rehearseButton,path+'/test-ticket');
   await rehearsal.getByText('The sample ticket does not match the portal rule.').waitFor();
   await rehearsal.getByLabel('Sample ticket kind').selectOption('request');
+  await rehearsal.getByLabel('Sample requester language').fill('es-US');
+  await clickWrite(owner,rehearseButton,path+'/test-ticket');
+  await rehearsal.getByText('The template language (en-US) does not match the sample requester’s preference (es-US).').waitFor();
+  await rehearsal.getByLabel('Sample requester language').fill('en-US');
   await clickWrite(owner,rehearseButton,path+'/test-ticket');
   await rehearsal.getByText(updatedReply,{exact:true}).waitFor();
   await rehearsal.getByText('Update on Sample ticket',{exact:true}).waitFor();
@@ -100,6 +116,8 @@ try {
   const selfApprove=owner.getByRole('button',{name:'Approve reviewed package'});
   const apply=owner.getByRole('button',{name:'Promote reviewed configuration'});
   async function review(row) {
+   assert.equal(row.tickets,null,'Review does not expose the draft configuration');
+   assert.deepEqual(row.reviewedPortalRules.map(rule=>rule.id),[rule.id]);
    await reviewer.goto(base+'/app#/sandboxes/'+row.id);
    for(const label of ['ticket scenario','portal notification rule']) {
     const diff=reviewer.getByText(new RegExp('^'+label+' ·')).first();
@@ -107,6 +125,10 @@ try {
     await diff.locator('..').getByRole('heading',{name:'Before',exact:true}).waitFor();
     await diff.locator('..').getByRole('heading',{name:'After',exact:true}).waitFor();
    }
+   const notice=reviewer.getByText('Portal message for '+rule.name,{exact:true});
+   await notice.press('Enter');
+   await notice.locator('..').getByText(template.subject,{exact:true}).waitFor();
+   await notice.locator('..').getByText(template.body,{exact:true}).waitFor();
    await clickWrite(reviewer,reviewer.getByRole('button',{name:'Approve reviewed package'}),'/sandboxes/'+row.id+'/approve');
   }
   async function runLive(ticket,reply,portalExpected) {
@@ -140,8 +162,10 @@ try {
   await employee.goto(base+'/app#/preferences');
   await employee.reload();
   await employee.getByRole('region',{name:'Your notification inbox'}).getByText('Update on Promoted ticket '+width,{exact:true}).waitFor();
-  const active=(await api('/notification-config')).rules.find(item=>item.id===rule.id);
+  const {rules}=await api('/notification-config');
+  const active=rules.find(item=>item.id===rule.id);
   assert.deepEqual([active.revision,active.enabled,active.conditions],[2,true,{kind:'request'}]);
+  assert.equal(rules.find(item=>item.id===unchangedRule.id).revision,1);
 
   await owner.goto(base+'/app#'+path);
   const rollback=await clickWrite(owner,owner.getByRole('button',{name:'Request reviewed rollback'}),path+'/rollback-package',201);

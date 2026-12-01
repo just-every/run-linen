@@ -1,7 +1,7 @@
 import type {Context} from 'hono';
 import {notificationConditions, ruleDto} from '../features/execution/notification-rules';
 import {fillNotification, notificationConditionsMatch} from '../features/execution/notification-render';
-import {latestRuleSql, latestTemplateSql, type NotificationRule, type NotificationTemplate} from '../features/execution/notification-schema';
+import {languageValue, latestRuleSql, latestTemplateSql, type NotificationRule, type NotificationTemplate} from '../features/execution/notification-schema';
 import {ApiError, auditStatement, now, requiredString} from './http';
 import type {AppEnv} from './types';
 
@@ -47,29 +47,35 @@ function findEntry<T extends {id:string}>(entries:T[],id:unknown):T {
  if(!entry)throw new ApiError(404,'sandbox_ticket_configuration','Choose an available workspace public-reply scenario or requester portal rule');
  return entry;
 }
+function sameConditions(before:Record<string,string>,after:Record<string,string>) {
+ return Object.keys(before).length===Object.keys(after).length&&Object.entries(before).every(([key,value])=>after[key]===value);
+}
 export async function editTicketConfiguration(c:C,draft:TicketConfiguration,family:'scenario'|'portal-rule',id:string,body:Record<string,unknown>) {
  if(family==='scenario') {
   const scenario=findEntry(draft.scenarios,id);
   scenario.name=requiredString(body.name,'scenario name',120);
-  scenario.steps_json=JSON.stringify({message:{visibility:'public',body:requiredString(body.reply,'public reply',10000)}});
+  const reply=requiredString(body.reply,'public reply',10000);
+  if(reply!==scenarioReply(scenario))scenario.steps_json=JSON.stringify({message:{visibility:'public',body:reply}});
  } else {
   const rule=findEntry(draft.portalRules,id);
   rule.name=requiredString(body.name,'rule name',120);
   if(typeof body.enabled!=='boolean')throw new ApiError(422,'notification_flags','Choose whether the portal rule is enabled');
   rule.enabled=Number(body.enabled);
-  rule.conditions_json=JSON.stringify(await notificationConditions({env:c.env,principal:c.get('principal')},body.conditions));
+  const conditions=await notificationConditions({env:c.env,principal:c.get('principal')},body.conditions);
+  if(!sameConditions(JSON.parse(rule.conditions_json),conditions))rule.conditions_json=JSON.stringify(conditions);
  }
 }
 
 export async function rehearseTicket(c:C,draft:TicketConfiguration,body:Record<string,unknown>) {
  const scenario=findEntry(draft.scenarios,body.scenarioId),rule=findEntry(draft.portalRules,body.ruleId);
  const sample=await notificationConditions({env:c.env,principal:c.get('principal')},body.sample);
+ const language=languageValue(body.language);
  const facts={kind:'request',state:'open',...sample};
  const notice=rule.enabled&&notificationConditionsMatch(JSON.parse(rule.conditions_json),facts);
  const preview={reply:scenarioReply(scenario),notification:null as {subject:string;body:string}|null,reason:''};
  if(!notice)preview.reason=rule.enabled?'The sample ticket does not match the portal rule.':'The portal rule is disabled.';
- else if(rule.template.language!=='en-US')preview.reason='The template language does not match the sample requester’s English preference.';
- else if((rule.template.subject+rule.template.body).includes('sla.due_at'))preview.reason='The sample requester cannot see the SLA deadline required by this template.';
+ else if(rule.template.language!==language)preview.reason=`The template language (${rule.template.language}) does not match the sample requester’s preference (${language}).`;
+ else if(`${rule.template.subject}\n${rule.template.body}`.includes('sla.due_at'))preview.reason='The sample requester cannot see the SLA deadline required by this template.';
  else preview.notification=fillNotification(rule.template,{
   'ticket.number':'SAMPLE-1','ticket.title':'Sample ticket','ticket.state':facts.state,
   'ticket.url':'/app#/work/SAMPLE-1','requester.first_name':'Sam',
@@ -85,7 +91,9 @@ function ticketChanges(before:TicketConfiguration,after:TicketConfiguration) {
   }),
   portalRules:after.portalRules.flatMap(next=>{
    const original=findEntry(before.portalRules,next.id);
-   return original.name===next.name&&original.enabled===next.enabled&&original.conditions_json===next.conditions_json?[]:[{original,next}];
+   const conditionsChanged=!sameConditions(JSON.parse(original.conditions_json),JSON.parse(next.conditions_json));
+   if(!conditionsChanged&&original.name===next.name&&original.enabled===next.enabled)return [];
+   return [{original,next:conditionsChanged?next:{...next,conditions_json:original.conditions_json}}];
   }),
  };
 }
@@ -105,8 +113,8 @@ export function ticketDifferences(before:TicketConfiguration,after:TicketConfigu
   ]),
  ];
 }
-export function needsPortalConsent(before:TicketConfiguration,after:TicketConfiguration) {
- return ticketChanges(before,after).portalRules.some(({next})=>next.enabled);
+export function portalRuleReviews(before:TicketConfiguration,after:TicketConfiguration) {
+ return ticketChanges(before,after).portalRules.map(({next:{id,name,enabled,mandatory,template}})=>({id,name,enabled,mandatory,template}));
 }
 export function rollbackTicketConfiguration(current:TicketConfiguration,before:TicketConfiguration,after:TicketConfiguration) {
  const draft=structuredClone(current),changes=ticketChanges(before,after);

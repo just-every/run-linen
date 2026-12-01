@@ -502,6 +502,40 @@ export async function sandboxChecks({request,owner,other,fixture}) {
  await invoke('/members/'+contributorMember.id,'PATCH',{roles:['owner']});
  contributor=await login('synthetic-linen-512@example.test','synthetic-linen-513');
 
+ // Ticket packages keep their pinned template and every lookup within the owning workspace.
+ const recipients=[{type:'field',value:'requester'}];
+ const ruleInput={revision:0,event:'ticket.public_update',channel:'portal',enabled:false,mandatory:false,recipients,reason:'Sandbox regression fixture'};
+ const foreignGroup=await invoke('/work-groups','POST',{name:'Other workspace group'},other,201);
+ const foreignScenario=await invoke('/work-scenarios','POST',{name:'Other workspace reply',scope:'workspace',steps:{message:{visibility:'public',body:'Foreign reply'}}},other,201);
+ const foreignTemplate=await invoke('/notification-templates','POST',{revision:0,name:'Foreign template',subject:'Foreign subject',body:'Foreign message',reason:'Other workspace template'},other,201);
+ const foreignRule=await invoke('/notification-rules','POST',{...ruleInput,name:'Foreign rule',templateId:foreignTemplate.id},other,201);
+ const ownScenario=await invoke('/work-scenarios','POST',{name:'Owned workspace reply',scope:'workspace',steps:{message:{visibility:'public',body:'Production reply'}}},owner,201);
+ const templateInput={name:'Owned update template',subject:'Owned subject',body:'Owned message',reason:'Workspace template'};
+ const ownTemplate=await invoke('/notification-templates','POST',{revision:0,...templateInput},owner,201);
+ const ownRule=await invoke('/notification-rules','POST',{...ruleInput,id:foreignRule.id,name:'Owned rule',templateId:ownTemplate.id},owner,201);
+ const ticketBox=await invoke('/sandboxes','POST',{name:'Scoped ticket review'},owner,201),ticketPath='/sandboxes/'+ticketBox.id;
+ const ticketSample={revision:ticketBox.revision,scenarioId:ownScenario.id,ruleId:ownRule.id,sample:{kind:'request'}};
+ assert.deepEqual(ticketBox.tickets.scenarios.map(scenario=>scenario.id),[ownScenario.id]);
+ assert.deepEqual(ticketBox.tickets.portalRules.map(rule=>rule.template.body),['Owned message']);
+ await invoke(ticketPath+'/test-ticket','POST',ticketSample,other,404);
+ await invoke(ticketPath+'/test-ticket','POST',{...ticketSample,scenarioId:foreignScenario.id},owner,404);
+ await invoke(ticketPath+'/test-ticket','POST',{...ticketSample,sample:{groupId:foreignGroup.id}},owner,422);
+ await invoke(ticketPath+'/test-ticket','POST',ticketSample,admin,403);
+ const scenarioEdit=await invoke(ticketPath+'/ticket-configuration/scenario/'+ownScenario.id,'PUT',{revision:ticketBox.revision,name:ownScenario.name,reply:'Reviewed reply'});
+ const ruleEdit=await invoke(ticketPath+'/ticket-configuration/portal-rule/'+ownRule.id,'PUT',{revision:scenarioEdit.revision,name:ownRule.name,conditions:{kind:'request'},enabled:true});
+ const ticketReview=await invoke(ticketPath+'/package','POST',{revision:ruleEdit.revision});
+ const adminReview=await invoke(ticketPath,'GET',undefined,admin);
+ assert.equal(adminReview.tickets,null);
+ assert.deepEqual(adminReview.reviewedPortalRules.map(({template})=>[template.id,template.revision,template.body]),[[ownTemplate.id,1,'Owned message']]);
+ const ticketApproval=await invoke(ticketPath+'/approve','POST',{revision:ticketReview.revision},admin);
+ await invoke('/notification-templates','POST',{id:ownTemplate.id,revision:ownTemplate.revision,...templateInput,body:'Changed after review'},owner,201);
+ const refusedTicket=await invoke(ticketPath+'/promote','POST',{revision:ticketApproval.revision,portalConsent:true},owner,409);
+ assert.match(JSON.stringify(refusedTicket),/production_changed/);
+ assert.equal((await invoke(ticketPath,'GET')).state,'approved');
+ assert.deepEqual((await invoke('/work-scenarios','GET')).items,[ownScenario]);
+ assert.equal((await invoke('/notification-config','GET')).rules.find(rule=>rule.id===ownRule.id).revision,1);
+ assert.equal((await invoke('/notification-config','GET',undefined,other)).rules.find(rule=>rule.id===ownRule.id).name,foreignRule.name);
+
  // Erasure removes retained recipient identity and invalidates old configuration packages.
  await invoke('/escalation-levels','POST',{target:'resolution',level:1,offsetMinutes:0,notify:reviewMember.id,label:'Review by synthetic-linen-410@example.test'});
  const erasureWork=await invoke('/work','POST',{title:'Erasure rule version',body:'Synthetic request',deduplicationKey:'synthetic-linen-459'},requester,201);

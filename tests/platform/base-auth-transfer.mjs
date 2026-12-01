@@ -171,10 +171,29 @@ try{
  await env.DB.prepare("UPDATE configuration_sandboxes SET runs_json=? WHERE id='synthetic-linen-430'").bind(JSON.stringify([{id:'synthetic-linen-431',configurationRevision:1,tasks:[],completed:[]}])).run();
  await env.DB.prepare("INSERT INTO configuration_masked_records(id,sandbox_id,workspace_id,masked_json) VALUES('synthetic-linen-608','synthetic-linen-430','workspace','{\"title\":\"[masked]\"}')").run();
  await seedReportingNotifications(env,stamp);
+ const scenarioId='synthetic-linen-transfer-reply',portalRuleId='synthetic-linen-transfer-portal';
+ const archivedTicketTables={work_scenarios:scenarioId,notification_rules:portalRuleId};
+ const deployedReply=JSON.stringify({message:{visibility:'public',body:'Reviewed production reply'}});
+ const stagedReply='Sample reply in a local package';
+ const scenarioSnapshot={id:scenarioId,revision:2,name:'Reviewed reply',steps_json:deployedReply};
+ const sandboxSnapshot=scenario=>JSON.stringify({scenarios:[scenario],portalRules:[]});
+ await env.DB.batch([
+  env.DB.prepare("INSERT INTO work_scenarios VALUES(?,?,?,'workspace',NULL,?,?,2,?)").bind(scenarioId,'workspace','Reviewed reply','owner',deployedReply,stamp),
+  env.DB.prepare("INSERT INTO notification_rules VALUES(?,?,2,?,'ticket.public_update',?,?,?,'portal',NULL,NULL,0,1,?,?,?)")
+   .bind('workspace',portalRuleId,'Requester update','{"kind":"request"}','[{"type":"field","value":"requester"}]','synthetic-linen-608','owner','owner',stamp),
+  env.DB.prepare("UPDATE configuration_sandboxes SET ticket_baseline_json=?,ticket_draft_json=? WHERE id='synthetic-linen-430'")
+   .bind(sandboxSnapshot(scenarioSnapshot),sandboxSnapshot({...scenarioSnapshot,steps_json:JSON.stringify({message:{visibility:'public',body:stagedReply}})})),
+ ]);
+ const ticketRows=async env=>Object.fromEntries(await Promise.all(Object.entries(archivedTicketTables).map(async ([table,id])=>[
+  table,await env.DB.prepare(`SELECT * FROM ${table} WHERE workspace_id=? AND id=?`).bind('workspace',id).first(),
+ ])));
+ const expectedTicketRows=await ticketRows(env);
+ Object.assign(expectedTicketRows.notification_rules,{enabled:0,consented_by:null});
  await seedSoftwareLicensing(env,stamp);
  await close()
  await run(['exec','rer','export','--output',archive])
  const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[];
+ const exportedTicketRows={};
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){
   if(item.table==='configuration_sandboxes')sandboxRows++;
@@ -183,9 +202,12 @@ try{
   if(item.table==='mcp_credentials')mcpRows.push(item.row);
   if(item.table==='work_department_roles')roleRows.push(item.row);
   if(item.table==='work_department_role_members')roleMemberRows.push(item.row);
+  if(item.row.id&&item.row.id===archivedTicketTables[item.table])exportedTicketRows[item.table]=item.row;
  }
  assert.equal(maskedRows,0,'Actual rer export excludes every masked ticket copy');
  assert.equal(sandboxRows,0,'Sandbox drafts and approvals are not portable execution authority');
+ assert.deepEqual(exportedTicketRows,expectedTicketRows,'Live scenario and portal configuration retain every field except active rule consent');
+ assert.ok(!(await readFile(archive,'utf8')).includes(stagedReply));
  assert.deepEqual(roleRows,[{...retainedRole,active:0}],'ROLE-001 actual rer export retains scoped permissions and revision without active role authority');
  assert.deepEqual(roleMemberRows,[{...retainedRoleMember,active:0,granted_by:null}],'ROLE-001 actual rer export retains inactive versioned assignment metadata');
  let archivedIdentityHistory;
@@ -222,6 +244,7 @@ try{
  assert.equal((await env.DB.prepare('SELECT password_hash FROM users WHERE id="owner"').first()).password_hash,'!restored-email-link')
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_masked_records').first()).n,0,'Actual rer restore never revives masked copies');
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_sandboxes').first()).n,0,'Restoring an installation cannot revive sandbox approval');
+ assert.deepEqual(await ticketRows(env),exportedTicketRows,'Restore preserves all exported scenario and portal rule fields');
  await assertRestoredReportingNotifications(env);
  await assertRestoredSoftwareLicensing(env);
  assert.equal((await env.DB.prepare('SELECT secret_ciphertext FROM connections').first()).secret_ciphertext,null)

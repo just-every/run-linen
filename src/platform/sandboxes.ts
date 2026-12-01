@@ -1,5 +1,5 @@
 import {
- editTicketConfiguration, needsPortalConsent, promoteTicketConfiguration, readTicketConfiguration, rehearseTicket,
+ editTicketConfiguration, portalRuleReviews, promoteTicketConfiguration, readTicketConfiguration, rehearseTicket,
  rollbackTicketConfiguration, ticketConfiguration, ticketConfigurationGuards, ticketDifferences,
 } from './sandbox-tickets';
 import {copyMaskedRecords,maskedRecords} from './sandbox-masked-records';
@@ -52,9 +52,10 @@ function differences(row:Sandbox) {
 }
 function view(row:Sandbox) {
  const tickets=ticketConfiguration(row.ticket_draft_json);
+ const reviewedPortalRules=portalRuleReviews(ticketConfiguration(row.ticket_baseline_json),tickets);
  return {id:row.id,name:row.name,revision:row.revision,state:row.state,approvedBy:row.approved_by,items:JSON.parse(row.draft_json),
   slas:JSON.parse(row.sla_draft_json),slaConfiguration:JSON.parse(row.sla_config_draft_json),tickets:row.state==='draft'?tickets:null,
-  needsPortalConsent:needsPortalConsent(ticketConfiguration(row.ticket_baseline_json),tickets),differences:differences(row),
+  reviewedPortalRules:row.state==='draft'?[]:reviewedPortalRules,needsPortalConsent:reviewedPortalRules.some(rule=>rule.enabled),differences:differences(row),
   limits:'Catalog metadata, forms, team task plans and lifecycle task templates, recurring duties, existing custom role definitions, SLA policies, business calendars, escalation levels and waiting rules, routing rules, support group bindings, agent shifts and skills, group assignment settings, workspace public-reply scenarios, and requester portal rules for public updates. Form validation and isolated team task rehearsals are available. Requester memberships and role assignments remain unchanged. Changed role revisions require new assignment confirmation in production. Definitions must already exist in production; this workspace edits configuration only. Connector execution and other configuration families are not available.'};
 }
 function configurationBody(body:Record<string,unknown>, allowed:string[]) {
@@ -146,13 +147,15 @@ export function registerSandboxRoutes(app:Hono<AppEnv>) {
   configurationBody(b,family==='scenario'?['revision','name','reply']:['revision','name','enabled','conditions']);
   const draft=ticketConfiguration(row.ticket_draft_json);
   await editTicketConfiguration(c,draft,family,c.req.param('configurationId'),b);
+  const snapshot=JSON.stringify(draft);
+  if(snapshot===row.ticket_draft_json)return c.json(view(row));
   const contributors=[...new Set([...JSON.parse(row.contributors_json),c.get('principal').userId])];
-  await write(c,row,'ticket_draft_json=?,contributors_json=?,revision=revision+1',[JSON.stringify(draft),JSON.stringify(contributors)],'sandbox.edited',{family,fromRevision:row.revision});
+  await write(c,row,'ticket_draft_json=?,contributors_json=?,revision=revision+1',[snapshot,JSON.stringify(contributors)],'sandbox.edited',{family,fromRevision:row.revision});
   return c.json(view(await read(c,row.id)));
  });
  app.post('/sandboxes/:id/test-ticket',async c=>{
   const row=await read(c,c.req.param('id')),b=await jsonBody(c);revision(row,b,'draft');
-  configurationBody(b,['revision','scenarioId','ruleId','sample']);
+  configurationBody(b,['revision','scenarioId','ruleId','sample','language']);
   c.header('Cache-Control','private, no-store');
   return c.json(await rehearseTicket(c,ticketConfiguration(row.ticket_draft_json),b));
  });
@@ -228,7 +231,7 @@ export function registerSandboxRoutes(app:Hono<AppEnv>) {
   requireRole(c,'owner');
   const row=await read(c,c.req.param('id')),b=await jsonBody(c);revision(row,b,'approved');configurationBody(b,['revision','portalConsent']);
   const ticketBaseline=ticketConfiguration(row.ticket_baseline_json),ticketDraft=ticketConfiguration(row.ticket_draft_json);
-  if(needsPortalConsent(ticketBaseline,ticketDraft)&&b.portalConsent!==true)
+  if(portalRuleReviews(ticketBaseline,ticketDraft).some(rule=>rule.enabled)&&b.portalConsent!==true)
    throw new ApiError(422,'notification_consent','Confirm owner consent to enable the reviewed portal notification rules');
   const p=c.get('principal'),baseline=JSON.parse(row.baseline_json) as Item[],draft=JSON.parse(row.draft_json) as Item[],changed=new Set(differences(row).flatMap(d=>'catalogId' in d?[d.catalogId]:[]));
   if(JSON.stringify(await catalogs(c))!==row.baseline_json||JSON.stringify(await sandboxSlas(c))!==row.sla_baseline_json||JSON.stringify(await readSlaConfiguration(c))!==row.sla_config_baseline_json)throw new ApiError(409,'production_changed','Production configuration changed; create and review a fresh sandbox');
