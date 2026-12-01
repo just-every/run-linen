@@ -636,11 +636,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "1ae7680a2d9bbb9ebd6692acba811461fea6ce08696091b30ffcbc5cd57cbd9f",
+      "sha256": "7e077bfe3ddc1e9de074c9de98b95a8ef2fd9a8907f9e42ab8d3fdbca58baaf8",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "735e8bc0a9ae1640a6e13158b4e6bae71bc99236cb5ceea113278850679f1c3f",
+      "sha256": "484627a1a1fb2bd35a53a0ef0b76e46647b18214a6908fff93868bcf76b53cd4",
       "executable": false
     },
     "CLAUDE.md": {
@@ -672,7 +672,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "1f000899b4dfbe03f9056264eb24e500860bbb94f1e32d8f07c32148c675fe65",
+      "sha256": "17aa2ea8536cf047e33df2e7aa364bcc7f7d1657b3b05fe0e8ddf3179228843e",
       "executable": false
     },
     "docs/asking.md": {
@@ -1408,7 +1408,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "0293d5d90d38b92107c6bc26a4196333dec722f42898e9f17d40695997ef35bf",
+      "sha256": "8b8dc3fc9a597bc10669674830b0f4a59fb6a0ebcae151c4ed2ae0c82c3aae4f",
       "executable": false
     },
     "packaging.json": {
@@ -1416,7 +1416,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "270c3a9834c4e7744b843ad9a0dc70cb46b0bb1f8be202e9794169b18f5a3f31",
+      "sha256": "4f4c00b8f9977174642b243d32e7995fc6d31b6ed172d3b3219328dc1cf79b5e",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1668,7 +1668,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "3abe89fae68301a90fe394dc79c8be9db6287c325926ee84d5f2caf44a6886ff",
+      "sha256": "224b61d6833c6f06bfc4baf7245eec2332008b0a6ff4e281f63daa345b50c9fe",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1676,7 +1676,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "7dcb311526d57d101df2e4fdaedbd42062c34e81beb2d6b8dd49484e018637ea",
+      "sha256": "dbcfff91705c84ddb7c8e716055d178de750ea25969651bdc61d60bc5eab6345",
       "executable": false
     },
     "rer-project.json": {
@@ -3896,7 +3896,7 @@
       "executable": false
     },
     "src/modules/agent-door/ADOPTING.md": {
-      "sha256": "01cf396d792a748386c72cefb89f48a4454db48752e42fe35c5bb0153d487506",
+      "sha256": "80b27ced9223b7d6b6dbd259fb7d50494f3dc7376540d7eeccc25977977686d5",
       "executable": false
     },
     "src/modules/agent-door/approval-execution.ts": {
@@ -3924,7 +3924,7 @@
       "executable": false
     },
     "src/modules/agent-door/CLAUSES.md": {
-      "sha256": "ff30ac96f6113acccb8e382e340521c82bd13befdee0ed0114025735f1d2d4d6",
+      "sha256": "62281acddb1dccf99acc264b1415ea83d2d9716bbffbd3f2c5fd9868764be4e6",
       "executable": false
     },
     "src/modules/agent-door/company-policy.ts": {
@@ -3968,7 +3968,7 @@
       "executable": false
     },
     "src/modules/agent-door/credentials.ts": {
-      "sha256": "3ba1d15f58c9ccbe69825a24abd1bfb82efffb299e0204109b4f8a1c68066500",
+      "sha256": "32c3b0f70ddaf5ef4d5725f90053e6ca083758e30007e00a05025b3f010ff43b",
       "executable": false
     },
     "src/modules/agent-door/erasure.ts": {
@@ -4004,7 +4004,7 @@
       "executable": false
     },
     "src/modules/agent-door/operator-people.ts": {
-      "sha256": "9878f26eebeca27cb7f4e10040ee48d307167e018f68f83ed5119e7b0c1e1517",
+      "sha256": "c07a80ef6acac4c105d8672af5cce121642b0a1e3532e72eeaf54066db7a9aae",
       "executable": false
     },
     "src/modules/agent-door/page-style.ts": {
@@ -4068,7 +4068,7 @@
       "executable": false
     },
     "src/modules/agent-door/README.md": {
-      "sha256": "2e3481a3e08210c92adfed6e33389553ff6ed74ff4518b49f29d6c1d3e3e6efd",
+      "sha256": "dd854afd1e1de7cf1201c9450295fbe1745616129ede066454d9bfe9d6da3478",
       "executable": false
     },
     "src/modules/agent-door/registry.ts": {
@@ -4076,7 +4076,7 @@
       "executable": false
     },
     "src/modules/agent-door/relay.ts": {
-      "sha256": "9d794eb6c245e7cb3f7d744cef8245c5620f0f3e6a25ab47ff705ef0549bf3de",
+      "sha256": "003a2bbc283333dbeadb4149eb1ea3bd053974fc6d018131ff6efa1168346642",
       "executable": false
     },
     "src/modules/agent-door/resource-tool.ts": {
