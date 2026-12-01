@@ -165,7 +165,7 @@ async function eraseSinglePerson(
     ctx.env.DB.prepare("UPDATE work_knowledge_suggestions SET asker_id='[erased]',articles_json='[]' WHERE workspace_id=? AND asker_id=?").bind(w,p),
     ctx.env.DB.prepare("UPDATE work_time_entries SET note='[erased]',state='completed',last_seen_at=NULL,sequence=sequence+1 WHERE workspace_id=? AND (actor_id=? OR work_id IN (SELECT id FROM work_records WHERE workspace_id=? AND (requester_id=? OR beneficiary_id=?)))").bind(w,p,w,p,p),
     ctx.env.DB.prepare(
-      "UPDATE work_records SET title='[erased]',context_json='{}',revision=revision+1 WHERE workspace_id=? AND (requester_id=? OR beneficiary_id=?)",
+      "UPDATE work_records SET title='[erased]',context_json='{}',recovery_json=NULL,revision=revision+1 WHERE workspace_id=? AND (requester_id=? OR beneficiary_id=?)",
     ).bind(w, p, p),
     ctx.env.DB.prepare("UPDATE work_classifications SET current_json=NULL,proposal_json=NULL,reason=NULL,error=NULL,state='erased',proposal_token=NULL,proposal_until=NULL,revision=revision+1 WHERE workspace_id=? AND work_id IN (SELECT id FROM work_records WHERE workspace_id=? AND (requester_id=? OR beneficiary_id=?))").bind(w,w,p,p),
     ctx.env.DB.prepare("UPDATE work_fulfilments SET purpose='[erased]',catalog_snapshot_json=NULL WHERE workspace_id=? AND work_id IN (SELECT id FROM work_records WHERE workspace_id=? AND (requester_id=? OR beneficiary_id=?))").bind(w,w,p,p),

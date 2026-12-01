@@ -99,7 +99,7 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
         <h2>{work.title}</h2>
         <Badge value={requestStatus(work, progress)} />
       </div>
-      {stateLead[work.state] && <p className="lead">{stateLead[work.state]}</p>}
+      {stateLead[work.state] && !detail.data?.recovery?.state && <p className="lead">{stateLead[work.state]}</p>}
       <dl className="meta-strip">
         <div>
           <Icon name="user" size={24} />
@@ -166,6 +166,7 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
           Linen
         </h3>
         <p className="agent-note">Linen reads each message against your catalog and services. Effects need a standing grant and are verified separately.</p>
+        {detail.data?.recovery && <RecoveryConfirmation work={work} recovery={detail.data.recovery} onChanged={changed} />}
         {access === "team"
           ? <Notice>You see this request because the person it is for reports to you. It is read-only: only the people it is shared with can reply.</Notice>
           : rights?.reply===false ? <Notice>Your department role gives read-only access to this conversation.</Notice> : <Composer workId={work.id} onSent={changed} privateReply={rights?.privateReply} attachmentAccess={rights?{public:rights.attachment,private:rights.privateAttachment}:undefined} />}
@@ -184,6 +185,52 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
         <Facts entries={[["Visibility", work.sensitivity === "hr" ? "Restricted HR conversation" : "Request participants and permitted service team"], ["Requested by", work.requester_name ?? personName(work.requester_id)], ["For", forName], ...objectFacts(work.context_json)]} />
       </details>
     </article>
+  );
+}
+
+function RecoveryConfirmation({ work, recovery, onChanged }: {
+  work: WorkRecord;
+  recovery: NonNullable<Conversation['recovery']>;
+  onChanged: () => void;
+}) {
+  const { mutate, pending, error } = useMutation();
+  async function send(action: 'ask' | 'works' | 'still_broken', resolutionCode?: FormDataEntryValue | null) {
+    const saved = await mutate(`/work/${encodeURIComponent(work.id)}/recovery`, {
+      action, revision: work.revision, ...(resolutionCode ? { resolutionCode } : {}),
+    });
+    if (saved) onChanged();
+  }
+  if (!recovery.state && !recovery.canAsk && !recovery.canReport) return null;
+  return (
+    <section aria-label="Recovery confirmation">
+      {recovery.state === 'pending' && (
+        <Notice>{recovery.canConfirm ? 'Can you work again?' : 'Waiting for the affected employee to confirm recovery.'}</Notice>
+      )}
+      {recovery.state === 'employee_confirmed' && <Notice tone="ok">Employee confirmed recovery.</Notice>}
+      {recovery.state === 'still_broken' && <Notice>Employee reported the issue is still broken. This request is back in the queue.</Notice>}
+      {recovery.canAsk && (
+        <form className="inline-form" onSubmit={(event) => {
+          event.preventDefault();
+          void send('ask', new FormData(event.currentTarget).get('resolutionCode'));
+        }}>
+          {work.kind === 'incident' && (
+            <label>
+              Resolution code for confirmed recovery
+              <select name="resolutionCode" required defaultValue="">
+                <option value="">Choose…</option>
+                {recovery.codes.map(code => <option key={code}>{code}</option>)}
+              </select>
+            </label>
+          )}
+          <button type="submit" className="action secondary" disabled={pending}>Ask employee to confirm recovery</button>
+        </form>
+      )}
+      {recovery.canReport && <div className="button-row">
+        {recovery.canConfirm && <button type="button" className="action primary" disabled={pending} onClick={() => void send('works')}>It works</button>}
+        <button type="button" className="action secondary" disabled={pending} onClick={() => void send('still_broken')}>Still broken</button>
+      </div>}
+      <ErrorNotice error={error} retry={onChanged} />
+    </section>
   );
 }
 

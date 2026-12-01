@@ -8,6 +8,7 @@ const application = [b('application_json', ['applicationId'], 'svc_records'), b(
     json('application_json', ['entitlementId'], 'business'), p('application_json', ['ownerId']), p('application_json', ['approverIds', '*'])];
 export const workReferences: Readonly<Record<string, readonly ReferenceSelector[]>> = {
     work_records: [
+        p('recovery_json', ['employeeId']),
         b('protected_departments_json', ['*'], 'work_departments'),
         b('context_json', ['serviceId'], 'svc_records'), b('context_json', ['articleId'], 'work_knowledge'),
         b('context_json', ['recurringPlanId'], 'work_recurring_plans'), b('context_json', ['recurringOccurrenceId'], 'work_recurring_occurrences'),

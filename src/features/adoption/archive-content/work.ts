@@ -6,7 +6,7 @@ import type { ContentSubjects } from './subjects';
 export async function projectWork(table: string, row: Row, subjects: ContentSubjects): Promise<Row> {
     switch (table) {
         case 'work_records':
-            return await subjects.workRow(row) ? columns(row, { title: '[erased]', context_json: '{}' }) : row;
+            return await subjects.workRow(row) ? columns(row, { title: '[erased]', context_json: '{}', recovery_json: null }) : row;
         case 'work_messages':
             return await subjects.person(row.author_id) || await subjects.work(row.work_id)
                 ? columns(row, { body: '[erased]' }) : row;

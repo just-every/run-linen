@@ -50,6 +50,13 @@ export interface WorkRecord {
 export interface RequestProgress { needsAction?: boolean; title?: string; dueAt?: string; state: string; happened: string; next: string; ownerId: string | null; ownerLabel: string; }
 export interface Conversation {
   permissions?:{attachment:boolean;privateAttachment:boolean;reply:boolean;privateReply:boolean;transition:boolean;participantTransition:boolean};
+  recovery?: {
+    state: 'pending' | 'employee_confirmed' | 'still_broken' | null;
+    canAsk: boolean;
+    canConfirm: boolean;
+    canReport: boolean;
+    codes: string[];
+  };
   pendingPerson?: PendingPerson | null;
   heldServices?: HeldService[];
   progress?: RequestProgress[];

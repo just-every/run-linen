@@ -14,6 +14,7 @@ const enums: Record<string, readonly string[]> = {
   kind:['incident','service_request','service-request','question','request','problem','change'],
   priority:['P1','P2','P3','P4'], impact:['low','medium','high','individual','department','company'], urgency:['low','medium','high'],
   waitingOn:['requester','vendor','none'], pauseReason:['requester','vendor','approval','scheduled','manual'],
+  recovery:['pending','employee_confirmed','still_broken'],
   approvalOutcome:['approved','rejected','denied','cancelled','pending','granted'], outcome:['approved','rejected','denied','cancelled','pending','granted'],
 };
 export function fieldClass(action: string, field: string): ValueClass {

@@ -7,6 +7,7 @@ import { getFulfilment, amendFulfilment } from "./fulfilment-amend";
 import type { Hono } from "hono";
 import type { AppEnv } from "../../platform/types";
 import { jsonBody, requiredString } from "../../platform/http";
+import { recoveryAction } from "./recovery";
 import {
   permit,
   listWork,
@@ -134,6 +135,14 @@ export function registerConversationRoutes(app: Hono<AppEnv>) {
     if (message && (message as { visibility: string }).visibility === "public" && !String((message as { source_key: string }).source_key).startsWith("mail:"))
       await deliverMailReply(ctx, c.req.param("id"), (message as { id: string }).id).catch(() => null);
     return c.json(message, 201);
+  });
+  app.post("/work/:id/recovery", async (c) => {
+    const b = await jsonBody(c);
+    return c.json(await transitionWork(
+      { env: c.env, principal: c.get("principal") },
+      c.req.param("id"), Number(b.revision), "", "", undefined, undefined,
+      { resolutionCode: b.resolutionCode, recoveryAction: recoveryAction(b.action) },
+    ));
   });
   app.post("/work/:id/commands", async (c) => {
     const b = await jsonBody(c);
