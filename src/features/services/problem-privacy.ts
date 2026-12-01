@@ -1,5 +1,6 @@
 import type { Principal } from '../../platform/types';
 import { now } from '../../platform/http';
+import { eraseArticleAttachmentStatements } from '../work/knowledge-attachments';
 import type { RecordRow } from './store';
 /** Published problem guidance stays in the native KB, including during identity erasure. */
 export async function eraseProblemArticles(db: D1Database, p: Principal, row: RecordRow, subject: string,
@@ -19,6 +20,7 @@ export async function eraseProblemArticles(db: D1Database, p: Principal, row: Re
         .bind(redact(article.title), redact(article.body), now(), p.workspaceId, article.id),
       ...versions.results.map(v => db.prepare('UPDATE work_article_versions SET content_json=? WHERE workspace_id=? AND article_id=? AND revision=?')
         .bind(JSON.stringify(redact(JSON.parse(v.content_json))), p.workspaceId, article.id, v.revision)),
+      ...eraseArticleAttachmentStatements(db, p.workspaceId, article.id),
     ]);
   }
   return affected;

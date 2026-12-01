@@ -8,6 +8,7 @@ import { tombstone } from '@runeditrun/rer/modules/portability/journal'
 import { migrationReplay } from '@runeditrun/rer/modules/portability/migration-history'
 import { recordNativeRecovery } from './recovery.mjs'
 import { createLinenPortabilityPolicy } from '../../src/platform/portability-policy.mjs'
+import { knowledgeAttachmentExportBucket } from '../../src/platform/knowledge-attachment-portability.mjs'
 const [direction,path,journal]=process.argv.slice(2)
 let archive,later
 if(direction==='import')for await(const record of fileRecords(path,readArchive)){if(record.kind==='manifest')archive={sourceIdentity:record.sourceIdentity,epoch:record.epoch};if(record.kind==='closing')archive.archiveHash=record.archiveHash}
@@ -26,7 +27,8 @@ try{
  }
  const plan=await appliedMigrations(process.cwd(),proxy.env.DB,'DB',declaration,unstable_splitSqlQuery)
  const portabilityPolicy=await createLinenPortabilityPolicy(proxy.env)
- const service=await createPortability({db:proxy.env.DB,buckets:{ATTACHMENTS:proxy.env.ATTACHMENTS},policy:portabilityPolicy,migrations:()=>migrationReplay(plan,portabilityPolicy)})
+ const attachments=direction==='export'?await knowledgeAttachmentExportBucket(proxy.env):proxy.env.ATTACHMENTS
+ const service=await createPortability({db:proxy.env.DB,buckets:{ATTACHMENTS:attachments},policy:portabilityPolicy,migrations:()=>migrationReplay(plan,portabilityPolicy)})
  // A later export carries the shared value-free redaction checkpoint too, so
  // --journal fences old archives on a different installation.
  if(direction==='export'){

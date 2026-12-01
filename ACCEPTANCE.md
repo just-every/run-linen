@@ -8,10 +8,10 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 38 | 113 | 27 | 178 |
+| Core | 38 | 114 | 26 | 178 |
 | Agent surface | 0 | 13 | 8 | 21 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 38 | 126 | 35 | 199 |
+| Full target | 38 | 127 | 34 | 199 |
 
 Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0cfc` (21 October 2026). Field proof register: 8 rows; 0 passed, 0 failed, 8 not run.
 
@@ -2215,7 +2215,7 @@ Core · target · **done** · From KB-004
 
 #### KB-005 — Article feedback, attachments and templates
 
-Core · target · **missing** · Rules D-2
+Core · target · **partial** · Rules D-2
 
 **Requirement.** Employees rate articles helpful or not helpful, with an optional comment, from the portal, Slack and Teams; negative feedback opens a review task for the article's owner and each article shows its helpfulness score. Articles carry attachments and inline images scoped like the article. Article templates (how-to, troubleshooting, known error) structure new articles.
 
@@ -2224,8 +2224,8 @@ Core · target · **missing** · Rules D-2
 2. Attach a PDF to a scoped article and see an employee outside its audience denied the file.
 3. Create an article from the troubleshooting template with its sections pre-filled.
 
-**Evidence.** None.
-**Gap.** No article feedback, attachments or templates.
+**Evidence.** Acceptance 2. `tests/ui/knowledge-attachment-journey.mjs` via the Configuration browser group proves an editor uploads a PDF on the Knowledge page, an employee downloads the original bytes, the same URL returns 404 after the article audience changes, and the editor retains access. `tests/adoption/knowledge-draft-cases.mjs` checks that workspace archives restore the scoped attachment and its original bytes, unrelated companies cannot use its URL, privileged downloads are audited, and erasure removes files from withdrawn derived articles.
+**Gap.** Inline images, feedback and review tasks, helpfulness scores, and article templates remain owed.
 
 ### Reporting
 

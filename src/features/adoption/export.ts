@@ -2,7 +2,8 @@ import { prepareArchiveIdentityProjection } from '../history/archive-identities.
 import { archivePrivacyRevision,archiveProjector,assertExportPrivacy } from './archive-privacy';
 import { id, now } from '../../platform/http';
 import { check, owner, statement, getRun, sha, encode, type AdoptionContext } from './core';
-import { nativeTables, excludedTables, type Manifest, type Chunk, MAX_CHUNK } from './schema';
+import { articleAttachmentKey } from '../work/knowledge-attachments';
+import { nativeTables, excludedTables, attachmentChunkId, type Manifest, type Chunk, MAX_CHUNK } from './schema';
 import { attachmentObject } from '../work/attachment-bytes';
 const excluded = [...Object.entries(excludedTables).map(([table,reason])=>`${table}: ${reason}`), 'sessions', 'password_hash', 'connection credentials and config', 'encryption keys', 'live membership authority', 'work execution bindings require current reauthorization', 'execution secret payloads', 'active provider connections require reconfiguration'];
 export async function createExport(ctx: AdoptionContext, key: string) {
@@ -64,19 +65,23 @@ export async function advanceExport(ctx: AdoptionContext, runId: string) {
         const bytes = encode([record]);
         check(bytes.byteLength <= MAX_CHUNK, 'record_exceeds_chunk_limit');
         await saveChunk(ctx, runId, { ordinal: item.seq * 100, kind: 'records', size: bytes.byteLength, sha256: await sha(bytes), count: 1 }, bytes);
-        if ((item.table_name === 'work_attachments' || item.table_name === 'adoption_artifacts')) {
-            check(typeof row.blob_key === 'string' && row.blob_key.startsWith(ctx.principal.workspaceId + '/'), 'attachment_scope_invalid');
-            const object = item.table_name === 'work_attachments'
-                ? await attachmentObject(ctx.env, ctx.principal.workspaceId, row.blob_key)
-                : await ctx.env.ATTACHMENTS.get(row.blob_key);
+        const attachmentId = attachmentChunkId(record.table, record.key, row.id);
+        if (attachmentId !== null) {
+            const isArticle = record.table === 'work_knowledge_attachments';
+            const key = isArticle ? articleAttachmentKey(ctx.principal.workspaceId, String(row.article_id), String(row.id)) : row.blob_key;
+            check(typeof key === 'string' && key.startsWith(ctx.principal.workspaceId + '/'), 'attachment_scope_invalid');
+            const object = record.table === 'work_attachments'
+                ? await attachmentObject(ctx.env, ctx.principal.workspaceId, key)
+                : await ctx.env.ATTACHMENTS.get(key);
             check(object, 'attachment_bytes_missing', 409);
             check(object.size === row.size && object.size <= 64 * 1024 * 1024, 'attachment_size_mismatch', 409);
             const data = new Uint8Array(await object.arrayBuffer());
-            check(await sha(data) === row.sha256, 'attachment_hash_mismatch', 409);
+            const digest = await sha(data);
+            if (!isArticle) check(digest === row.sha256, 'attachment_hash_mismatch', 409);
             const parts = Math.max(1, Math.ceil(data.length / MAX_CHUNK));
             for (let part = 0; part < parts; part++) {
                 const bytes = data.slice(part * MAX_CHUNK, (part + 1) * MAX_CHUNK);
-                await saveChunk(ctx, runId, { ordinal: item.seq * 100 + part + 1, kind: 'attachment', size: bytes.length, sha256: await sha(bytes), count: 1, attachmentId: String(row.id), name: String(row.name), contentType: String(row.content_type), offset: part * MAX_CHUNK, totalSize: data.length, fullSha256: String(row.sha256) } as Chunk, bytes);
+                await saveChunk(ctx, runId, { ordinal: item.seq * 100 + part + 1, kind: 'attachment', size: bytes.length, sha256: await sha(bytes), count: 1, attachmentId, name: String(row.name), contentType: isArticle ? 'application/octet-stream' : String(row.content_type), offset: part * MAX_CHUNK, totalSize: data.length, fullSha256: digest }, bytes);
             }
         }
         await ctx.env.DB.prepare('UPDATE adoption_exports SET checkpoint=MAX(checkpoint,?) WHERE workspace_id=? AND id=?').bind(item.seq, ctx.principal.workspaceId, runId).run();

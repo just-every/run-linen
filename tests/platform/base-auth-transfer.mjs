@@ -150,6 +150,13 @@ try{
   env.DB.prepare('INSERT INTO work_approval_mail_subscriptions VALUES(?,1,?,?)').bind('workspace','synthetic-linen-242','2099-01-01'),
  ]);
  await env.ATTACHMENTS.put('workspace/private-file','Private retained attachment')
+ const retainedKnowledge = {id:'retained-article-file', name:'Network guide.txt', size:22, created_at:stamp};
+ await env.DB.batch([
+  env.DB.prepare("INSERT INTO work_knowledge(id,workspace_id,title,body,scope,revision,reviewer_id,reviewed_at,expires_at,updated_at) VALUES('retained-article','workspace','Network guide','Use the attached guide.','operators',1,'owner',?,'2099-01-01',?)").bind(stamp,stamp),
+  env.DB.prepare("INSERT INTO work_knowledge_attachments VALUES('workspace','retained-article',?,?,?,?)").bind(retainedKnowledge.id,retainedKnowledge.name,retainedKnowledge.size,retainedKnowledge.created_at),
+ ]);
+ await env.ATTACHMENTS.put('workspace/knowledge/retained-article/retained-article-file','Reviewed network guide');
+ await env.ATTACHMENTS.put('workspace/knowledge/retained-article/erased-article-file','Erased guide still queued for cleanup');
  const erasedArchivePerson='synthetic-linen-13001',erasedArchiveEvent='synthetic-linen-13002';
  const originalArchiveHistory={schema:'linen.history',version:1,action:'work.assigned',record:{kind:'ticket',id:'work'},actor:{kind:'person',id:erasedArchivePerson,name:'synthetic-linen-13003'},subjects:[],protection:'normal',changes:[{field:'assigneeId',before:erasedArchivePerson,after:'owner'}]};
  const redactedArchiveHistory={...originalArchiveHistory,actor:{kind:'person',id:'[erased]',name:'Erased person'},changes:[{field:'assigneeId',before:{redacted:'erasure',person:true},after:'owner'}],redacted:'erasure',redactedAt:stamp};
@@ -182,6 +189,12 @@ try{
  ]);
  await close()
  await run(['exec','rer','export','--output',archive])
+ for await(const record of fileRecords(archive)) {
+  if(record.kind!=='manifest')continue;
+  assert.ok(record.objects.some(object=>object.key==='workspace/knowledge/retained-article/retained-article-file'));
+  assert.ok(!record.objects.some(object=>object.key==='workspace/knowledge/retained-article/erased-article-file'));
+  break;
+ }
  const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],surveyRows=[];
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){
@@ -228,6 +241,8 @@ try{
  env=await open()
  assert.equal((await env.DB.prepare('SELECT title FROM work_records WHERE id=?').bind('work').first()).title,'Retained real record')
  assert.equal(await(await env.ATTACHMENTS.get('workspace/private-file')).text(),'Private retained attachment')
+ assert.deepEqual(await env.DB.prepare("SELECT id,name,size,created_at FROM work_knowledge_attachments WHERE workspace_id='workspace' AND article_id='retained-article'").first(),retainedKnowledge);
+ assert.equal(await (await env.ATTACHMENTS.get('workspace/knowledge/retained-article/retained-article-file')).text(),'Reviewed network guide');
  assert.equal(JSON.parse((await env.DB.prepare('SELECT settings_json FROM workspace_settings WHERE workspace_id="workspace"').first()).settings_json).executionHeld,true)
  assert.equal((await env.DB.prepare('SELECT password_hash FROM users WHERE id="owner"').first()).password_hash,'!restored-email-link')
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_masked_records').first()).n,0,'Actual rer restore never revives masked copies');

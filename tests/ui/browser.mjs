@@ -7,6 +7,7 @@ import { jiraImportJourney } from './jira-import-journey.mjs';
 import { lightweightImportJourney } from './lightweight-import-journey.mjs';
 import { applicationJourney, catalogFormJourney, catalogAudienceJourney } from './application-journey.mjs';
 import { catalogQuoteJourney } from './catalog-quote-journey.mjs';
+import { knowledgeAttachmentJourney } from './knowledge-attachment-journey.mjs';
 import { calendarJourney } from './calendar-journey.mjs';
 import { searchJourney } from './search-journey.mjs';
 import { offlineReplyJourney, unsentReplyJourney } from './response-journey.mjs';
@@ -579,6 +580,7 @@ try {
   if (group === 'all' || group === 'configuration') {
     const started = Date.now();
     console.log('verify progress: starting configuration browser group');
+    await journey('knowledgeAttachmentJourney', () => knowledgeAttachmentJourney({ browser, page, api, base }));
     const pendingLaptop = await api('/catalog', {name:'Work laptop',kind:'device',target:'standard-laptop',ownerId:uid,capacity:3});
     const pendingSeat = await api('/catalog', {name:'Figma seat',kind:'software',target:'figma-design',ownerId:uid,capacity:10});
     for(const width of [1440,390]){

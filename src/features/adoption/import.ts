@@ -5,7 +5,9 @@ import { archivePrivacyStateRevision,validateArchivePrivacy } from './archive-pr
 import { archiveRemoval,assertPreservedArchiveRemovals,removalTables } from './archive-removals';
 import { ApiError, id, now } from '../../platform/http';
 import { check, owner, statement, getRun, sha, encode, identityHash, type AdoptionContext, type Row } from './core';
-import { supported, historyOnly, MAX_CHUNK, type Manifest, type Chunk } from './schema';
+import { supported, historyOnly, attachmentChunkId, MAX_CHUNK, type Manifest, type Chunk } from './schema';
+import { archiveRowKey } from './archive-schema';
+import { articleAttachmentKey, articleAttachmentName, maxArticleAttachmentBytes } from '../work/knowledge-attachments';
 import { restoreAdoptionRecord as restoreServices } from '../services/adoption';
 import { restoreExecutionRecord } from '../execution/restore';
 import { restoreAdoptionRecord as restoreIntelligence, restoreTables as intelligenceRestoreTables } from '../intelligence/restore';
@@ -211,9 +213,20 @@ async function dryRunFenced(ctx:AdoptionContext,runId:string,snapshot:ArchivePri
             }
             if(r.table==='work_erasure'&&typeof r.row.person_id==='string')report.liveIdentityErasures+=(await preflightImportedTombstone(ctx,await importedTombstoneDigest(r.row.person_id),m.sourceWorkspace)).length;
             if(r.table==='adoption_tombstones')report.liveIdentityErasures+=(await preflightImportedTombstone(ctx,String(r.row.identity_hash),m.sourceWorkspace)).length;refs.push(...references(r));
-            if (r.table === 'work_attachments' || r.table === 'adoption_artifacts') {
-                const data = await attachmentBytes(ctx, runId, m, String(r.row.id));
-                check(data.byteLength === r.row.size && await sha(data) === r.row.sha256, 'attachment_metadata_mismatch');
+            const attachmentId = attachmentChunkId(r.table, r.key, r.row.id);
+            if (attachmentId !== null) {
+                const isArticle = r.table === 'work_knowledge_attachments';
+                if (isArticle) {
+                    check(r.row.workspace_id === m.sourceWorkspace &&
+                        typeof r.row.id === 'string' && !!r.row.id &&
+                        typeof r.row.article_id === 'string' && !!r.row.article_id &&
+                        typeof r.row.name === 'string' && r.row.name === articleAttachmentName(r.row.name) &&
+                        Number.isInteger(r.row.size) && Number(r.row.size) > 0 && Number(r.row.size) <= maxArticleAttachmentBytes &&
+                        Number.isFinite(Date.parse(String(r.row.created_at))) &&
+                        r.key === archiveRowKey(r.table, r.row), 'invalid_article_attachment');
+                }
+                const data = await attachmentBytes(ctx, runId, m, attachmentId);
+                check(data.byteLength === r.row.size && (isArticle || await sha(data) === r.row.sha256), 'attachment_metadata_mismatch');
                 report.attachmentBytes += data.byteLength;
             }
         }
@@ -297,7 +310,7 @@ async function applyFencedImport(ctx:AdoptionContext,runId:string,acceptSemantic
     report.privacyRevision=await archivePrivacyStateRevision(ctx,privacyState().rows);await archiveMutationRun(ctx, ctx.env.DB.prepare('UPDATE adoption_imports SET report_json=? WHERE workspace_id=? AND id=?').bind(JSON.stringify(report),w,runId));if(privacy.pending.length){await archiveMutationRun(ctx, ctx.env.DB.prepare("UPDATE adoption_imports SET state='erasure_pending' WHERE workspace_id=? AND id=?").bind(w,runId));return {id:runId,state:'erasure_pending',pendingErasures:privacy.pending}}
     // Each supported domain port owns its own authority and invariants; grants are permanently excluded.
     const pending = (await ctx.env.DB.prepare("SELECT * FROM adoption_history WHERE workspace_id=? AND id IN (SELECT history_id FROM adoption_import_records WHERE import_id=?) AND state='history_only' ORDER BY created_at,id").bind(w, runId).all<any>()).results;
-    const priority = [...historyRestoreTables,'work_departments', 'work_department_roles', 'work_canned_responses', 'work_people', 'work_pending_people', 'work_records', 'work_calendars', 'work_catalog', 'work_assets', 'work_recurring_plans', 'work_recurring_occurrences', 'work_recurring_tasks', 'work_asset_financials', 'work_knowledge', 'work_messages', 'work_attachments', 'work_custody', 'work_lifecycle', 'work_fulfilments','work_approval_stages', 'work_commitments', 'work_obligations', 'work_time_entries', 'work_pending_services', 'work_article_versions', 'svc_records', 'work_knowledge_drafts', 'svc_events', 'work_asset_contracts', 'work_asset_repairs', 'work_classifications', 'execution_plans', 'execution_operations', 'execution_attempts', 'execution_receipts', 'execution_verifications', 'execution_decisions', 'intelligence_commitments', 'intelligence_versions', 'intelligence_observations', 'intelligence_events', 'intelligence_research', 'intelligence_attempts', 'intelligence_engineering_jobs', 'intelligence_capabilities', 'intelligence_reuse', 'intelligence_simplifications'];
+    const priority = [...historyRestoreTables,'work_departments', 'work_department_roles', 'work_canned_responses', 'work_people', 'work_pending_people', 'work_records', 'work_calendars', 'work_catalog', 'work_assets', 'work_recurring_plans', 'work_recurring_occurrences', 'work_recurring_tasks', 'work_asset_financials', 'work_knowledge', 'work_messages', 'work_attachments', 'work_custody', 'work_lifecycle', 'work_fulfilments','work_approval_stages', 'work_commitments', 'work_obligations', 'work_time_entries', 'work_pending_services', 'work_article_versions', 'svc_records', 'work_knowledge_drafts', 'work_knowledge_attachments', 'svc_events', 'work_asset_contracts', 'work_asset_repairs', 'work_classifications', 'execution_plans', 'execution_operations', 'execution_attempts', 'execution_receipts', 'execution_verifications', 'execution_decisions', 'intelligence_commitments', 'intelligence_versions', 'intelligence_observations', 'intelligence_events', 'intelligence_research', 'intelligence_attempts', 'intelligence_engineering_jobs', 'intelligence_capabilities', 'intelligence_reuse', 'intelligence_simplifications'];
     pending.sort((a, b) => (priority.indexOf(a.table_name) < 0 ? 999 : priority.indexOf(a.table_name)) - (priority.indexOf(b.table_name) < 0 ? 999 : priority.indexOf(b.table_name)));
     for (const h of pending) {
         // Prior import blobs are opaque nested archives. They cannot be certified
@@ -314,11 +327,15 @@ async function applyFencedImport(ctx:AdoptionContext,runId:string,acceptSemantic
             continue;
         const r = { table: h.table_name, key: h.source_key, row: await mapRow(ctx, h.source_id, (await historyArchiveRow(ctx,h.table_name,original,true)).row,h.table_name) };
         let restoredBlob:string|undefined;
-        if (r.table === 'work_attachments' || r.table === 'adoption_artifacts') {
-            const data = await attachmentBytes(ctx, runId, m, String(original.id));
-            const key = `${w}/adoption/restored/${String(r.row.id)}`;
-            await ctx.env.ATTACHMENTS.put(key, data);
-            r.row.blob_key = key;restoredBlob=key;
+        const attachmentId = attachmentChunkId(r.table, r.key, original.id);
+        const isArticle = r.table === 'work_knowledge_attachments';
+        if (attachmentId !== null) {
+            const data = await attachmentBytes(ctx, runId, m, attachmentId);
+            const key = isArticle ? articleAttachmentKey(w, String(r.row.article_id), String(r.row.id)) :
+                `${w}/adoption/restored/${String(r.row.id)}`;
+            await ctx.env.ATTACHMENTS.put(key, data, isArticle ? { httpMetadata: { contentType: 'application/octet-stream' } } : undefined);
+            if (!isArticle) r.row.blob_key = key;
+            restoredBlob = key;
         }
         let result: {
             state: 'restored' | 'quarantined';
@@ -333,7 +350,9 @@ async function applyFencedImport(ctx:AdoptionContext,runId:string,acceptSemantic
             if(r.table==='history_identity_tombstones')setPrivacyState(advanceHistoryTombstone(privacyState(),{digest:String(r.row.digest),created_at:String(r.row.created_at)}));
         }
         catch (e) {
-            if(restoredBlob)await ctx.env.ATTACHMENTS.delete(restoredBlob);
+            if (restoredBlob && (!isArticle || !await ctx.env.DB.prepare(
+                'SELECT 1 FROM work_knowledge_attachments WHERE workspace_id=? AND article_id=? AND id=?',
+            ).bind(w, r.row.article_id, r.row.id).first())) await ctx.env.ATTACHMENTS.delete(restoredBlob);
             if (!(e instanceof ApiError) || e.code==='erasure_changed_since_review')
                 throw e;
             result = { state: 'quarantined', reason: e.code };

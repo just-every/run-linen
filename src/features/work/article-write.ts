@@ -3,13 +3,14 @@ import { requireDepartmentStaff } from './department-operations';
 import { ApiError, now } from '../../platform/http';
 import { currentWorkPrincipal } from './identity';
 import { permit, type WorkContext } from './core';
+import { articleEditorRoles } from './article-access';
 export interface ArticleInput {
   id?: string; revision?: number; departmentId?: string|null; title: string; body: string;
   scope: 'employees' | 'operators' | 'hr'; expiresAt: string; review: boolean;
 }
 export async function validateArticle(ctx: WorkContext, input: ArticleInput) {
   await currentWorkPrincipal(ctx);
-  permit(ctx, input.scope === 'hr' ? ['owner', 'hr'] : ['owner', 'operator']);
+  permit(ctx, articleEditorRoles(input.scope));
   if(input.id){
     const saved=await ctx.env.DB.prepare('SELECT department_id FROM work_knowledge WHERE workspace_id=? AND id=?').bind(ctx.principal.workspaceId,input.id).first<{department_id:string|null}>();
     if(!saved)throw new ApiError(404,'not_found','Article unavailable');

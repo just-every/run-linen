@@ -1,5 +1,6 @@
 import { departmentReportScope } from './department-report-scope';
 import { departmentStaff,departmentStaffSql } from './department-spaces';
+import { canEditArticle, readableKnowledgeBindings, readableKnowledgeSql, type ArticleScope } from "./article-access";
 import { resolutionReport } from "./desk-fields";
 import { slaReport } from "./sla-policies";
 import { effortReport } from "./effort-report";
@@ -8,35 +9,46 @@ import { validateArticle, newArticleWrites, type ArticleInput } from './article-
 import { currentWorkPrincipal } from "./identity";
 import { assertKnowledgeArticleSources } from './knowledge-draft-sources';
 import { ApiError, id, now } from "../../platform/http";
-import { createWork, operator, permit, type WorkContext } from "./core";
-interface KnowledgeArticle {
-  id: string; department_id:string|null; title: string; body: string; revision: number;
-  scope: 'employees' | 'operators' | 'hr'; reviewed_at: string; expires_at: string;
+import { createWork, permit, type WorkContext } from "./core";
+interface KnowledgeArticle extends ArticleScope {
+  title: string; body: string; reviewed_at: string; expires_at: string;
 }
-export async function searchKnowledge(ctx: WorkContext, query: string, limit: number | null = 50, departmentId?:string|null) {
+export async function searchKnowledge(ctx: WorkContext, query: string, limit: number | null = 50, departmentId?:string|null, includeAttachments = false) {
   await currentWorkPrincipal(ctx);
-  const p = ctx.principal;
+  const attachments = includeAttachments ? `,(
+    SELECT json_group_array(json_object('id', id, 'name', name) ORDER BY created_at, id)
+    FROM work_knowledge_attachments a WHERE a.workspace_id=work_knowledge.workspace_id AND a.article_id=work_knowledge.id
+  ) AS attachment_json` : "";
   const candidates = (
     await ctx.env.DB.prepare(
-      `SELECT id,title,body,revision,scope,reviewed_at,expires_at,department_id,(SELECT name FROM work_departments d WHERE d.workspace_id=work_knowledge.workspace_id AND d.id=work_knowledge.department_id) department_name FROM work_knowledge WHERE workspace_id=? AND reviewed_at IS NOT NULL AND expires_at>? AND (scope='employees' OR (scope='operators' AND ?=1) OR (scope='hr' AND ?=1)) AND (scope='employees' OR department_id IS NULL OR EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=work_knowledge.workspace_id AND m.user_id=? AND m.active=1 AND ${departmentStaffSql('work_knowledge','m')})) AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\') AND (?=0 OR department_id IS ?) ORDER BY updated_at DESC ${limit === null ? "" : "LIMIT 50"}`,
+      `SELECT id,title,body,revision,scope,reviewed_at,expires_at,department_id,
+        (SELECT name FROM work_departments d WHERE d.workspace_id=work_knowledge.workspace_id AND d.id=work_knowledge.department_id) department_name
+        ${attachments} FROM work_knowledge WHERE ${readableKnowledgeSql}
+        AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\') AND (?=0 OR department_id IS ?)
+        ORDER BY updated_at DESC ${limit === null ? "" : "LIMIT 50"}`,
     )
       .bind(
-        p.workspaceId,
-        now(),
-        Number(operator(p)),
-        Number(p.roles.includes("hr") || p.roles.includes("owner")),
-        p.userId,
+        ...readableKnowledgeBindings(ctx),
         `%${query.replace(/[\\%_]/g, "\\$&")}%`,
         `%${query.replace(/[\\%_]/g, "\\$&")}%`,
         Number(departmentId!==undefined),departmentId??null,
       )
-      .all<KnowledgeArticle>()
+      .all<KnowledgeArticle & { attachment_json?: string }>()
   ).results;
   const visible = [];
-  for (const article of candidates) {
+  for (const { attachment_json, ...article } of candidates) {
     if(departmentId!==undefined && article.department_id!==departmentId)continue;
     if(article.scope!=='employees' && !await departmentStaff(ctx,article.department_id))continue;
-    try { visible.push({ ...article,departmentId:article.department_id, sources: await assertKnowledgeArticleSources(ctx, String(article.id)) }); }
+    try {
+      const sources = await assertKnowledgeArticleSources(ctx, article.id);
+      visible.push({
+        ...article, departmentId: article.department_id, sources,
+        ...(attachment_json === undefined ? {} : {
+          attachments: JSON.parse(attachment_json) as { id: string; name: string }[],
+          canAttach: canEditArticle(ctx, article),
+        }),
+      });
+    }
     catch (error) { if (!(error instanceof ApiError) || error.status !== 404) throw error; }
   }
   return visible;

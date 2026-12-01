@@ -60,6 +60,7 @@ export const scalarReferences: Readonly<Record<string, readonly ReferenceSelecto
         business('custody_event_id', 'work_custody'),
         business('delivery_receipt_id', 'work_custody'), { ...business('id'), identity: true }],
     work_knowledge: [person('reviewer_id'), business('department_id', 'work_departments'), { ...business('id'), identity: true }],
+    work_knowledge_attachments: [business('article_id', 'work_knowledge'), { ...business('id'), identity: true }],
     work_erasure: [person('person_id')],
     work_calendars: [{ ...business('id'), identity: true }],
     work_catalog_values: [{ ...business('id'), identity: true }],
