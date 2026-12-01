@@ -1,4 +1,3 @@
-import {offlineReplyJourney} from './offline-reply-journey.mjs';
 import {deskQueueJourney,deskScenarioJourney,mcpCommentJourney} from './desk-console-journeys.mjs';
 import { pendingPersonJourney } from './pending-person-journey.mjs';
 import { catalogTaskJourney } from './catalog-task-journey.mjs';
@@ -9,7 +8,8 @@ import { applicationJourney, catalogFormJourney, catalogAudienceJourney } from '
 import { catalogQuoteJourney } from './catalog-quote-journey.mjs';
 import { calendarJourney } from './calendar-journey.mjs';
 import { searchJourney } from './search-journey.mjs';
-import { unsentReplyJourney } from './response-journey.mjs';
+import { offlineReplyJourney, unsentReplyJourney } from './response-journey.mjs';
+import { typedHistoryJourney } from './typed-history-journey.mjs';
 import { problemDetectionJourney } from './problem-detection-journey.mjs';
 import { dependencyJourney } from './dependency-journey.mjs';
 import { recurrenceJourney } from './recurrence-journey.mjs';
@@ -615,6 +615,7 @@ try {
     await journey('deskQueueJourney', () => deskQueueJourney({browser,page,api,base,out,errors}));
     await journey('deskScenarioJourney', () => deskScenarioJourney({browser,page,api,base,out,errors}));
     await journey('mcpCommentJourney', () => mcpCommentJourney({browser,page,api,base,out}));
+    await journey('typedHistoryJourney', () => typedHistoryJourney({page,api,base,out}));
     console.log(`verify progress: finished operations browser group in ${Date.now() - started}ms`);
   }
   assert.deepEqual(errors, []);

@@ -5,7 +5,7 @@ import {apiFor} from './connected-helpers.mjs';
 export async function typedHistoryJourney({page,base,out}) {
  const api=apiFor(page),session=await api('/session');
  const work=await api('/work',{title:'Prepare the Denver meeting room',body:'Install the reviewed screen-sharing setup before Monday.',kind:'incident',deduplicationKey:'synthetic-linen-450'});
- const definitions=[['Office','dropdown',['Austin','Denver'],'Austin','Denver'],['Room capacity','number',[],8,12],['Accessible room','boolean',[],false,true],['Ready on','date',[],'2030-03-01','2030-03-02'],['Facilities checks','multiselect',['Power','Network'],['Power'],['Power','Network']]];
+ const definitions=[['Meeting room office','dropdown',['Austin','Denver'],'Austin','Denver'],['Room capacity','number',[],8,12],['Accessible room','boolean',[],false,true],['Ready on','date',[],'2030-03-01','2030-03-02'],['Facilities checks','multiselect',['Power','Network'],['Power'],['Power','Network']]];
  for(const [name,type,options,before]of definitions){const field=await api('/desk-fields',{name,type,options,kinds:['incident'],requiredOn:[]});await api(`/mcp-fields/${field.id}/classification`,{nonpersonal:true});await api(`/work/${work.id}/fields`,{fieldId:field.id,value:before});}
  await page.goto(base+'/app#/work/'+work.id);await page.getByRole('heading',{level:2,name:work.title??'Prepare the Denver meeting room',exact:true}).waitFor();
  const classification=page.getByRole('region',{name:'Classification and priority'});await classification.getByRole('button',{name:'Override classification',exact:true}).click();const override=page.getByRole('form',{name:'Override classification'});await override.getByLabel('Ticket type',{exact:true}).selectOption('incident');await override.getByLabel('Category',{exact:true}).selectOption('hardware');await override.getByLabel('Subcategory',{exact:true}).selectOption('laptop');await override.getByLabel('Priority',{exact:true}).selectOption('P3');await override.getByLabel('Override reason',{exact:true}).fill('Meeting room screen setup needs a planned service visit.');let saved=page.waitForResponse(r=>r.url().endsWith(`/work/${work.id}/classification/override`)&&r.request().method()==='POST');await override.getByRole('button',{name:'Save classification override',exact:true}).click();assert.equal((await saved).status(),200);
@@ -23,7 +23,7 @@ export async function typedHistoryJourney({page,base,out}) {
    await previousForm.waitForElementState('hidden');await previousForm.dispose();await form.waitFor();
    assert.notDeepEqual(current,desired);assert.deepEqual((await api(`/work/${work.id}/desk`)).fields.find(f=>f.name===name).value,desired);
   }
-  const history=page.getByRole('list',{name:'Ticket activity',exact:true});await history.getByText(width===1440?'Office: Austin → Denver':'Office: Denver → Austin',{exact:true}).waitFor();await history.scrollIntoViewIfNeeded();
+  const history=page.getByRole('list',{name:'Ticket activity',exact:true});await history.getByText(width===1440?'Meeting room office: Austin → Denver':'Meeting room office: Denver → Austin',{exact:true}).waitFor();await history.scrollIntoViewIfNeeded();
   await fitCapture(page,out,'ticket-typed-fields',width);
   const classified=classification.locator('details').filter({has:page.locator(':scope > summary').getByText('Classification history',{exact:true})});if(!await classified.evaluate(e=>e.open))await classified.locator(':scope > summary').click();await classified.getByRole('list',{name:'Classification history',exact:true}).getByText('Priority: none → P3',{exact:true}).waitFor();await classified.scrollIntoViewIfNeeded();await fitCapture(page,out,'classification-original-history',width);
  }
@@ -41,7 +41,15 @@ export async function typedHistoryJourney({page,base,out}) {
  const savedFile=(name,format,result)=>({name,format,base64:Buffer.from(JSON.stringify({result})).toString('base64')});
  const input={instance:'northstar-saved-export',files:[savedFile('incidents.json','incidents-json',[{sys_id:incidentId,number:'INC0010452',short_description:'Denver printer interrupted',description:'Reviewed source incident',caller_id:'77777777777777777777777777777777',state:'2',priority:'2',sys_created_on:'2025-03-12 08:30:00',sys_updated_on:'2025-03-12 09:30:00'}]),savedFile('sys-audit.json','audits-json',[{sys_id:auditId,tablename:'incident',documentkey:incidentId,fieldname:'priority',oldvalue:'3',newvalue:'2',user:'Maya Chen',sys_created_on:'2025-03-12 09:15:00'}])]};
  const reviewed=await api('/adoption/servicenow-imports/dry-run',{input}),job=await api('/adoption/servicenow-imports',{input,reviewedFingerprint:reviewed.fingerprint,operationKey:'synthetic-linen-452',acceptOmissions:true});for(let i=0;i<5;i++){const result=await api(`/adoption/servicenow-imports/${job.id}/resume`,{});if(result.state==='completed')break;assert.ok(i<4,JSON.stringify(result));}
- await page.goto(base+'/app#/work/'+reviewed.records[0].targets[0].id);const imported=page.getByRole('list',{name:'Ticket activity',exact:true});await imported.getByText('Priority: P3 → P2',{exact:true}).waitFor();assert.ok((await imported.innerText()).includes('Maya Chen'));assert.ok((await imported.innerText()).includes('Original source attribution'));for(const width of [1440]){await page.setViewportSize({width,height:1000});await imported.scrollIntoViewIfNeeded();await fitCapture(page,out,'imported-servicenow-original-history',width);}
+ await page.goto(base+'/app#/work/'+reviewed.records[0].targets[0].id);
+ const imported = page.getByRole('list', { name: 'Ticket activity', exact: true });
+ const originalAudit = imported.locator(':scope > li').filter({
+  has: page.getByText('Priority: P3 → P2', { exact: true }),
+ });
+ await originalAudit.getByText('Maya Chen', { exact: false }).waitFor();
+ assert.equal(await originalAudit.locator('time').getAttribute('datetime'), '2025-03-12T09:15:00.000Z');
+ await imported.scrollIntoViewIfNeeded();
+ await fitCapture(page, out, 'imported-servicenow-original-history', 1440);
  const asset=await api('/assets',{serial:'NS-DENVER-A17',source:'Facilities purchase order PO-1042',location:'Denver stockroom'});
  const person=await api('/people',{source:'Facilities reviewed roster',sourceId:'synthetic-linen-451',name:'Jordan Lee',effectiveAt:new Date().toISOString(),observedAt:new Date().toISOString()});
  await api(`/assets/${asset.id}/commands`,{revision:1,command:'assign',personId:person.id,evidence:'IT desk custody receipt for the meeting room device'});

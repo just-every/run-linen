@@ -1,4 +1,4 @@
-import { captureScreens } from './screen-proof.mjs';
+import { captureScreens } from './viewport-evidence.mjs';
 import assert from 'node:assert/strict';
 import {fields} from './connected-helpers.mjs';
 /** Configure each real destination through its native form; never dispatch fixture credentials. */

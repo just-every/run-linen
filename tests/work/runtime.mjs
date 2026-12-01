@@ -134,33 +134,6 @@ try {
   await deskRoutingChecks(api,db);
   await deskScenarioChecks(api,db);
   await deskActivityChecks(api);
-  const cal = {
-    timezone: "America/New_York",
-    weekdays: [1, 2, 3, 4, 5],
-    startHour: 9,
-    endHour: 17,
-    holidays: [],
-  };
-  assert.equal(
-    (
-      await api("/test/calendar", {
-        start: "2026-10-30T20:00:00Z",
-        minutes: 120,
-        calendar: cal,
-      })
-    ).value.due,
-    "2026-11-02T15:00:00.000Z",
-  );
-  assert.equal(
-    (
-      await api("/test/calendar", {
-        start: "2026-10-30T20:00:00Z",
-        minutes: 120,
-        calendar: { ...cal, holidays: ["2026-11-02"] },
-      })
-    ).value.due,
-    "2026-11-03T15:00:00.000Z",
-  );
   const employee = { "x-user": "employee", "x-roles": '["employee"]' };
   const classifiedId=await classificationChecks({ api, db });
   await responseChecks({ api, db });

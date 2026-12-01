@@ -16,7 +16,14 @@ await mkdir(out,{recursive:true});
 const browser=await chromium.launch({ ...(process.env.LINEN_CHROMIUM_EXECUTABLE ? {executablePath:process.env.LINEN_CHROMIUM_EXECUTABLE} : {}), headless:true,args: ['--no-sandbox', "--use-mock-keychain","--password-store=basic"]});const context=await browser.newContext({timezoneId:'UTC',viewport:{width:1440,height:1000}});const page=await context.newPage();
 const errors=[],checks=[];page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
 const fixture=async data=>{const r=await fetch(base+'/__fixture/state',{method:'POST',body:JSON.stringify(data)});assert.ok(r.ok);return r.json()};
-const tick=async()=>{const r=await fetch(base+'/__fixture/tick',{method:'POST'});assert.ok(r.ok,await r.clone().text())};
+const tick = async () => {
+  // The local Worker can close an idle socket while the browser checks the last tick.
+  const response = await fetch(base + '/__fixture/tick', {
+    method: 'POST',
+    headers: { Connection: 'close' },
+  });
+  assert.ok(response.ok, await response.text());
+};
 const until=async(check,label)=>{for(let i=0;i<50;i++){await tick();if(await check())return;await new Promise(r=>setTimeout(r,300))}throw Error('Timed out: '+label)};
 try{
  await page.goto(base + '/app');await page.getByLabel('Your name').fill('Fixture Owner');await page.getByLabel('Workspace name').fill('Native connected fixture');await page.getByLabel('Work email').fill('connected-owner@example.test');await page.getByLabel('Password',{exact:true}).fill('synthetic-Connected-browser-2026');await page.getByRole('button',{name:'Create workspace'}).click();await page.getByRole('heading',{name:'Requests', exact: true}).waitFor();

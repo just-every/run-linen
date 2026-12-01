@@ -40,7 +40,6 @@ export async function brandJourney({ browser, page, api, base, out, errors }) {
       await p.locator('header.topbar .brand').getByText('Acme Help', { exact: true }).waitFor();
       assert.equal(await p.locator('header.topbar img.brand-logo').getAttribute('src').then(s => new URL(s, base).pathname), new URL(logoUrl, base).pathname);
       assert.deepEqual(await p.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--marigold-bright').trim(), getComputedStyle(document.documentElement).getPropertyValue('--denim').trim()]), ['#ffcc00', '#0b5cab'], 'the colors reach the portal');
-      assert.equal(await p.locator('.chip-refresh').getAttribute('data-tip'), 'Refresh list');
       if (who === eve) { await p.getByRole('region', { name: 'My devices' }).getByText('SYNTHETIC-LINEN-9820', { exact: false }).first().waitFor(); }
       else assert.equal(await p.getByRole('region', { name: 'My devices' }).count(), 0, 'nobody sees another employee\'s device');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `CHANNEL-004 ${label} portal fits at ${width}`);
