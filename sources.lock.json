@@ -3152,7 +3152,7 @@
       "executable": false
     },
     "src/features/work/catalog-tasks.ts": {
-      "sha256": "77a627f6c388eb6d20e557865fb2afe07b03f620514106eb6f7a9eb0b7bbadf6",
+      "sha256": "433021e65fbabc3b55ce14b8b6daebeebcb77bd3a482e85b376153bb89d3b915",
       "executable": false
     },
     "src/features/work/classification-policy.ts": {
@@ -7456,7 +7456,7 @@
       "executable": false
     },
     "tests/work/software-seat-waitlist-cases.mjs": {
-      "sha256": "dc883284a7a9586c3be2216a11e6e64f3f877eaeeea5cd3eab117aed984465b7",
+      "sha256": "1f0e323e6df5dce772ff29ba6f4e8dd8dfd93e1a579d4664dad967e740df0d90",
       "executable": false
     },
     "tests/work/time-cases.mjs": {

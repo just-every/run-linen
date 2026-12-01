@@ -6,8 +6,8 @@ import { ApiError, id, now } from '../../platform/http';
 import { currentWorkPrincipal } from './identity';
 import { getWork, permit, type WorkContext } from './core';
 import { groupMember } from './desk-groups';
-import { getFulfilmentReadiness } from './fulfilment-readiness';
-import { softwareSeatHasExecution } from './software-seat-waitlist';
+import { checkFulfilmentReadiness, getFulfilmentReadiness, waitingForLicense } from './fulfilment-readiness';
+import { softwareDutyMatch, softwareSeatHasExecution } from './software-seat-waitlist';
 import { normalizeTaskPlan, type CatalogTask } from './catalog-task-plan';
 import { mayDoTask } from './lifecycle-tasks';
 
@@ -119,7 +119,18 @@ export async function describeObligations(ctx: WorkContext, workId: string, rows
     ready.set(row.catalog_id, (await getFulfilmentReadiness(ctx, workId, row.catalog_id)).ready);
   return Promise.all(rows.map(async row => {
     const { catalog_id, after_json, lifecycle_id, ...visible } = row;
-    if (row.kind !== 'task.manual') return { ...visible, can_waive: canAct && mayWaive(ctx, row) && waivable(row) };
+    if (row.kind !== 'task.manual') {
+      if (row.kind === 'access.grant' && row.state === 'blocked' && !row.operation_id && !lifecycle_id) {
+        const software = await ctx.env.DB.prepare(`SELECT c.id FROM work_obligations o
+          JOIN work_fulfilments f ON f.workspace_id=o.workspace_id AND f.work_id=o.work_id
+          JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id
+          WHERE o.workspace_id=? AND o.id=? AND c.kind='software' AND c.capacity IS NOT NULL AND ${softwareDutyMatch}`)
+          .bind(w, row.id).first<{ id: string }>();
+        if (software && (await checkFulfilmentReadiness(ctx, work, software.id)).reason === waitingForLicense)
+          visible.last_error = waitingForLicense;
+      }
+      return { ...visible, can_waive: canAct && mayWaive(ctx, row) && waivable(row) };
+    }
     // LIFE-008: a template task of a lifecycle record is done by its team or named person and waived by the owner.
     if (lifecycle_id) return { ...visible, group_name: staff ? groups.get(row.group_id) ?? null : undefined, waiting_for: [],
       can_complete: canAct && row.state === 'pending' && await mayDoTask(ctx, row), can_waive: canAct && row.state === 'pending' && ctx.principal.roles.includes('owner'), lifecycle_task: true };

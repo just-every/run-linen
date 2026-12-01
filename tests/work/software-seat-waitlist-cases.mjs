@@ -70,6 +70,7 @@ export async function softwareSeatWaitlistChecks({ ok, api, db, future }) {
     const item = await progress(work);
     assert.equal(item.happened, 'Waiting for a license');
     assert.equal(item.needsAction, false);
+    assert.equal((await duty(work)).last_error, 'Waiting for a license');
     const listed = (await ok('/work', undefined, requester)).items.find(row => row.id === work.id);
     assert.equal(listed.progress.find(p => p.title === item.title).state, 'waiting_for_a_license');
   }
