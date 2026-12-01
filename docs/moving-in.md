@@ -46,20 +46,21 @@ conversations from those files through its owner-only API. The formats, limits a
 
 ## ManageEngine ServiceDesk Plus Cloud
 
-In ServiceDesk Plus Cloud, set your export preferences to English and UTC. Open
-**Requests**, select up to 100 records, and download a CSV through **Data Export**.
+In ServiceDesk Plus Cloud, set **Profile > Preferences > Personalize** to
+English and UTC. Open **Requests**, select up to 100 records, and use **Data Export**.
+When the export is ready, follow the notification link to download `requests.csv`.
 Include **ID**, **Subject**, **Status** and **Created Time**. Linen also accepts
 **Request ID** and **Created Date**, and reads **Requester Name**, **Description**,
 **Request Type** and **Last Updated Time** when present. Use the English date
 display shown in the vendor guide, for example `Nov 10, 2016 11:44 AM`.
-For a larger desk, export batches or split the CSV with a CSV-aware tool that
+For a larger desk, export non-overlapping batches or split the CSV with a CSV-aware tool that
 preserves headers and quoted multiline descriptions. Each UTF-8 file can be up
 to 1 MiB. [ManageEngine Requests export instructions](https://www.manageengine.com/products/service-desk/cloud/whats-new.html#:~:text=List%20View%20Data%20Export)
 
 1. Sign in to Linen as a workspace owner. Use your session cookie and the
    `X-Linen-CSRF` header from `GET /api/v1/session` for the following POSTs.
 2. POST to `/api/v1/adoption/servicedesk-plus-imports/dry-run` with
-   `{"input":{"account":"your-desk","timezone":"UTC","files":[{"name":"Requests.csv","format":"tickets-csv","base64":"…"}]}}`.
+   `{"input":{"account":"your-desk","timezone":"UTC","files":[{"name":"requests.csv","format":"tickets-csv","base64":"…"}]}}`.
    Use the file's original bytes encoded as base64 and keep the same
    lowercase account slug for every batch from this desk.
 3. Review the counts and omissions. POST to

@@ -72,6 +72,9 @@ function parse(input: unknown, destination: string): ParsedExport {
       const updated = updatedText ? timestamp(updatedText, 'Last Updated Time') : created;
       requireInput(updated >= created, 'Last Updated Time precedes Created Time');
       const kind = raw['Request Type']?.trim().toLowerCase() === 'incident' ? 'Incident' : 'Service Request';
+      const previous = tickets.get(id);
+      requireInput(!previous || canonicalJson(previous.raw) === canonicalJson(raw),
+        `Request ID ${id} conflicts with an earlier CSV record`);
       tickets.set(id, { id, title, status, description, requester, kind, created, updated, raw, conversations: [] });
       const payload = { ticket: raw, sourceIdentities: requester ? [requester] : [], sourceArtifacts: [file.hash] };
       source.records.push({
@@ -83,7 +86,7 @@ function parse(input: unknown, destination: string): ParsedExport {
       throw new ApiError(error.status, error.code, `CSV record ${location.row}: ${error.message}`);
     }
   }
-  return { source, tickets, identities: {} };
+  return { source, tickets, identities: Object.create(null) };
 }
 
 function map(parsed: ParsedExport, destination: string, namespace: string) {

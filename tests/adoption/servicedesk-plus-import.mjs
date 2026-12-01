@@ -4,11 +4,11 @@ import { importHarness } from './freshservice-import-harness.mjs';
 
 const origin = 'http://localhost';
 const base = '/adoption/servicedesk-plus-imports';
-const file = await readFile(new URL('./fixtures/servicedesk-plus/Requests.csv', import.meta.url), 'utf8');
+const file = await readFile(new URL('./fixtures/servicedesk-plus/requests.csv', import.meta.url), 'utf8');
 const input = {
   account: 'northwind-it',
   timezone: 'UTC',
-  files: [{ name: 'Requests.csv', format: 'tickets-csv', base64: Buffer.from(file).toString('base64') }],
+  files: [{ name: 'requests.csv', format: 'tickets-csv', base64: Buffer.from(file).toString('base64') }],
 };
 const harness = await importHarness();
 
@@ -78,6 +78,11 @@ try {
   const changedFile = text => ({
     ...input, files: [{ ...input.files[0], base64: Buffer.from(text).toString('base64') }],
   });
+  const alternateHeaders = changedFile(file.replace(/^ID,/, 'Request ID,').replace(',Created Time,', ',Created Date,'));
+  const alternateReview = await ok(dryRun, 'POST', { input: alternateHeaders }, owner);
+  assert.deepEqual(alternateReview.records.map(r => r.targets), review.records.map(r => r.targets));
+  const unusualRequester = changedFile(file.replace('María Núñez,Samir', 'constructor,Samir'));
+  assert.equal((await ok(dryRun, 'POST', { input: unusualRequester }, owner)).counts.effects, 12);
   for (const [badFile, message] of [
     [file.replace('Nov 2, 2026 12:05 AM', 'Feb 30, 2026 12:05 AM'), /CSV record 2: Invalid Created Time calendar date/],
     [file.replace('Nov 2, 2026 12:15 PM', 'Nov 1, 2026 12:15 PM'), /CSV record 2: Last Updated Time precedes/],
@@ -90,8 +95,8 @@ try {
   const lastDuplicate = file.lastIndexOf('Provision access');
   const conflict = changedFile(file.slice(0, lastDuplicate) + file.slice(lastDuplicate).replace('Provision access', 'Revoke access'));
   const rejected = await request(dryRun, 'POST', { input: conflict }, owner);
-  assert.equal(rejected.status, 409);
-  assert.equal((await rejected.json()).error.code, 'DUPLICATE_SOURCE_CONFLICT');
+  assert.equal(rejected.status, 422);
+  assert.match((await rejected.json()).error.message, /CSV record 14: Request ID IT-5102 conflicts/);
   assert.equal((await request(dryRun, 'POST', { input: { ...input, timezone: 'America/Chicago' } }, owner)).status, 422);
 
   const body = {
