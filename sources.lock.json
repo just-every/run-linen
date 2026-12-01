@@ -1299,6 +1299,10 @@
       "sha256": "0fc6211dc6be3de27503c92bd1472a65d89d32f48d31139b70874544172d5c77",
       "executable": false
     },
+    "migrations/0921_knowledge_attachments.sql": {
+      "sha256": "1f03612e3efab8640a9b60f58748e1e2546e04c8709df4768640f349444b8980",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "bb2638772c83081938fe706542d4c7a884e8b928717abf3a371c52208e80d82c",
       "executable": false
@@ -3031,8 +3035,12 @@
       "sha256": "1699b688d7893ea713fa9e69e04156a150c77ed6483a57012a01ed76873b6802",
       "executable": false
     },
+    "src/features/work/article-access.ts": {
+      "sha256": "4ddc21fe13bd4132ee54ee5d4b9c019d6a3436768228b0d1d3eb6a80edb3cdcf",
+      "executable": false
+    },
     "src/features/work/article-write.ts": {
-      "sha256": "1d081698accb3a41c1cb22ed5938264d25374556f34bd4df2834617c8f1383f9",
+      "sha256": "2423ed9fec7fb875b095e9f144653095f2712e02588e18ab9352abbec8321b58",
       "executable": false
     },
     "src/features/work/asset-audits.ts": {
@@ -3375,6 +3383,10 @@
       "sha256": "adabbc137589029027c0280cc0000fe1dae44344c3899c3f8053f1d54e7e156e",
       "executable": false
     },
+    "src/features/work/knowledge-attachments.ts": {
+      "sha256": "35c5a988e5d3852fc91b23fc29b6fd1c3da1f250ac4c9e57134510ad6670fed4",
+      "executable": false
+    },
     "src/features/work/knowledge-draft-detection.ts": {
       "sha256": "dfe15e57b9936e54e6e70f7a5f204add8271fbc62ffd8cf61737da3ba4412997",
       "executable": false
@@ -3404,11 +3416,11 @@
       "executable": false
     },
     "src/features/work/knowledge-routes.ts": {
-      "sha256": "287a608b6ddf95e0a91dd71f726449593aa6707c143d59cda38b3fd137998e13",
+      "sha256": "5d9859dc6753c40af92c37501b2cc8c91a3d31b764a06ddb93d26a0a2f7a9b9f",
       "executable": false
     },
     "src/features/work/knowledge.ts": {
-      "sha256": "5c62bf1537bb06d8ff4f1524325ce8247991437174f93611bf08eef421a82963",
+      "sha256": "96242c754d42f02e419afa3f743913d5779c7345ce556b3f57c101bca2689c26",
       "executable": false
     },
     "src/features/work/labor-rates.ts": {

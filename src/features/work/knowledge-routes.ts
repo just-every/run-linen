@@ -5,6 +5,7 @@ import { catalogItems } from './application-routes';
 import { suggestWorkarounds } from './workaround-suggestions';
 import { suggestArticles, confirmSuggestion } from './deflection';
 import type { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "../../platform/types";
 import { jsonBody, requiredString } from "../../platform/http";
 import {
@@ -29,7 +30,7 @@ import {
   escalateKnowledge,
   workReport,
 } from "./knowledge";
-import { storeAttachment, readAttachment } from "./attachments";
+import { attachToArticle, maxArticleAttachmentBytes, readArticleAttachment } from "./knowledge-attachments";
 import { erasePerson } from "./privacy";
 import { mapMailSender, receiveMail } from "./intake";
 import {
@@ -94,14 +95,15 @@ export function registerKnowledgeRoutes(app: Hono<AppEnv>) {
       ),
     ),
   );
-  app.get("/knowledge", async (c) =>
-    c.json({
+  app.get("/knowledge", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
       items: await searchKnowledge(
         { env: c.env, principal: c.get("principal") },
-        c.req.query("q") || "",50,c.req.query("departmentId")===undefined?undefined:c.req.query("departmentId")||null,
+        c.req.query("q") || "",50,c.req.query("departmentId")===undefined?undefined:c.req.query("departmentId")||null,true,
       ),
-    }),
-  );
+    });
+  });
   app.post("/knowledge", async (c) =>
     c.json(
       await saveArticle(
@@ -111,6 +113,26 @@ export function registerKnowledgeRoutes(app: Hono<AppEnv>) {
       201,
     ),
   );
+  app.post("/knowledge/:id/attachments", bodyLimit({
+    maxSize: maxArticleAttachmentBytes + 64 * 1024, // Allow multipart headers around the file.
+    onError: c => c.json({ error: { code: "attachment_size", message: "Choose a file up to 20 MiB." } }, 413),
+  }), async c => {
+    const form = await c.req.formData().catch(() => null);
+    return c.json(await attachToArticle(
+      { env: c.env, principal: c.get("principal") }, c.req.param("id"), form?.get("file") ?? null,
+    ), 201);
+  });
+  app.get("/knowledge/:id/attachments/:attachmentId", async c => {
+    c.header("Cache-Control", "private, no-store");
+    const { blob, name } = await readArticleAttachment(
+      { env: c.env, principal: c.get("principal") }, c.req.param("id"), c.req.param("attachmentId"),
+    );
+    return c.body(blob.body, 200, {
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "X-Content-Type-Options": "nosniff",
+    });
+  });
   // KB-003: answer before filing; only the asker's confirmation counts as a deflection.
   app.post("/knowledge/suggestions", async (c) => {
     const b = await jsonBody(c);
