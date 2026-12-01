@@ -15,6 +15,8 @@ export function AssetsSpace({selectedId}:{selectedId?:string}) {
   const [custody, setCustody] = useState<string | null>(null);
   const list = useRemote<{ items: RecordValue[] }>("/assets"),
     people = useRemote<{ items: RecordValue[] }>("/people");
+  const swaps = useRemote<{items:AssetSwap[]}>(selectedId ? null : '/asset-swaps');
+  const refreshCustody = () => { list.refresh(); swaps.refresh(); };
   return (
     <>
       <Hero eyebrow="Devices & custody" title="Devices">
@@ -29,7 +31,7 @@ export function AssetsSpace({selectedId}:{selectedId?:string}) {
           receipt or return identity for the matching lifecycle duty.
         </Notice>
       )}
-      {!selectedId && <AssetSwaps assets={list.data?.items ?? []} onChanged={list.refresh} />}
+      {!selectedId && <AssetSwaps assets={list.data?.items ?? []} swaps={swaps} onChanged={refreshCustody} />}
       {!selectedId && <AssetAudits onChanged={list.refresh} />}
       {!selectedId && <StockRooms people={people.data?.items ?? []} onChanged={list.refresh} />}
       {list.loading ? (
@@ -103,7 +105,7 @@ export function AssetsSpace({selectedId}:{selectedId?:string}) {
               ]}
               onSaved={(result) => {
                 setCustody(text(result.custodyEventId));
-                list.refresh();
+                refreshCustody();
               }}
             />}
             <AssetContracts assetId={text(asset.id)} />
@@ -179,11 +181,11 @@ type AssetSwap = {
   };
 };
 
-function AssetSwaps({assets,onChanged}:{assets:RecordValue[];onChanged:()=>void}) {
-  const swaps = useRemote<{items:AssetSwap[]}>('/asset-swaps');
+function AssetSwaps({assets,swaps,onChanged}:{
+  assets:RecordValue[];swaps:ReturnType<typeof useRemote<{items:AssetSwap[]}>>;onChanged:()=>void;
+}) {
   const options = (items:RecordValue[]) => items.map(asset => ({value:text(asset.id),label:text(asset.serial)}));
   const available = assets.filter(asset => !asset.person_id && !asset.swap_return_open && ['stock','returned'].includes(text(asset.state)));
-  const refresh = () => { swaps.refresh(); onChanged(); };
   return <section className="connection-record" aria-labelledby="laptop-swaps">
     <h2 id="laptop-swaps">Laptop swaps</h2>
     {swaps.loading && <Loading />}
@@ -206,12 +208,12 @@ function AssetSwaps({assets,onChanged}:{assets:RecordValue[];onChanged:()=>void}
           </p>
           {duty.reason && <Facts entries={[["Write-off reason",duty.reason]]} />}
           {duty.canWriteOff && <ActionForm title="Write off old laptop" path={`/asset-swaps/${swap.id}/write-off`}
-            defaults={{revision:duty.revision}} onSaved={refresh} submit="Record write-off"
+            defaults={{revision:duty.revision}} onSaved={onChanged} submit="Record write-off"
             explanation="Record why this laptop cannot be returned. This closes its return duty."
             fields={[{name:'reason',label:'Write-off reason',type:'textarea',required:true}]} />}
         </> : swap.reason ? <p>{swap.reason}</p> : swap.personId && <>
           {available.length && held.length ? <ActionForm title="Record replacement pickup" path={`/asset-swaps/${swap.id}/pickup`}
-            defaults={{revision:swap.revision}} onSaved={refresh} submit="Record pickup"
+            defaults={{revision:swap.revision}} onSaved={onChanged} submit="Record pickup"
             fields={[
               {name:'oldAssetId',label:'Old laptop',type:'select',required:true,options:options(held)},
               {name:'replacementAssetId',label:'Replacement laptop',type:'select',required:true,options:options(available)},

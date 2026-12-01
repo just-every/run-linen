@@ -31,7 +31,8 @@ async function returnDuty(ctx: WorkContext, pickup: Pickup) {
     LEFT JOIN work_assets a ON a.workspace_id=o.workspace_id AND a.id=o.target
     JOIN work_custody c ON c.workspace_id=o.workspace_id AND c.id=? AND c.kind='desk_pickup'
     LEFT JOIN work_assets replacement ON replacement.workspace_id=c.workspace_id AND replacement.id=c.asset_id
-    LEFT JOIN work_custody receipt ON receipt.workspace_id=o.workspace_id AND receipt.id=o.custody_event_id AND receipt.kind='write_off'
+    LEFT JOIN work_custody receipt ON receipt.workspace_id=o.workspace_id AND receipt.id=o.custody_event_id
+      AND receipt.asset_id=o.target AND receipt.kind='write_off'
     LEFT JOIN audit_events history ON history.workspace_id=receipt.workspace_id AND history.target=receipt.asset_id
       AND history.id=receipt.id AND history.action='work.asset_custody_changed'
     WHERE o.workspace_id=? AND o.work_id=? AND o.depends_on=? AND o.kind='device.swap_return'`)

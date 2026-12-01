@@ -166,4 +166,45 @@ export async function bundleChecks({ ok, api, db, actor, future }) {
   await db.prepare('UPDATE work_catalog SET revision=revision+1 WHERE id=?').bind(items[4].id).run();
   assert.equal((await api(`/catalog-bundles/${bundle.id}/request`, { expectedRevision: bundle.revision, purpose: 'Second engineer', deduplicationKey: 'bundle-stale' }, 'employee')).value.code, 'bundle_changed', 'CATALOG-004 a changed item refuses the old bundle snapshot');
   console.log('PASS CATALOG-004 public routes: owner-built hardware/software/access bundle, one ticket with five child fulfilments, one atomic manager decision, per-child grants and verification, complete only after the last child verifies, stale snapshot refused');
+
+  const swaps = [];
+  for (const number of [1, 2]) {
+    const item = await ok('/catalog',{name:`Swap laptop ${number}`,kind:'device',target:`swap-${number}`,ownerId:'owner',deskPickupSwap:true});
+    const old = await ok('/assets',{serial:`BUNDLE-SWAP-OLD-${number}`,source:'Asset register'});
+    const replacement = await ok('/assets',{serial:`BUNDLE-SWAP-NEW-${number}`,source:'Stock register'});
+    await ok(`/assets/${old.id}/commands`,{revision:1,command:'assign',personId:'employee',evidence:'Existing laptop custody'});
+    swaps.push({item,old,replacement});
+  }
+  const swapBundle = await ok('/catalog-bundles',{name:'Two laptop replacements',catalogIds:swaps.map(swap => swap.item.id)});
+  const requested = await ok(`/catalog-bundles/${swapBundle.id}/request`,{
+    expectedRevision:swapBundle.revision,purpose:'Replace two employee laptops',deduplicationKey:'swap-bundle',
+  },'employee');
+  const swapQueue = (await ok('/fulfilment-decisions',undefined,holder)).items.filter(item => item.workId === requested.workId);
+  await ok(`/work/${requested.workId}/bundle/approve`,{
+    idempotencyKey:'swap-bundle-approve',approvals:swapQueue.map(item => ({...item,expectedHolderId:item.holderId})),
+  },holder);
+  for (const {item,old,replacement} of swaps) {
+    const child = requested.children.find(child => child.catalogId === item.id);
+    await ok(`/asset-swaps/${child.obligationId}/pickup`,{
+      revision:child.obligationRevision,oldAssetId:old.id,replacementAssetId:replacement.id,evidence:'Desk handoff recorded',
+    });
+  }
+  const swapStatus = () => ok(`/work/${requested.workId}/bundle`,undefined,'employee');
+  const delivered = await swapStatus();
+  assert.ok(delivered.children.every(child => child.delivery === 'verified' && child.returnDuty === 'pending'));
+  assert.equal(delivered.state,'in_progress','Both pickups leave the bundle and its return duties open');
+  const duties = (await ok('/asset-swaps')).items.filter(item => item.workId === requested.workId);
+  await ok(`/asset-swaps/${duties[0].id}/write-off`,{revision:duties[0].returnDuty.revision,reason:'Old laptop lost'});
+  assert.equal((await swapStatus()).state,'in_progress');
+
+  const returned = duties[1].returnDuty;
+  await ok(`/assets/${returned.assetId}/commands`,{revision:2,command:'return',evidence:'Old laptop turned in'});
+  const returnedItem = (await ok('/asset-swaps')).items.find(item => item.id === duties[1].id);
+  assert.equal(returnedItem.returnDuty.assetState,'returned');
+  assert.equal(returnedItem.returnDuty.state,'pending');
+  assert.equal(returnedItem.returnDuty.canWriteOff,false);
+  assert.equal((await api(`/assets/${returned.assetId}/commands`,{revision:3,command:'assign',personId:'employee',evidence:'Attempt to allocate from stock'})).value.code,'swap_return_open');
+  assert.equal((await api(`/work/${requested.workId}/commands`,{revision:1,command:'close',reason:'Collected and returned'})).value.code,'obligations_open');
+  assert.equal((await swapStatus()).state,'in_progress','A physical return still requires wipe verification');
+  console.log('PASS ASSET-011 bundled pickups retain return duties and returned stock remains held for wipe verification');
 }

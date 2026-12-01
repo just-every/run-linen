@@ -22,7 +22,7 @@ export async function assetSwapJourney({browser,page,api,base,out,ownerId}) {
   const suffix=crypto.randomUUID().slice(0,6), password='Synthetic-swap-browser-2026';
   const employeeEmail=`swap-employee-${suffix}@example.test`, operatorEmail=`swap-operator-${suffix}@example.test`;
   const employee=await api('/members',{name:'Desk pickup employee',email:employeeEmail,password,roles:['employee'],isPerson:true});
-  await api('/members',{name:'Desk pickup technician',email:operatorEmail,password,roles:['operator']});
+  const technician=await api('/members',{name:'Desk pickup technician',email:operatorEmail,password,roles:['operator']});
   const person=(await api('/people')).items.find(p=>p.id===employee.personId);
   await api(`/people/${person.id}/binding`,{expectedRevision:person.revision,memberId:employee.id,managerId:ownerId});
   const oldSerial=`OLD-LAPTOP-${suffix}`, replacementSerial=`REPLACEMENT-LAPTOP-${suffix}`;
@@ -67,19 +67,21 @@ export async function assetSwapJourney({browser,page,api,base,out,ownerId}) {
     const approved=await submitted(page,`/work/${workId}/fulfilment/approve`,decision.getByRole('button',{name:'Approve this request'}));
     assert.equal(approved.status(),200,await approved.text());
 
-    await page.goto(base+'/app#/assets');
-    const swap=page.getByRole('article',{name:title,exact:true});
-    await swap.getByText('Record replacement pickup',{exact:true}).click();
-    await fields(swap,{oldAssetId:old.id,replacementAssetId:replacement.id,evidence:receipt.evidence});
-    const received=await submitted(page,pickupPath,swap.getByRole('button',{name:'Record pickup',exact:true}));
+    await signIn(operatorPage,base,operatorEmail,password);
+    await operatorPage.goto(base+'/app#/assets');
+    const technicianSwap=operatorPage.getByRole('article',{name:title,exact:true});
+    await technicianSwap.getByText('Record replacement pickup',{exact:true}).click();
+    await fields(technicianSwap,{oldAssetId:old.id,replacementAssetId:replacement.id,evidence:receipt.evidence});
+    const received=await submitted(operatorPage,pickupPath,technicianSwap.getByRole('button',{name:'Record pickup',exact:true}));
     assert.equal(received.status(),200,await received.text());
     const pickupResult=await received.json();
-    await swap.getByText('Old laptop return is open.',{exact:false}).waitFor();
-    await swap.locator('.badge').getByText('open',{exact:true}).waitFor();
-    await captureJourney(page,{path:`${out}/ASSET-011-return-open.png`,fullPage:true});
+    await technicianSwap.getByText('Old laptop return is open.',{exact:false}).waitFor();
+    await technicianSwap.locator('.badge').getByText('open',{exact:true}).waitFor();
+    assert.equal(await technicianSwap.getByText('Write off old laptop',{exact:true}).count(),0);
+    await captureJourney(operatorPage,{path:`${out}/ASSET-011-return-open.png`,fullPage:true});
     const history=await api(`/assets/${replacement.id}/history`);
     assert.equal(history.asset.state,'received');
-    assert.ok(history.items.some(e=>e.id===pickupResult.custodyEventId && e.actor_id===ownerId && e.person_id===person.id && e.evidence===receipt.evidence));
+    assert.ok(history.items.some(e=>e.id===pickupResult.custodyEventId && e.actor_id===technician.id && e.person_id===person.id && e.evidence===receipt.evidence));
     assert.equal((await api('/assets')).items.find(asset=>asset.id===old.id).person_id,person.id);
     assert.equal((await post(page,pickupPath,receipt)).status,409,'Retrying pickup cannot create another custody event');
 
@@ -98,10 +100,11 @@ export async function assetSwapJourney({browser,page,api,base,out,ownerId}) {
     const other=await api('/work',{title:'Separate service request',body:'Separate work',deduplicationKey:crypto.randomUUID()});
     assert.equal((await post(page,`/work/${workId}/merge`,{intoId:other.id,reason:'Duplicate'})).body.error?.code,'obligations_open');
 
-    await signIn(operatorPage,base,operatorEmail,password);
     const reason='Old laptop lost in transit and cannot be recovered';
     assert.equal((await post(operatorPage,writeOffPath,{revision:returnDuty.revision,reason})).status,403);
     assert.equal((await post(page,writeOffPath,{revision:returnDuty.revision,reason:'   '})).status,400);
+    await page.goto(base+'/app#/assets');
+    const swap=page.getByRole('article',{name:title,exact:true});
     await swap.getByText('Write off old laptop',{exact:true}).click();
     await fields(swap,{reason});
     const writtenOff=await submitted(page,writeOffPath,swap.getByRole('button',{name:'Record write-off'}));

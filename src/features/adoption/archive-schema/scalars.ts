@@ -38,7 +38,7 @@ export const scalarReferences: Readonly<Record<string, readonly ReferenceSelecto
     work_people: [person('source_id', []), person('manager_id'), person('merged_into'), person('member_id'), { ...person('id', []), identity: true }],
     work_pending_people: [{ ...person('id', ['work_people']), identity: true }, person('reviewed_by')],
     work_pending_services: [{ ...person('person_id', ['work_pending_people']), keyOf: (value, row) => JSON.stringify([row.workspace_id, value]) }, business('work_id', 'work_records'), business('catalog_id', 'work_catalog')],
-    work_assets: [person('person_id'), { ...business('id'), identity: true }],
+    work_assets: [person('person_id'), business('latest_event_id'), { ...business('id'), identity: true }],
     work_recurring_plans: [person('creator_id'), person('owner_id'), { ...business('id'), identity: true }],
     work_recurring_occurrences: [business('plan_id', 'work_recurring_plans'), business('work_id', 'work_records'), { ...business('id'), identity: true }],
     work_recurring_tasks: [person('owner_id'), person('completed_by'), business('work_id', 'work_records'), business('occurrence_id', 'work_recurring_occurrences'), { ...business('id'), identity: true }],

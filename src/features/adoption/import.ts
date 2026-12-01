@@ -12,7 +12,7 @@ import { restoreAdoptionRecord as restoreIntelligence, restoreTables as intellig
 import {preflightImportedTombstone,reconcileImportedTombstones,importedTombstoneDigest} from './import-erasure';
 import {queueDelete} from './core';
 import { references, type Reference } from './references';
-import { workRestoreTables, restoreNativeWork, mapId, mapRow } from './restore';
+import { workRestoreTables, restoreNativeWork, restoreSwapReceipt, mapId, mapRow } from './restore';
 export interface NativeRecord {
     table: string;
     key: string;
@@ -306,7 +306,8 @@ async function applyFencedImport(ctx:AdoptionContext,runId:string,acceptSemantic
         const port = ports.get(h.table_name);
         const original = JSON.parse(h.row_json) as Row;
         await validateArchivePrivacy(ctx,{table:h.table_name,key:h.source_key,row:original},m.sourceWorkspace);
-        if (!port)
+        const custodyHistory = h.table_name==='audit_events' && original.action==='work.asset_custody_changed';
+        if (!port && !custodyHistory)
             continue;
         const r = { table: h.table_name, key: h.source_key, row: await mapRow(ctx, h.source_id, (await historyArchiveRow(ctx,h.table_name,original,true)).row,h.table_name) };
         let restoredBlob:string|undefined;
@@ -321,7 +322,11 @@ async function applyFencedImport(ctx:AdoptionContext,runId:string,acceptSemantic
             reason?: string;
         };
         try {
-            result = await port.restore(ctx, r, { sourceId: h.source_id, revision: h.revision });
+            if (port) result = await port.restore(ctx, r, { sourceId: h.source_id, revision: h.revision });
+            else {
+                if (!await restoreSwapReceipt(ctx,r.row,h.source_id)) continue;
+                result = { state:'restored',reason:'typed asset swap custody history' };
+            }
             if(r.table==='history_identity_tombstones')setPrivacyState(advanceHistoryTombstone(privacyState(),{digest:String(r.row.digest),created_at:String(r.row.created_at)}));
         }
         catch (e) {

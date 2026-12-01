@@ -1801,8 +1801,8 @@ Core · target · **partial**
 5. The old Mac's return stays an open custody duty after the new one arrives, and the ticket cannot show complete until the old Mac is received and the Jamf wipe reads back.
 6. A loaner past its due date reminds the borrower and the IT owner.
 
-**Evidence.** `src/features/work/requests.ts`, `src/features/work/asset-swaps.ts`, `src/ui/assets.tsx`, `tests/ui/asset-swap-journey.mjs`
-**Gap.** A catalog-approved desk pickup records replacement custody and opens a separate return duty. The swap and ticket stay open after pickup. An attributed workspace-owner write-off with a reason closes the swap and allows ticket closure. The remote chain in acceptance points 1–5 remains open, including MDM enrollment, shipping, first sign-in, return kits and verified wipe of a returned device. Loaner reminders in point 6 remain open.
+**Evidence.** `src/features/work/requests.ts`, `src/features/work/asset-swaps.ts`, `src/ui/assets.tsx`, `tests/ui/asset-swap-journey.mjs`, `tests/work/bundle-cases.mjs`, `tests/adoption/asset-swap-cases.mjs`
+**Gap.** A technician records an approved desk pickup from available serial records. The return duty keeps the swap, ticket and bundle open. An attributed workspace-owner write-off with a reason resolves the duty. A physically returned laptop remains held for wipe verification. Workspace archive tests cover receipt and write-off history, isolation and erasure. Counted stock integration, refresh eligibility, remote fulfillment in points 1–5, verified wipe and loaner reminders in point 6 remain open.
 
 ### Incidents and problems
 

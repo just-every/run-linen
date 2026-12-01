@@ -38,7 +38,9 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
       items.push({needsAction: !['pending','interpreting'].includes(state),state,happened,next,ownerId,ownerLabel:await ownerLabel(ownerId,fallback)});
     }
   }
-  const duties = (await db.prepare('SELECT kind,state,owner_id,target,due_at,title,catalog_id FROM work_obligations WHERE workspace_id=? AND work_id=? ORDER BY due_at,id').bind(w,workId).all<any>()).results;
+  const duties = (await db.prepare(`SELECT o.kind,o.state,o.owner_id,o.target,o.due_at,o.title,o.catalog_id,a.state asset_state
+    FROM work_obligations o LEFT JOIN work_assets a ON o.kind='device.swap_return' AND a.workspace_id=o.workspace_id AND a.id=o.target
+    WHERE o.workspace_id=? AND o.work_id=? ORDER BY o.due_at,o.id`).bind(w,workId).all<any>()).results;
   for (const duty of duties) {
     let ownerId = duty.owner_id, state = duty.state, unowned = 'Service team — assignment needed';
     let happened = state === 'verified' ? 'Independent evidence verifies this responsibility.' : state === 'blocked' ? 'This responsibility is blocked.' : state === 'failed' ? 'This responsibility failed.' : state === 'cancelled' ? 'This responsibility is cancelled; existing effects remain recorded.' : 'This responsibility remains open.';
@@ -52,6 +54,10 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
     if (duty.kind === 'device.swap_return') {
       happened = state === 'done' ? 'The workspace owner recorded the old laptop as written off.' : 'The old laptop is still an open custody duty.';
       next = state === 'done' ? 'This swap is closed.' : 'Return the old laptop, or ask the workspace owner to record why it cannot be returned.';
+      if (state === 'pending' && duty.asset_state === 'returned') {
+        happened = 'The old laptop was returned.';
+        next = 'The swap remains open pending wipe verification.';
+      }
     }
     if (duty.kind === 'device.pickup' && state === 'verified') happened = 'The replacement laptop was handed over at the desk.';
     if (['access.grant','device.deliver','device.pickup'].includes(duty.kind) && !['verified','cancelled','failed'].includes(state)) {
