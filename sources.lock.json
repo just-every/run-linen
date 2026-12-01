@@ -7028,7 +7028,7 @@
       "executable": false
     },
     "tests/ui/connected-run.mjs": {
-      "sha256": "a4f0b8045f961ec40cb49c7fbf150eb185dd37a240314286a9f3cf78fea0e005",
+      "sha256": "dc3457373f16160bd84c76e51e3a440243a36f857a3be1dbbd60cf411d3cbe72",
       "executable": false
     },
     "tests/ui/connected-setup.mjs": {
@@ -7140,7 +7140,7 @@
       "executable": false
     },
     "tests/ui/run.mjs": {
-      "sha256": "23349ec606c24e085100bf3aec9a6bfa7ef224fc69d36129fed30a79ca532eff",
+      "sha256": "05be9555ffac081aa0ea235da636fb2923348c71e70fc71d1508ef82247f670c",
       "executable": false
     },
     "tests/ui/sandbox-journey.mjs": {
@@ -7228,7 +7228,7 @@
       "executable": false
     },
     "tests/ui/worker-server.mjs": {
-      "sha256": "1aff6ab25654725b7e005bbaec186dd28def1f2c8068eede5eca2918f5cc9a7a",
+      "sha256": "4df7ec5162c5d7f0916acbbaf0839d2804bb06bb16c983900087a2643cb10b18",
       "executable": false
     },
     "tests/work/access-policy-cases.mjs": {
