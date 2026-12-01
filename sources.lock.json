@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "348b315e665a2bfc0b462649a0c02341fa8c43372a30a30fe2e42efed723298a",
+      "sha256": "697b5ca78fb8772ce98c1fc13ec689ec32e8a274f059a3eeb5906ec450743445",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "89567a3f04ce6f0e188e0700a57600bd9fabaab9a40eed2db45c52ce7d970af9",
+      "sha256": "3dd15f53d2494baf4857b48afdb9087ae207b5dde22b3820b9072a0087135bd9",
       "executable": false
     },
     "DEMO.md": {
@@ -1800,7 +1800,7 @@
       "executable": false
     },
     "scripts/verify.mjs": {
-      "sha256": "cc57a0f3d63dc5755f9b227f9491efe4661103b6f318e1e122fd70200416131c",
+      "sha256": "386fb7c82977bafc25bed59d44164535fcc5ff8c598eb7735a60d7f275e55535",
       "executable": false
     },
     "seed.json": {
@@ -5696,7 +5696,7 @@
       "executable": false
     },
     "src/platform/sandbox-tickets.ts": {
-      "sha256": "85961df6a3ca141969098fb4de7fac397b7ddaaa1fa05664706f5dda178e5814",
+      "sha256": "dd09a84951262c303f1ce682d97e9428ff5dc20683f94720bdf6cd7e57d91fdd",
       "executable": false
     },
     "src/platform/sandbox-workflows.ts": {
@@ -5704,7 +5704,7 @@
       "executable": false
     },
     "src/platform/sandboxes.ts": {
-      "sha256": "ec5574efe3083c56ef5d14ac69d0bca3bb1d3b74e3826a845b347c39ec8d7daf",
+      "sha256": "afa30b75d95471dcedddab6590eba1a5f4ea996b3b0fdf32757ea8cfcfe6fecc",
       "executable": false
     },
     "src/platform/session-status.ts": {
@@ -6304,7 +6304,7 @@
       "executable": false
     },
     "src/ui/sandboxes.tsx": {
-      "sha256": "145d32ff265bb0ccd8a2f2579048f1768295047d8355701a753cdd649d51accd",
+      "sha256": "f430e83680b95126a4cc4f635a9709bb04e6f2bfefb508d441cafbfa798f7b4b",
       "executable": false
     },
     "src/ui/search.tsx": {
@@ -7164,7 +7164,7 @@
       "executable": false
     },
     "tests/ui/sandbox-ticket-browser.mjs": {
-      "sha256": "c3a439213189cb630b6dea14eb056be3b16b14eecada66316045bc861f7aaa33",
+      "sha256": "9051289e86b929664f86872275ec37fbe6b10d003a658482c2c0f86e1d7d5e60",
       "executable": false
     },
     "tests/ui/screen-proof.mjs": {

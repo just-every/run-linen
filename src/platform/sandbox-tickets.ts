@@ -39,7 +39,7 @@ export async function readTicketConfiguration(c:C):Promise<TicketConfiguration> 
  return {scenarios:scenarios.results,portalRules};
 }
 
-export function scenarioReply(scenario:Scenario):string {
+function scenarioReply(scenario:Scenario):string {
  return JSON.parse(scenario.steps_json).message.body;
 }
 function findEntry<T extends {id:string}>(entries:T[],id:unknown):T {
@@ -47,7 +47,7 @@ function findEntry<T extends {id:string}>(entries:T[],id:unknown):T {
  if(!entry)throw new ApiError(404,'sandbox_ticket_configuration','Choose an available workspace public-reply scenario or requester portal rule');
  return entry;
 }
-export async function editTicketConfiguration(c:C,draft:TicketConfiguration,family:string,id:string,body:Record<string,unknown>) {
+export async function editTicketConfiguration(c:C,draft:TicketConfiguration,family:'scenario'|'portal-rule',id:string,body:Record<string,unknown>) {
  if(family==='scenario') {
   const scenario=findEntry(draft.scenarios,id);
   scenario.name=requiredString(body.name,'scenario name',120);
@@ -91,17 +91,17 @@ function ticketChanges(before:TicketConfiguration,after:TicketConfiguration) {
 }
 export function ticketDifferences(before:TicketConfiguration,after:TicketConfiguration) {
  const changes=ticketChanges(before,after);
- const diff=(family:string,configurationId:string,field:string,before:unknown,after:unknown)=>
-  JSON.stringify(before)===JSON.stringify(after)?[]:[{family,configurationId,field,before,after}];
+ const diff=(family:string,entry:{id:string;name:string},field:string,before:unknown,after:unknown)=>
+  JSON.stringify(before)===JSON.stringify(after)?[]:[{family,configurationId:entry.id,configurationName:entry.name,field,before,after}];
  return [
   ...changes.scenarios.flatMap(({original,next})=>[
-   ...diff('ticket scenario',next.id,'name',original.name,next.name),
-   ...diff('ticket scenario',next.id,'public reply',scenarioReply(original),scenarioReply(next)),
+   ...diff('ticket scenario',next,'name',original.name,next.name),
+   ...diff('ticket scenario',next,'public reply',scenarioReply(original),scenarioReply(next)),
   ]),
   ...changes.portalRules.flatMap(({original,next})=>[
-   ...diff('portal notification rule',next.id,'name',original.name,next.name),
-   ...diff('portal notification rule',next.id,'conditions',JSON.parse(original.conditions_json),JSON.parse(next.conditions_json)),
-   ...diff('portal notification rule',next.id,'enabled',Boolean(original.enabled),Boolean(next.enabled)),
+   ...diff('portal notification rule',next,'name',original.name,next.name),
+   ...diff('portal notification rule',next,'conditions',JSON.parse(original.conditions_json),JSON.parse(next.conditions_json)),
+   ...diff('portal notification rule',next,'enabled',Boolean(original.enabled),Boolean(next.enabled)),
   ]),
  ];
 }
@@ -153,7 +153,7 @@ export async function promoteTicketConfiguration(c:C,before:TicketConfiguration,
  }
  for(const {original,next} of changes.portalRules) {
   const prior=await db.prepare(latestRuleSql+' AND r.id=? AND r.revision=?').bind(ws,original.id,original.revision).first<NotificationRule>();
-  if(!prior)throw new ApiError(409,'production_changed','The portal notification rule changed; create and review a fresh sandbox');
+  if(!prior)throw new ApiError(409,'production_changed','The portal notification rule changed. Create and review a fresh sandbox.');
   const applied:NotificationRule={...prior,name:next.name,conditions_json:next.conditions_json,enabled:next.enabled,
    revision:prior.revision+1,consented_by:next.enabled?userId:null,actor_id:userId,created_at:now()};
   statements.push(db.prepare(`INSERT INTO notification_rules(workspace_id,id,revision,name,event,conditions_json,recipients_json,

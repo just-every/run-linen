@@ -84,7 +84,7 @@ const measuredSeconds = {
   "Connection and authority browser": 67,
   "software provider browser": 67,
   "notification rules browser": 49,
-  "sandbox ticket and portal rehearsal browser": 49,
+  "sandbox ticket and portal rehearsal browser": 90,
   "Employee service desk browser": 180,
   "Service operations": 38,
   "Native transport": 13,

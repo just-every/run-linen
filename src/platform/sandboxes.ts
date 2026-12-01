@@ -50,7 +50,13 @@ function differences(row:Sandbox) {
   return (['name','form','tasks','requiresManager','approvals','managerApproval'] as const).filter(field=>JSON.stringify(before[field])!==JSON.stringify(item[field])).map(field=>({catalogId:item.id,field,before:before[field],after:item[field]}));
  })];
 }
-function view(row:Sandbox) {return {id:row.id,name:row.name,revision:row.revision,state:row.state,approvedBy:row.approved_by,items:JSON.parse(row.draft_json),slas:JSON.parse(row.sla_draft_json),slaConfiguration:JSON.parse(row.sla_config_draft_json),tickets:ticketConfiguration(row.ticket_draft_json),needsPortalConsent:needsPortalConsent(ticketConfiguration(row.ticket_baseline_json),ticketConfiguration(row.ticket_draft_json)),differences:differences(row),limits:'Catalog metadata, forms, team task plans and lifecycle task templates, recurring duties, existing custom role definitions, SLA policies, business calendars, escalation levels and waiting rules, routing rules, support group bindings, agent shifts and skills, group assignment settings, workspace public-reply scenarios, and requester portal rules for public updates. Form validation and isolated team task rehearsals are available. Requester memberships and role assignments remain unchanged. Changed role revisions require new assignment confirmation in production. Definitions must already exist in production; this workspace edits configuration only. Connector execution and other configuration families are not available.'};}
+function view(row:Sandbox) {
+ const tickets=ticketConfiguration(row.ticket_draft_json);
+ return {id:row.id,name:row.name,revision:row.revision,state:row.state,approvedBy:row.approved_by,items:JSON.parse(row.draft_json),
+  slas:JSON.parse(row.sla_draft_json),slaConfiguration:JSON.parse(row.sla_config_draft_json),tickets:row.state==='draft'?tickets:null,
+  needsPortalConsent:needsPortalConsent(ticketConfiguration(row.ticket_baseline_json),tickets),differences:differences(row),
+  limits:'Catalog metadata, forms, team task plans and lifecycle task templates, recurring duties, existing custom role definitions, SLA policies, business calendars, escalation levels and waiting rules, routing rules, support group bindings, agent shifts and skills, group assignment settings, workspace public-reply scenarios, and requester portal rules for public updates. Form validation and isolated team task rehearsals are available. Requester memberships and role assignments remain unchanged. Changed role revisions require new assignment confirmation in production. Definitions must already exist in production; this workspace edits configuration only. Connector execution and other configuration families are not available.'};
+}
 function configurationBody(body:Record<string,unknown>, allowed:string[]) {
  if(Object.keys(body).some(key=>!allowed.includes(key)))
   throw new ApiError(422,'sandbox_config_only','Only the named configuration fields are accepted; records and credentials cannot be included');
@@ -64,7 +70,7 @@ async function write(c:C,row:Sandbox,sql:string,args:(string|number|null)[],acti
   c.env.DB.prepare(`UPDATE configuration_sandboxes SET ${sql} WHERE workspace_id=? AND id=? AND revision=? AND state=? AND ${review?reviewerSql:ownerSql}`).bind(...args,p.workspaceId,row.id,row.revision,row.state,p.workspaceId,p.userId),
   c.env.DB.prepare('INSERT INTO platform_auth_guard(ok) VALUES(CASE WHEN changes()=1 THEN 1 ELSE 0 END)'),
   ...guards,auditStatement(c,action,row.id,detail),c.env.DB.prepare('DELETE FROM platform_auth_guard'),
- ]).catch(e=>{if(String(e).includes('CHECK constraint'))throw guards.length?new ApiError(409,'production_changed','Production configuration or current authority changed; review a fresh sandbox'):new ApiError(409,'sandbox_changed','Sandbox or current authority changed; reload');throw e;});
+ ]).catch(e=>{if(String(e).includes('CHECK constraint'))throw guards.length?new ApiError(409,'production_changed','Production configuration or current authority changed. Review a fresh sandbox.'):new ApiError(409,'sandbox_changed','Sandbox or current authority changed; reload');throw e;});
  return result;
 }
 export function registerSandboxRoutes(app:Hono<AppEnv>) {

@@ -53,7 +53,7 @@ try {
   const privateScenario=await reviewApi('/work-scenarios',{name:'Reviewer’s private reply '+width,scope:'author',steps:{message:{visibility:'public',body:'Private configuration'}}});
   const template=await api('/notification-templates',{revision:0,name:'Public update '+width,subject:'Update on {{ticket.title}}',body:'Hi {{requester.first_name}}, there is a reply.',reason:'Public update template'});
   const rule=await api('/notification-rules',{revision:0,name:'Requester copy '+width,event:'ticket.public_update',channel:'portal',conditions:{},recipients:[{type:'field',value:'requester'}],templateId:template.id,mandatory:false,enabled:false,reason:'Await review before enabling'});
-  const work=title=>employeeApi('/work',{title,body:'My display needs a replacement cable.',kind:'request',deduplicationKey:crypto.randomUUID()});
+  const work=(title,kind='request')=>employeeApi('/work',{title,body:'My display needs a replacement cable.',kind,deduplicationKey:crypto.randomUUID()});
   const original=await work('Existing ticket '+width),frozen=await api('/work/'+original.id);
   const inbox=await employeeApi('/notification-inbox');
   const sandboxName='Reviewed ticket rehearsal '+width;
@@ -92,6 +92,7 @@ try {
   await rehearsal.getByText('Update on Sample ticket',{exact:true}).waitFor();
   await rehearsal.getByText('Hi Sam, there is a reply.',{exact:true}).waitFor();
   assert.equal(await owner.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  assert.deepEqual(await api(path),edited,'The rehearsal leaves the sandbox revision and draft unchanged');
   assert.deepEqual(await api('/work/'+original.id),frozen);
   assert.deepEqual(await employeeApi('/notification-inbox'),inbox);
 
@@ -135,7 +136,9 @@ try {
   assert.deepEqual(await api('/work/'+original.id),frozen);
   const notified=await work('Promoted ticket '+width);
   await runLive(notified,updatedReply,true);
+  await runLive(await work('Unmatched incident '+width,'incident'),updatedReply,false);
   await employee.goto(base+'/app#/preferences');
+  await employee.reload();
   await employee.getByRole('region',{name:'Your notification inbox'}).getByText('Update on Promoted ticket '+width,{exact:true}).waitFor();
   const active=(await api('/notification-config')).rules.find(item=>item.id===rule.id);
   assert.deepEqual([active.revision,active.enabled,active.conditions],[2,true,{kind:'request'}]);
@@ -158,6 +161,22 @@ try {
   const audit=(await api('/audit-events?action=sandbox.promoted')).events;
   assert.ok(audit.some(event=>event.target===draft.id));
   assert.ok(audit.some(event=>event.target===rollback.id));
+
+  if(width===390) {
+   const stale=await api('/sandboxes',{name:'Stale ticket rehearsal'}),stalePath='/sandboxes/'+stale.id;
+   const scenarioDraft=await api(stalePath+'/ticket-configuration/scenario/'+scenario.id,{revision:stale.revision,name:scenario.name,reply:'A stale draft reply.'},'PUT');
+   const ruleDraft=await api(stalePath+'/ticket-configuration/portal-rule/'+rule.id,{revision:scenarioDraft.revision,name:'Staged rule name',enabled:false,conditions:{}},'PUT');
+   const packageRow=await api(stalePath+'/package',{revision:ruleDraft.revision});
+   const approved=await reviewApi(stalePath+'/approve',{revision:packageRow.revision});
+   const replacement=await api('/notification-rules',{id:rule.id,revision:restored.revision,name:'Current rule name',event:rule.event,channel:rule.channel,conditions:{},recipients:rule.recipients,templateId:rule.templateId,mandatory:false,enabled:false,reason:'Concurrent live rule edit'});
+   await refused(owner,stalePath+'/promote',{revision:approved.revision},409,'production_changed');
+   assert.equal((await api(stalePath)).state,'approved');
+   const liveRule=(await api('/notification-config')).rules.find(item=>item.id===rule.id);
+   assert.equal(liveRule.revision,replacement.revision);
+   assert.equal(liveRule.name,replacement.name);
+   await runLive(await work('Stale package refused'),originalReply,false);
+   assert.ok(!(await api('/audit-events?action=sandbox.promoted')).events.some(event=>event.target===stale.id));
+  }
  }
  assert.deepEqual(errors,[]);
  console.log('PASS sandbox ticket scenario, sample portal rule and independently reviewed promotion and rollback at 1440 and 390 px');
