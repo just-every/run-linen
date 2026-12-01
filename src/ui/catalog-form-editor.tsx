@@ -24,7 +24,7 @@ export function CatalogFormEditor({item,onSaved,saveDraft}:{item:Item;onSaved:()
   }
   return <form className="inline-form" onSubmit={save}>
     <label>Catalog item name<input name="name" required defaultValue={item.name}/></label>
-    {!saveDraft&&<label>Spanish item name (optional)<input name="nameEsUS" maxLength={200} defaultValue={item.nameEsUS??''}/></label>}
+    {!saveDraft&&<label>Name in Spanish (optional)<input name="nameEsUS" maxLength={200} defaultValue={item.nameEsUS??''}/></label>}
     {!saveDraft&&<DepartmentSelect items={(departments.data?.items??[]).filter(d=>d.canStaff)} value={departmentId} onChange={setDepartmentId}/>}
     <ErrorNotice error={departments.error} retry={departments.refresh}/>
     <label>Request cost in USD<input name="price" type="number" min="0" step="0.01" defaultValue={item.form.costCents===null?'':item.form.costCents/100}/></label>

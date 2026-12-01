@@ -127,8 +127,8 @@ export function KnowledgeSpace({ query: initial = "" }: { query?: string }) {
               type: "textarea",
               required: true,
             },
-            { name: "titleEsUS", label: "Spanish article title (optional)" },
-            { name: "bodyEsUS", label: "Spanish article body (optional)", type: "textarea", hint: "Provide both Spanish fields to publish a Spanish version." },
+            { name: "titleEsUS", label: "Title in Spanish (optional)" },
+            { name: "bodyEsUS", label: "Body in Spanish (optional)", type: "textarea", hint: "Provide both Spanish fields to publish a Spanish version." },
             {
               name: "scope",
               label: "Audience",

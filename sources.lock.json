@@ -6020,11 +6020,11 @@
       "executable": false
     },
     "src/ui/catalog-form-editor.tsx": {
-      "sha256": "6adc85e57fdaabbfd20acc1dd22aa9f171088831d354e0dda47f1f20f0c61de0",
+      "sha256": "83a323e74f69596db68a9330d9280ccef7b8369f93f3c2e729716495f081a514",
       "executable": false
     },
     "src/ui/catalog-item-admin.tsx": {
-      "sha256": "9685510b1ed43e8857457a45925d65aa714668a074304a772b3b0cc05a09ab40",
+      "sha256": "0725bf439a8a16999d63f844829a763f080362a0bc692bcca8da7213065cc101",
       "executable": false
     },
     "src/ui/catalog-request-form.tsx": {
@@ -6140,7 +6140,7 @@
       "executable": false
     },
     "src/ui/knowledge.tsx": {
-      "sha256": "c797bff38c9ee4ec2586f9c4a9d5a3307db24d987dce196026aded5ba7790ee1",
+      "sha256": "13950d2ca0ed960273c54dd6604531f7d45497475beef0d880d98c786c0f231d",
       "executable": false
     },
     "src/ui/labels.ts": {
@@ -7112,7 +7112,7 @@
       "executable": false
     },
     "tests/ui/portal-localization-journey.mjs": {
-      "sha256": "92cd1c8bc481743d66c1ec7883ad2af11af1004862df33b934b821b65d58ec05",
+      "sha256": "797c11dbb532b9ecc4fb44f62cf8d50c5a9ff27294941d21e1e2f5fcf3a5f5a3",
       "executable": false
     },
     "tests/ui/problem-detection-journey.mjs": {

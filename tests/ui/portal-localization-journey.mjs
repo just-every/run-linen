@@ -18,7 +18,7 @@ export async function portalLocalizationJourney({ browser, page, api, base }) {
   const editor = page.locator('details').filter({has: page.locator('summary').getByText(englishName, {exact: true})})
     .filter({has: page.locator('form button').getByText('Save catalog form', {exact: true})}).last();
   await editor.locator(':scope > summary').click();
-  await editor.getByLabel('Spanish item name (optional)').fill(spanishName);
+  await editor.getByLabel('Name in Spanish (optional)').fill(spanishName);
   await editor.getByRole('button', {name: 'Add question', exact: true}).click();
   await editor.getByLabel('Question label 1', {exact: true}).fill('Monitor size');
   await editor.getByLabel('Spanish question label 1 (optional)').fill('Tamaño del monitor');
