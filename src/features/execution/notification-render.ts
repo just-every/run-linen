@@ -60,7 +60,7 @@ export async function ruleRecipients(ctx:CoreContext,rule:NotificationRule,work:
   assert(recipients.size<=500,'notification_recipient_limit',422);
   return recipients;
 }
-export async function recipientPreference(ctx:CoreContext,rule:NotificationRule) {
+export async function recipientPreference(ctx:CoreContext,rule:Pick<NotificationRule,'event'|'channel'|'mandatory'>) {
   const preference=await ctx.env.DB.prepare('SELECT enabled,language FROM notification_preferences WHERE workspace_id=? AND user_id=? AND event=? AND channel=?').bind(ctx.principal.workspaceId,ctx.principal.userId,rule.event,rule.channel).first<{enabled:number;language:string}>();
   return {enabled:Boolean(rule.mandatory)||mandatoryEvents.includes(rule.event)||preference?.enabled!==0,language:preference?.language??'en-US'};
 }

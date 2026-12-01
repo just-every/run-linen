@@ -2356,11 +2356,11 @@
       "executable": false
     },
     "src/features/execution/notification-dispatch.ts": {
-      "sha256": "088b580b16d63ea5827a89456da3ebcc5db031c98dbf0c0acd76a5b196c52bc4",
+      "sha256": "ba78b022d7dcf15770c3d3d91e6f34bd78e3d6309da06d2cfce60d0e64b337c8",
       "executable": false
     },
     "src/features/execution/notification-render.ts": {
-      "sha256": "50e6c8192600b9d1614e44519f8de8bdedee8397fd585d753033372c7a44400b",
+      "sha256": "75f0c17c8af8bdb882f97c42584a47a1c4d7ea5e42bd2e0cf38598660ddb39c7",
       "executable": false
     },
     "src/features/execution/notification-routes.ts": {
@@ -6659,6 +6659,10 @@
       "sha256": "239d6313d38b722ae84525e357c62fc7304cf9bba2159f5f2da420827fdf9ebe",
       "executable": false
     },
+    "tests/execution/default-notification-cases.mjs": {
+      "sha256": "4e9b169972f757b553c5cc210b9ce1bedc138bac4ff4af946fb3c182662db6ac",
+      "executable": false
+    },
     "tests/execution/graph-license-cases.mjs": {
       "sha256": "499dbddc08beb6a75c97753b44ee6ad9ddcd5a7c4df07e7a1ab82d074cee99d4",
       "executable": false
@@ -6684,7 +6688,7 @@
       "executable": false
     },
     "tests/execution/runtime.mjs": {
-      "sha256": "e8507a3607727efc386f183d40ed5c1ad2167850b2b75495e807f4dcb5077285",
+      "sha256": "8135b03e5e99f7cebafbc3f87465e3dba2accf041fc29ccb07e0ccd515581f60",
       "executable": false
     },
     "tests/execution/worker.ts": {

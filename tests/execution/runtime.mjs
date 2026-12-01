@@ -1,5 +1,6 @@
 import { applyMigrations } from '../sql-migrations.mjs';
 import { notificationRuleChecks } from './notification-rule-cases.mjs';
+import { defaultNotificationChecks } from './default-notification-cases.mjs';
 import { licenseChecks } from './graph-license-cases.mjs';
 import { createServer as createHttpServer } from "node:http";
 import assert from "node:assert/strict";
@@ -927,6 +928,7 @@ try {
   assert.ok(activity.body.items.some(e => e.kind === 'message' && e.body === 'Fixture public update'));
   const forged = await call("/fixture/webhook/mail", []);
   assert.equal(forged.status, 403, "forged delivery rejected");
+  await defaultNotificationChecks({call,db,time});
   await notificationRuleChecks({call,db,time});
   await licenseChecks({call,db});
 
