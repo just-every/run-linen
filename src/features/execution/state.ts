@@ -40,6 +40,7 @@ export async function current(ctx: CoreContext, o: Operation) {
       p.work_id,
       p.work_revision,
       JSON.parse(p.context_snapshot_json),
+      [JSON.parse(o.step_json)],
     );
   await authorize(
     await acting(ctx, o),

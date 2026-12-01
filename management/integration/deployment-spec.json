@@ -787,6 +787,12 @@
     },
     {
       "binding": "DB",
+      "name": "0921_access_reviews.sql",
+      "sha256": "e5ffec8f3eece4707234247f62f668539d4233b529c7c39bd21e5970e5e6dd4c",
+      "sql": "CREATE TABLE work_access_review_schedules (\n  workspace_id TEXT NOT NULL,\n  application_id TEXT NOT NULL,\n  first_on TEXT NOT NULL,\n  next_on TEXT NOT NULL,\n  PRIMARY KEY (workspace_id, application_id)\n);\nCREATE INDEX work_access_review_due ON work_access_review_schedules(workspace_id,next_on);\n\nCREATE TABLE work_access_reviews (\n  workspace_id TEXT NOT NULL,\n  id TEXT NOT NULL,\n  application_id TEXT NOT NULL,\n  application_name TEXT NOT NULL,\n  application_revision INTEGER NOT NULL,\n  reviewer_id TEXT NOT NULL,\n  scheduled_on TEXT NOT NULL,\n  opened_at TEXT NOT NULL,\n  PRIMARY KEY (workspace_id,id),\n  UNIQUE (workspace_id,application_id,scheduled_on)\n);\nCREATE INDEX work_access_reviews_reviewer ON work_access_reviews(workspace_id,reviewer_id,scheduled_on);\n\nCREATE TABLE work_access_review_items (\n  workspace_id TEXT NOT NULL,\n  id TEXT NOT NULL,\n  review_id TEXT NOT NULL,\n  source_operation_id TEXT NOT NULL,\n  entitlement_id TEXT NOT NULL,\n  entitlement_name TEXT NOT NULL,\n  beneficiary_id TEXT NOT NULL,\n  decision TEXT CHECK (decision IN ('certify','remove')),\n  decided_at TEXT,\n  PRIMARY KEY (workspace_id,id),\n  FOREIGN KEY (workspace_id,review_id) REFERENCES work_access_reviews(workspace_id,id)\n);\nCREATE INDEX work_access_review_items_review ON work_access_review_items(workspace_id,review_id);\nCREATE INDEX execution_operations_access_resource ON execution_operations(workspace_id,resource,state);\nCREATE INDEX execution_verifications_operation_state ON execution_verifications(workspace_id,operation_id,state,observed_at);\n"
+    },
+    {
+      "binding": "DB",
       "name": "0921_asset_swaps.sql",
       "sha256": "2f2c28220112f85999a915bf6d06011aa75cc7a8df9a83cb6505e144fb861871",
       "sql": "ALTER TABLE work_catalog ADD COLUMN desk_pickup_swap INTEGER NOT NULL DEFAULT 0 CHECK (desk_pickup_swap IN (0,1));\nALTER TABLE work_obligations ADD COLUMN custody_event_id TEXT;\nCREATE INDEX work_open_swap_returns ON work_obligations(workspace_id,target)\n  WHERE kind='device.swap_return' AND state IN ('pending','blocked');\n"
@@ -826,6 +832,12 @@
       "name": "0921_work_attachment_bytes.sql",
       "sha256": "9c055c8bf10ee7df9c1beda4a6cb65c2356730d060398fd93d5f66eb19adb7ab",
       "sql": "-- Saved imports publish attachment bytes and native ticket metadata together.\nCREATE TABLE work_attachment_bytes (\n  attachment_id TEXT PRIMARY KEY REFERENCES work_attachments(id) ON DELETE CASCADE,\n  workspace_id TEXT NOT NULL,\n  base64 TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0922_access_review_custody.sql",
+      "sha256": "bef51ceb4e5506bc057f99cf209b03b3c54abbceedd5b23bdf7d5ec0c8f600d9",
+      "sql": "ALTER TABLE work_access_review_schedules ADD COLUMN active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1));\nALTER TABLE work_access_reviews ADD COLUMN inert INTEGER NOT NULL DEFAULT 0 CHECK (inert IN (0,1));\n"
     },
     {
       "binding": "DB",

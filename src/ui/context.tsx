@@ -1,4 +1,5 @@
 import { PortalLanguageSettings } from "./work";
+import { AccessReviewSpace } from './access-reviews';
 import { SandboxSpace } from './sandboxes';
 import { SoftwareLicenses, SoftwareLicenseNotices } from './software-licenses';
 import { NotificationSettings } from './notification-settings';
@@ -58,7 +59,7 @@ export function ContextSpace({
       ) : (
         <div className="layout layout-full">
           <main>
-            {section === "ticket-workflow" ? (<TicketWorkflowSettings />) : section === "sandboxes" ? (<SandboxSpace selectedId={selectedId}/>) : section === "software-licenses" ? (<SoftwareLicenses selectedId={selectedId}/>) : section === "language" ? (<PortalLanguageSettings/>) : section === "preferences" ? (<><Hero title="Your notifications"/><NotificationSettings/><SoftwareLicenseNotices/></>) : section === "billing" ? (<BillingSettings />) : section === "lifecycle" ? (
+            {section === "access-reviews" ? (<AccessReviewSpace key={selectedId ?? "list"} selectedId={selectedId}/>) : section === "ticket-workflow" ? (<TicketWorkflowSettings />) : section === "sandboxes" ? (<SandboxSpace selectedId={selectedId}/>) : section === "software-licenses" ? (<SoftwareLicenses selectedId={selectedId}/>) : section === "language" ? (<PortalLanguageSettings/>) : section === "preferences" ? (<><Hero title="Your notifications"/><NotificationSettings/><SoftwareLicenseNotices/></>) : section === "billing" ? (<BillingSettings />) : section === "lifecycle" ? (
               <LifecycleSpace selectedId={selectedId} />
             ) : section === "assets" ? (
               <AssetsSpace selectedId={selectedId} />

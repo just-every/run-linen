@@ -1,3 +1,4 @@
+import { registerAccessReviewRoutes } from './access-review-routes';
 import { registerDepartmentRoleRoutes } from './department-role-routes';
 import { registerReportRoutes } from './report-routes';
 import { registerDepartmentRoutes } from './department-routes';
@@ -74,6 +75,7 @@ export function registerWorkRoutes(app: Hono<AppEnv>) {
   registerLifecycleTemplateRoutes(app);
   registerApprovalChainRoutes(app);
   registerApplicationRoutes(app);
+  registerAccessReviewRoutes(app);
   registerSearchRoutes(app);
   registerConversationRoutes(app);
   registerLifecycleRoutes(app);

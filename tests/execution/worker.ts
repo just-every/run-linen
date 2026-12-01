@@ -19,6 +19,7 @@ let oktaMember = false, oktaApp = false, oktaStatus = 'ACTIVE', oktaWrites = 0, 
 let fixtureDB: D1Database | undefined,
   oauthRevoke: string | null = null,
   oauthCountdown = 0;
+const reviewGroups = new Set<string>();
 let present = false,
   writes = 0,
   lost = false,
@@ -82,6 +83,13 @@ globalThis.fetch = async (input: any, init: any = {}) => {
   const licenseEdge = await graphLicenseEdge(u, init);
   if (licenseEdge) return licenseEdge;
   if (u.hostname === "graph.microsoft.com") {
+    const reviewGroup = u.pathname.match(/^\/v1\.0\/groups\/(review-[^/]+)\/members\//)?.[1];
+    if (reviewGroup) {
+      if (init.method === 'POST') reviewGroups.add(reviewGroup);
+      if (init.method === 'DELETE') reviewGroups.delete(reviewGroup);
+      if (init.method === 'POST' || init.method === 'DELETE') return new Response(null,{status:204});
+      return reviewGroups.has(reviewGroup) ? Response.json({id:'provider-employee'}) : new Response(null,{status:404});
+    }
     if (u.pathname.includes("/users") && !u.pathname.includes("/license")) {
       if (u.pathname === "/v1.0/users/provider-employee")
         return Response.json({ id: "provider-employee" });
@@ -191,7 +199,7 @@ app.post("/fixture", async (c) => {
   if (b.mailLost) mailLost = true;
   invalidProbe = !!b.invalidProbe;
   probeMutation = b.probeMutation || "";
-  return c.json({ present, writes, mailWrites, oktaWrites, ...(b.notificationPackets?{notificationPackets}: {}) });
+  return c.json({ present, writes, mailWrites, oktaWrites, ...(b.notificationPackets?{notificationPackets}: {}), ...(b.reviewGroups?{reviewGroups:[...reviewGroups]}:{}) });
 });
 app.post("/fixture/secret", async (c) =>
   c.json({

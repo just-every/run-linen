@@ -51,6 +51,12 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  await attachArchiveCalendar(ok,request,source);
  await attachArchiveTemplates(ok,source);
  await attachArchiveApplications(ok,source,(path,init)=>harness.fetch(origin+'/api/v1'+path,{...init,headers:{Origin:origin,...init.headers}}));
+ const reviewApp=(await ok('/applications','GET',undefined,source)).items.find(app=>app.data.name==='Portable Salesforce');
+ const firstOn=new Date().toISOString().slice(0,10);
+ await ok('/access-review-schedules','POST',{applicationId:reviewApp.id,firstOn},source,201);
+ await ok('/access-review-schedules/process','POST',{},source);
+ const [sourceReview]=(await ok('/access-reviews','GET',undefined,source)).items;
+ const [sourceSchedule]=(await ok('/access-review-schedules','GET',undefined,source)).items;
  const exp=await ok('/exports','POST',{idempotencyKey:'one'},source,201);await ok('/fixtures/late/'+fixture.workId,'POST',{},source);assert.equal((await request('/exports/'+exp.id,'GET',undefined,dest)).status,404);assert.equal((await request('/exports','POST',{idempotencyKey:'no-csrf'},{cookie:source.cookie})).status,403);let manifest;for(let n=0;n<30;n++){const r=await ok(`/exports/${exp.id}/advance`,'POST',{},source);if(r.state==='ready'){manifest=r;break}}assert.ok(manifest);for(const table of ['svc_development_bindings','svc_development_receipts']){assert.equal(manifest.tables[table],undefined,'Workspace export never carries inbound consent or replay custody');assert.ok(manifest.excluded.some(reason=>reason.startsWith(table+':')))}assert.ok(manifest.tables.work_messages===2);assert.ok(manifest.tables.execution_grants===1);const chunks=new Map();for(const c of manifest.chunks){const r=await request(`/exports/${exp.id}/chunks/${c.ordinal}`,'GET',undefined,source);assert.equal(r.status,200);const b=Buffer.from(await r.arrayBuffer());assert.equal(hash(b),c.sha256);chunks.set(c.ordinal,b)}assert.ok([...chunks.values()].some(b=>b.toString()==='PRIVATE attachment bytes'));assert.ok([...chunks.values()].some(b=>b.toString()===archivedQuote),'CATALOG-001 the owner export carries the vendor quote bytes');assert.ok([...chunks.values()].every(b=>!b.toString().includes('password_hash')&&!b.toString().includes('source secure password')));
  const imp=await ok('/imports','POST',{manifest,idempotencyKey:'restore-one'},dest,201);const first=manifest.chunks[0];assert.equal((await request(`/imports/${imp.id}/chunks/${first.ordinal}`,'PUT',Buffer.from('corrupt'),dest,true)).status,422);assert.equal((await request(`/imports/${imp.id}/dry-run`,'POST',{},dest)).status,409);for(const c of manifest.chunks)await ok(`/imports/${imp.id}/chunks/${c.ordinal}`,'PUT',chunks.get(c.ordinal),dest,200,true);const report=await ok(`/imports/${imp.id}/dry-run`,'POST',{},dest);assert.equal(report.attachmentBytes,24+archivedQuote.length);assert.equal(report.privacy.private,2);console.log('PASS source snapshot/private-byte dry-run');await ok(`/imports/${imp.id}/apply`,'POST',{acceptSemanticLoss:true},dest);await stop();await start();let result;for(let n=0;n<30;n++){result=await ok(`/imports/${imp.id}/resume`,'POST',{acceptSemanticLoss:true},dest);if(result.state!=='applying')break}assert.equal(result.state,'restored',JSON.stringify(result));assert.deepEqual((await ok('/development-bindings','GET',undefined,dest)).items,[],'Workspace restore introduces no inbound binding');assert.ok((await ok('/development-bindings','GET',undefined,source)).items.some(binding=>binding.id===development.id&&binding.active===1),'Export preserves the source owner consent');assert.equal((await request('/fixtures/effect','POST',{},dest)).status,409);const restored=await ok('/fixtures/records','GET',undefined,dest);assert.equal(restored.work.length,1);assert.equal(restored.conversations[0].messages.length,2);assert.ok(restored.conversations[0].messages.some(m=>m.visibility==='private'&&m.body==='PRIVATE diagnosis'));assert.equal(restored.grants,0);const history=await ok('/fixtures/restored-history','GET',undefined,dest);assert.equal(history.fulfilmentRuns.length,1);assert.equal(history.fulfilmentRuns[0].state,'unknown');assert.equal(history.amendments.length,1);assert.equal(history.amendments[0].state,'history_only');assert.ok(history.amendments[0].row_json.includes('Retained correction'));assert.equal(history.activeAmendments,0);assert.equal(history.sessions,1);assert.equal(restored.operations[0].state,'unknown');assert.equal(restored.services.length,manifest.tables.svc_records,'ACCESS-008 / CHANGE-001 every source service, application, template and change survives restore');assert.equal(restored.commitments.length,2);const parent=restored.commitments.find(c=>JSON.parse(c.data_json).outcome==='Private commitment'),dependency=restored.commitments.find(c=>JSON.parse(c.data_json).outcome==='Private prerequisite');assert.deepEqual(JSON.parse(parent.data_json).dependencies,[dependency.id],'Commitment dependency remaps to the retained prerequisite');assert.equal(restored.assets[0].serial,'fixture-serial');assert.equal(restored.assets[0].asset_tag,'DEN-IT-042','DESK-016 recorded asset tag survives native export/restore');assert.equal(restored.knowledge[0].body,'Private remedy');assert.equal(restored.calendars[0].timezone,'Australia/Brisbane');assert.equal(restored.costs[0].cost_usd,0.125);const bytes=await request('/fixtures/attachment/'+restored.conversations[0].attachments[0].id,'GET',undefined,dest);assert.equal(await bytes.text(),'PRIVATE attachment bytes');console.log('PASS restart/native domain/private-byte restore and held authority');
  const restoredRole=(await ok('/department-roles','GET',undefined,dest)).items.find(role=>role.name==='Facilities reader');
@@ -73,6 +79,27 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  assert.deepEqual(restoredRole.members,[],'Source assignments stay history-only in a different workspace');
  await checkArchiveTemplates(ok,dest);
  await checkArchiveApplications(ok,request,dest);
+ assert.equal(report.sourceCounts.work_access_review_schedules,1);
+ assert.equal(report.sourceCounts.work_access_reviews,1);
+ const reviewHistory=[];
+ let reviewCursor=null;
+ do {
+  const page=await ok(`/imports/${imp.id}/records${reviewCursor?'?cursor='+reviewCursor:''}`,'GET',undefined,dest);
+  reviewHistory.push(...page.data.filter(record=>record.table_name.startsWith('work_access_review')));
+  reviewCursor=page.cursor;
+ } while(reviewCursor);
+ assert.equal(reviewHistory.length,2);
+ assert.ok(reviewHistory.every(record=>record.state==='history_only'));
+ const retainedReview=JSON.parse(reviewHistory.find(record=>record.table_name==='work_access_reviews').row_json);
+ assert.deepEqual(retainedReview,{workspace_id:manifest.sourceWorkspace,id:sourceReview.id,
+  application_id:sourceReview.applicationId,application_name:sourceReview.applicationName,
+  application_revision:sourceReview.applicationRevision,reviewer_id:sourceReview.reviewerId,
+  scheduled_on:sourceReview.scheduledOn,opened_at:sourceReview.openedAt,inert:0});
+ assert.deepEqual(JSON.parse(reviewHistory.find(record=>record.table_name==='work_access_review_schedules').row_json),
+  {workspace_id:manifest.sourceWorkspace,application_id:sourceSchedule.applicationId,
+   first_on:sourceSchedule.firstOn,next_on:sourceSchedule.nextOn,active:1});
+ assert.deepEqual((await ok('/access-reviews','GET',undefined,dest)).items,[],'workspace import retains review data as history only');
+ assert.deepEqual((await ok('/access-review-schedules','GET',undefined,dest)).items,[],'workspace import starts no review schedule');
  await checkArchiveContracts(ok,dest);
  await checkArchiveRecurrence(ok,dest);
  await checkArchiveClassification(ok,dest);

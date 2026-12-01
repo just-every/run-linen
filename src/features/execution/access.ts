@@ -14,6 +14,10 @@ export async function accessiblePlan(ctx: CoreContext, planId: string, actorId?:
     .bind(planId, ctx.principal.workspaceId)
     .first<Plan>();
   assert(p, "plan_missing", 404);
+  if (p.context_type === "access-review") {
+    assert(roles.includes("owner") || p.actor_id === ctx.principal.userId, "plan_missing", 404);
+    return p;
+  }
   if (p.context_type === "commitment") {
     await getCommitment(ctx, p.work_id);
     return p;

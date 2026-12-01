@@ -78,8 +78,10 @@ export async function restoreExecutionRecord(
       engineering: "intelligence_engineering_jobs",
     };
     const table = domains[String(row.context_type || "work")];
-    assert(table, "restore_context_invalid", 422);
-    assert(
+    // Imported access reviews remain in archive history; their execution plans
+    // are retained held so operation and verification evidence stays linked.
+    assert(table || row.context_type === "access-review", "restore_context_invalid", 422);
+    if (table) assert(
       await ctx.env.DB.prepare(
         `SELECT 1 FROM ${table} WHERE workspace_id=? AND id=?`,
       )

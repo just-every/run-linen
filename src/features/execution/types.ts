@@ -55,7 +55,7 @@ export interface PlanInput {
   revision: number;
   steps: Step[];
   idempotencyKey: string;
-  contextType?: "work" | "change" | "commitment" | "engineering";
+  contextType?: "work" | "change" | "commitment" | "engineering" | "access-review";
   contextSnapshot?: Record<string, unknown>;
 }
 export interface Plan {

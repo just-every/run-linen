@@ -30,6 +30,8 @@ export const portabilityPolicy={
    ['work_ticket_workflow_versions','published_by IS NOT NULL'],
    ['notification_branding','sender_connection_id IS NOT NULL OR sender_domain IS NOT NULL'],
    ['work_access_policies','active IS NOT 0'],
+   ['work_access_review_schedules','active IS NOT 0'],
+   ['work_access_reviews','inert IS NOT 1'],
    ['work_department_roles','active IS NOT 0'],
    ['work_department_role_members','active IS NOT 0 OR granted_by IS NOT NULL'],
    ['work_approval_decisions','inert IS NOT 1'],
@@ -116,6 +118,8 @@ export const portabilityPolicy={
   if(table==='notification_branding')return {...row,sender_connection_id:null,sender_connection_revision:null,sender_domain:null}
   if(table==='notification_deliveries')return {...row,state:'restored-inert'}
   if(table==='work_access_policies')return {...row,active:0}
+  if(table==='work_access_review_schedules')return {...row,active:0}
+  if(table==='work_access_reviews')return {...row,inert:1}
   if(table==='work_approval_decisions')return {...row,inert:1}
   if(table==='work_approval_stages')return {...row,active_at:null,remind_at:null,reminded_at:null,sla_at:null,breached_at:null}
   if(table==='work_department_members')return {...row,active:0,updated_by:null}

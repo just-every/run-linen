@@ -71,6 +71,11 @@ try{
  await rm(join(root,'.rer'),{recursive:true,force:true});
 
  let env=await open();const stamp=new Date().toISOString()
+ const reviewSchedule={workspace_id:'workspace',application_id:'archive-review-app',first_on:'2026-01-01',next_on:'2026-04-01',active:1};
+ const accessReview={workspace_id:'workspace',id:'archive-review',application_id:reviewSchedule.application_id,
+  application_name:'Portable app',application_revision:3,reviewer_id:'owner',scheduled_on:reviewSchedule.first_on,opened_at:stamp,inert:0};
+ const reviewItem={workspace_id:'workspace',id:'archive-review-item',review_id:accessReview.id,source_operation_id:'operation',
+  entitlement_id:'archive-entitlement',entitlement_name:'Portable entitlement',beneficiary_id:'owner',decision:'remove',decided_at:stamp};
  const retainedHrDepartment={id:'synthetic-linen-12005',workspace_id:'workspace',name:'synthetic-linen-12006',kind:'hr',active:1,revision:1,created_at:stamp,updated_at:stamp};
  const retainedRole={id:'synthetic-linen-12014',workspace_id:'workspace',department_id:'retained-facilities',name:'synthetic-linen-12015',permissions_json:JSON.stringify(['ticket.read','ticket.reply']),revision:3,active:1,created_by:'owner',created_at:stamp,updated_at:stamp};
  const retainedRoleMember={workspace_id:'workspace',role_id:retainedRole.id,user_id:'retained-staff',role_revision:3,revision:2,active:1,granted_by:'owner',created_at:stamp,updated_at:stamp};
@@ -113,6 +118,9 @@ try{
 
   env.DB.prepare('INSERT INTO execution_plans(id,workspace_id,work_id,work_revision,actor_id,steps_json,idempotency_key,created_at) VALUES(?,?,?,?,?,?,?,?)').bind('plan','workspace','work',1,'owner','[]','transfer',stamp),
   env.DB.prepare('INSERT INTO execution_operations(id,workspace_id,plan_id,step_json,state,resource,actor_id,created_at) VALUES(?,?,?,?,?,?,?,?)').bind('operation','workspace','plan','{}','unknown','retained-resource','owner',stamp),
+  env.DB.prepare('INSERT INTO work_access_review_schedules VALUES(?,?,?,?,?)').bind(...Object.values(reviewSchedule)),
+  env.DB.prepare('INSERT INTO work_access_reviews VALUES(?,?,?,?,?,?,?,?,?)').bind(...Object.values(accessReview)),
+  env.DB.prepare('INSERT INTO work_access_review_items VALUES(?,?,?,?,?,?,?,?,?)').bind(...Object.values(reviewItem)),
  ])
  await env.DB.batch([
  env.DB.prepare('INSERT INTO work_people(id,workspace_id,source,source_id,name,manager_id,observed_at,effective_at,member_id,binding_id) VALUES(?,?,?,?,?,?,?,?,?,?)').bind('owner-person','workspace','reviewed-hr','owner-source','Owner','owner',stamp,stamp,'owner','reviewed-transfer-binding'),
@@ -209,7 +217,7 @@ try{
   assert.ok(!record.objects.some(object=>object.key==='workspace/knowledge/retained-article/erased-article-file'));
   break;
  }
- const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],surveyRows=[],workflowRows=[],portalPreferences=[];
+ const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],surveyRows=[],workflowRows=[],portalPreferences=[],reviewRows={};
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){
   if(item.table==='configuration_sandboxes')sandboxRows++;
@@ -221,6 +229,7 @@ try{
   if(item.table==='work_portal_preferences')portalPreferences.push(item.row);
   if(item.table==='work_satisfaction_surveys')surveyRows.push(item.row);
   if(item.table==='work_ticket_workflow_versions')workflowRows.push(item.row);
+  if(item.table.startsWith('work_access_review'))reviewRows[item.table]=item.row;
  }
  for await(const record of fileRecords(archive))if(record.kind==='manifest'){
   assert.ok(record.excludedTables.includes('work_ticket_workflow_notices'),'The native archive reports its exclusion of local inbox receipts');
@@ -233,6 +242,9 @@ try{
  assert.equal(sandboxRows,0,'Sandbox drafts and approvals are not portable execution authority');
  assert.deepEqual(roleRows,[{...retainedRole,active:0}],'ROLE-001 actual rer export retains scoped permissions and revision without active role authority');
  assert.deepEqual(roleMemberRows,[{...retainedRoleMember,active:0,granted_by:null}],'ROLE-001 actual rer export retains inactive versioned assignment metadata');
+ const inertReviewRows={work_access_review_schedules:{...reviewSchedule,active:0},
+  work_access_reviews:{...accessReview,inert:1},work_access_review_items:reviewItem};
+ assert.deepEqual(reviewRows,inertReviewRows,'ACCESS-009 actual export retains review history and deactivates its schedule and decisions');
  let archivedIdentityHistory;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'&&item.table==='audit_events'&&item.row.id===erasedArchiveEvent)archivedIdentityHistory=item.row;
  assert.ok(archivedIdentityHistory);
@@ -273,6 +285,9 @@ try{
  await assertRestoredSoftwareLicensing(env);
  assert.deepEqual(await env.DB.prepare('SELECT * FROM work_ticket_workflow_versions WHERE workspace_id=?').bind('workspace').first(),workflow);
  assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM work_ticket_workflow_notices').first()).n,0);
+ for(const [table,row] of Object.entries(inertReviewRows))
+  assert.deepEqual(await env.DB.prepare(`SELECT * FROM ${table} WHERE workspace_id=?`).bind('workspace').first(),row,
+   'ACCESS-009 actual import retains each field in '+table);
  assert.equal((await env.DB.prepare('SELECT secret_ciphertext FROM connections').first()).secret_ciphertext,null)
  assert.deepEqual(await env.DB.prepare('SELECT active,secret_ciphertext FROM svc_development_bindings WHERE id=?').bind('development-binding').first(),{active:0,secret_ciphertext:null},'Development bindings survive actual archive restore without inbound authority or secret');
  assert.ok((await env.DB.prepare('SELECT revoked_at FROM intelligence_engineering_grants').first()).revoked_at)
