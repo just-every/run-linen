@@ -16,9 +16,20 @@ export function NotificationSettings() {
  const events=(config.data?.events??prefs.data?.events??['ticket.public_update','approval.requested','ticket.waiting_on_you','security.task','leaver.task']).map(value=>({value,label:humanize(value)}));
  function refresh(){config.refresh();history.refresh();prefs.refresh();inbox.refresh();branding.refresh()}
  return <section aria-label="Notification rules and preferences" className="stack">
+  <section aria-label="Your notification inbox">
+   <h2>Inbox</h2>
+   <ErrorNotice error={inbox.error}/>
+   {inbox.loading && <p>Loading notifications…</p>}
+   {inbox.data?.items.length===0 && <p>No notifications to show.</p>}
+   {inbox.data?.items.map(n=><article className="connection-record" key={String(n.id)}>
+    <h3>{String(n.subject)}</h3>
+    <p>{String(n.body)}</p>
+    <a href={String(n.url??`#/work/${n.workId}`)}>{n.event==='approval.requested'?'Open decision':'Open ticket'}</a>
+   </article>)}
+  </section>
   <h2>Rules, templates & preferences</h2>
   <Notice>Mandatory approval, waiting-on-you, security and leaver messages remain enabled. Subscribable updates follow each person’s preferences and current record access.</Notice>
-  <ErrorNotice error={config.error??prefs.error??inbox.error}/>
+  <ErrorNotice error={config.error??prefs.error}/>
   <ActionForm title="Your notification preferences" path="/notification-preferences" fields={[{name:'event',label:'Notification event',type:'select',options:events,required:true},{name:'channel',label:'Notification channel',type:'select',options:[{value:'portal',label:'In Linen'},{value:'email',label:'Email'}],required:true},{name:'language',label:'Notification language',type:'select',options:[{value:'en-US',label:'English (United States)'},{value:'es-US',label:'Español (Estados Unidos)'}],value:prefs.data?.language??'en-US',required:true},{name:'enabled',label:'Receive this subscribable update',type:'checkbox',value:true}]} submit="Save preference" onSaved={refresh}/>
   {(prefs.data?.items??[]).map((p,i)=><p key={i}>{humanize(String(p.event))} · {String(p.channel)} · {p.enabled?'Enabled':'Opted out'}</p>)}
   {owner&&<>
@@ -50,6 +61,5 @@ export function NotificationSettings() {
    {Boolean(branding.data?.branding?.senderDomain)&&<p>Verified sender domain: {String(branding.data?.branding?.senderDomain)}</p>}
    <NotificationHistory changes={history.data?.changes??[]}/>
   </>}
-  <section aria-label="Your notification inbox"><h3>Your notifications</h3>{!(inbox.data?.items??[]).length&&<p>No notifications to show.</p>}{(inbox.data?.items??[]).map(n=><article className="connection-record" key={String(n.id)}><h4>{String(n.subject)}</h4><p>{String(n.body)}</p><a href={String(n.url??`#/work/${n.workId}`)}>{n.event==='approval.requested'?'Open decision':'Open ticket'}</a><p>{String(n.state)}</p></article>)}</section>
  </section>;
 }

@@ -1,5 +1,5 @@
 import { scopedTicketPermission } from './department-role-authority';
-import { notifyWorkEvent } from './notification-port';
+import { notifyWorkAssignment, notifyWorkEvent } from './notification-port';
 import {obligationHistory,ticketHistory} from './work-history';
 import { workReadable, workPrivateReadable, workDepartmentStaff, workDepartmentScoped, workReplyAllowed, workTransitionAllowed, workAttachmentAllowed } from './scope';
 import { departmentWorkBatch, requestDepartment, workReadSql, departmentNotHrSql } from './department-spaces';
@@ -390,8 +390,13 @@ export async function appendMessage(
       ).bind(responseAt,responseAt,ctx.principal.workspaceId,input.workId),
       ticketHistory(ctx,work,'work.response_recorded',{responseAt:work.response_at??null},{responseAt},responseAt),
     );
-  await departmentWorkBatch(ctx,work,statements,internalAuthority==='transition'?'participantTransition':input.visibility==='private'?'privateReply':internalAuthority??'reply');
-  if(!previous&&input.visibility==='public'&&!input.sourceMessageId.startsWith('transition:'))await notifyWorkEvent(ctx,{workId:input.workId,event:work.requester_id===ctx.principal.userId?'ticket.requester_reply':'ticket.public_update',sourceId:input.sourceMessageId});
+  const [saved] = await departmentWorkBatch(ctx,work,statements,internalAuthority==='transition'?'participantTransition':input.visibility==='private'?'privateReply':internalAuthority??'reply');
+  if (saved.meta.changes && input.visibility === 'public' && !input.sourceMessageId.startsWith('transition:')) {
+    const source = { workId: input.workId, sourceId: input.sourceMessageId };
+    await notifyWorkEvent(ctx, work.requester_id === ctx.principal.userId
+      ? { ...source, event: 'ticket.requester_reply', assigneeId: input.sourceMessageId.startsWith('interpretation:') ? null : work.assignee_id }
+      : { ...source, event: 'ticket.public_update' });
+  }
   return ctx.env.DB.prepare(
     "SELECT * FROM work_messages WHERE workspace_id=? AND work_id=? AND source_key=?",
   )
@@ -479,6 +484,7 @@ export async function transitionWork(
   )[command];
   if (!state)
     throw new ApiError(422, "invalid_command", "Unknown work command");
+  if (command !== 'assign') assigneeId = undefined;
   if(!workTransitionAllowed(ctx.principal,work,command))throw new ApiError(403,'ticket_transition','This role does not permit this ticket action');
   if (command === "assign") {
     const member = await ctx.env.DB.prepare(
@@ -562,8 +568,13 @@ export async function transitionWork(
     visibility: "public",
     sourceMessageId: `transition:${revision + 1}`,
   }, 'transition');
-  if(command==='close'){await notifyWorkEvent(ctx,{workId,event:'ticket.resolved',sourceId:'transition:'+workId+':'+(revision+1)});await notifyWorkEvent(ctx,{workId,event:'ticket.closed',sourceId:'transition:'+workId+':'+(revision+1)});}
-  if(command==='assign')await notifyWorkEvent(ctx,{workId,event:'ticket.assigned',sourceId:'transition:'+workId+':'+(revision+1)});
-  if(command==='pause'&&waiting==='requester')await notifyWorkEvent(ctx,{workId,event:'ticket.waiting_on_you',sourceId:'transition:'+workId+':'+(revision+1)});
+  const source = { workId, sourceId: `transition:${workId}:${revision + 1}` };
+  if (command === 'close' && work.state !== 'closed') {
+    await notifyWorkEvent(ctx, { ...source, event: 'ticket.resolved' });
+    await notifyWorkEvent(ctx, { ...source, event: 'ticket.closed' });
+  }
+  if (command === 'assign') await notifyWorkAssignment(ctx, work, { assigneeId: assigneeId!, groupId: work.group_id });
+  if (command === 'pause' && waiting === 'requester' && priorPause?.waiting_on !== 'requester')
+    await notifyWorkEvent(ctx, { ...source, event: 'ticket.waiting_on_you' });
   return getWork(ctx, workId);
 }

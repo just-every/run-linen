@@ -537,8 +537,10 @@ async function sandboxTicketJourney() {
      await clickWrite(owner,panel.getByRole('button',{name:'Run scenario'}),'/work/'+ticket.id+'/scenario-runs');
      assert.ok((await api('/work/'+ticket.id)).messages.some(message=>message.visibility==='public'&&message.body===reply));
      const items=(await employeeApi('/notification-inbox')).items.filter(item=>item.workId===ticket.id);
-     assert.equal(items.length,portalExpected?1:0);
-     if(portalExpected)assert.equal(items[0].body,'Hi Jordan, there is a reply.');
+     assert.equal(items.filter(item=>item.event==='ticket.received').length,1,'The built-in receipt survives the scenario reply');
+     const updates=items.filter(item=>item.event==='ticket.public_update');
+     assert.equal(updates.length,portalExpected?1:0);
+     if(portalExpected)assert.equal(updates[0].body,'Hi Jordan, there is a reply.');
     }
 
     const requested=await clickWrite(owner,requestReview,path+'/package');

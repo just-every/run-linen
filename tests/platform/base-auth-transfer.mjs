@@ -198,7 +198,7 @@ try{
  await env.DB.prepare("INSERT INTO configuration_sandboxes(id,workspace_id,name,created_by,contributors_json,baseline_json,draft_json,state,approved_by,created_at) VALUES('synthetic-linen-430','workspace','Synthetic sandbox','owner','[\"owner\"]','[]','[]','approved','other',?)").bind(stamp).run();
  await env.DB.prepare("UPDATE configuration_sandboxes SET runs_json=? WHERE id='synthetic-linen-430'").bind(JSON.stringify([{id:'synthetic-linen-431',configurationRevision:1,tasks:[],completed:[]}])).run();
  await env.DB.prepare("INSERT INTO configuration_masked_records(id,sandbox_id,workspace_id,masked_json) VALUES('synthetic-linen-608','synthetic-linen-430','workspace','{\"title\":\"[masked]\"}')").run();
- await seedReportingNotifications(env,stamp);
+ const defaultDelivery={...await seedReportingNotifications(env,stamp),state:'restored-inert'};
  const scenarioId='synthetic-linen-transfer-reply',portalRuleId='synthetic-linen-transfer-portal';
  const archivedTicketTables={work_scenarios:scenarioId,notification_rules:portalRuleId};
  const deployedReply=JSON.stringify({message:{visibility:'public',body:'Reviewed production reply'}});
@@ -252,7 +252,7 @@ try{
   break;
  }
  const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],surveyRows=[],workflowRows=[],portalPreferences=[],reviewRows={};
- const pursePurchases=[];
+ const pursePurchases=[],defaultDeliveryRows=[];
  const exportedTicketRows={};
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){
@@ -262,6 +262,7 @@ try{
   if(item.table==='mcp_credentials')mcpRows.push(item.row);
   if(item.table==='work_department_roles')roleRows.push(item.row);
   if(item.table==='work_department_role_members')roleMemberRows.push(item.row);
+  if(item.table==='notification_deliveries'&&item.row.id===defaultDelivery.id)defaultDeliveryRows.push(item.row);
   if(item.table==='work_portal_preferences')portalPreferences.push(item.row);
   if(item.table==='work_satisfaction_surveys')surveyRows.push(item.row);
   if(item.table==='work_ticket_workflow_versions')workflowRows.push(item.row);
@@ -278,6 +279,7 @@ try{
  assert.deepEqual(surveyRows,[survey],'DESK-009 native export carries every survey field');
  assert.deepEqual(portalPreferences,[preference],'The full installation archive includes the scoped portal preference');
  assert.deepEqual(pursePurchases,[originalPursePurchase],'Actual rer export retains every purchase and dispatch field');
+ assert.deepEqual(defaultDeliveryRows,[defaultDelivery],'Actual rer export preserves built-in notification custody as inert');
  assert.equal(maskedRows,0,'Actual rer export excludes every masked ticket copy');
  assert.equal(sandboxRows,0,'Sandbox drafts and approvals are not portable execution authority');
  assert.deepEqual(exportedTicketRows,expectedTicketRows,'Live scenario and portal configuration retain every field except active rule consent');
@@ -328,7 +330,7 @@ try{
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_masked_records').first()).n,0,'Actual rer restore never revives masked copies');
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_sandboxes').first()).n,0,'Restoring an installation cannot revive sandbox approval');
  assert.deepEqual(await ticketRows(env),exportedTicketRows,'Restore preserves all exported scenario and portal rule fields');
- await assertRestoredReportingNotifications(env);
+ await assertRestoredReportingNotifications(env,defaultDelivery);
  await assertRestoredSoftwareLicensing(env);
  assert.deepEqual(await env.DB.prepare('SELECT * FROM work_ticket_workflow_versions WHERE workspace_id=?').bind('workspace').first(),workflow);
  assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM work_ticket_workflow_notices').first()).n,0);
