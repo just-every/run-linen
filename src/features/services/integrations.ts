@@ -1,4 +1,4 @@
-import { monitoringEvent, verifyPagerDuty } from './monitoring-source';
+import { monitoringEvent, verifyPagerDuty, type MonitorEvidence, type MonitorObservation } from './monitoring-source';
 import { notificationEvent, queueNotification } from './notification-history';
 import { serviceEvent, serviceSnapshot } from './history';
 import { deliverNoticeMail } from './employee-notice-mail';
@@ -9,7 +9,7 @@ import { assertAdoptionEffectAllowed } from '../adoption/authority';
 import type { Env, Principal } from '../../platform/types';
 import { ApiError, id, now, requiredString } from '../../platform/http';
 import { decryptSecret, hashToken } from '../../platform/crypto';
-import { create, getService, mutate, readable, dto, type RecordRow } from './store';
+import { getService, mutate, readable, dto, type RecordRow, type ServiceRecord } from './store';
 import { advanceDecision } from './decisions';
 import { newIncident } from './incidents';
 async function connection(env: Env, p: Principal, key: string, provider: string) {
@@ -59,7 +59,7 @@ export async function ingestMonitoring(env: Env, p: Principal, monitorId: string
     const alertKey = typeof b.alertKey === 'string' && b.alertKey ? b.alertKey : monitor.id;
     const outOfOrder = (monitor.data.observations || []).some((o: any) => (o.alertKey || monitor.id) === alertKey && Date.parse(o.observedAt) >= Date.parse(b.observedAt));
     const newer = !monitor.data.observedAt || Date.parse(b.observedAt) > Date.parse(monitor.data.observedAt);
-    const data = { ...monitor.data, ...(newer ? { status: stale ? 'unknown' : b.status, observedAt: b.observedAt, lastEventId: externalId } : {}), lastReceivedAt: now(), observations: [...(monitor.data.observations || []).slice(-99), { id: externalId, status: b.status, observedAt: b.observedAt, receivedAt: now(), stale, outOfOrder, alertKey, source: b.source, priority: b.priority === 'P1' ? 'P1' : 'unspecified' }] };
+    const data = { ...monitor.data, ...(newer ? { status: stale ? 'unknown' : b.status, observedAt: b.observedAt, lastEventId: externalId } : {}), lastReceivedAt: now(), observations: [...(monitor.data.observations || []).slice(-99), { id: externalId, status: b.status, observedAt: b.observedAt, receivedAt: now(), stale, outOfOrder, alertKey, source: b.source, priority: b.priority === 'P1' ? 'P1' : 'unspecified', failureMode: monitor.data.failureMode ?? null }] };
     const t = now();
     const result = await env.DB.batch([
  env.DB.prepare("UPDATE svc_records SET data_json=?,revision=revision+1,updated_at=? WHERE workspace_id=? AND id=? AND revision=? AND EXISTS(SELECT 1 FROM connections WHERE workspace_id=? AND id=? AND revision=? AND status IN ('active','inbound-unobserved')) AND EXISTS(SELECT 1 FROM memberships m,json_each(m.roles_json) role WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND role.value IN ('owner','integration'))").bind(JSON.stringify(data),t,p.workspaceId,monitorId,monitor.revision,p.workspaceId,conn.id,conn.revision,p.workspaceId,p.userId),
@@ -157,52 +157,106 @@ export async function deliverNotifications(env: Env, p: Principal) {
     }
     return results;
 }
-/** Receipts are replayed in admitted order, including failure followed by recovery between ticks. */
-async function applyMonitorObservations(env: Env, p: Principal, monitor: ReturnType<typeof dto>) {
-    const rows = await env.DB.prepare("SELECT * FROM svc_records WHERE workspace_id=? AND kind='incident' AND json_extract(data_json,'$.monitorId')=? ORDER BY created_at,rowid")
-        .bind(p.workspaceId, monitor.id).all<RecordRow>();
-    const incidents = rows.results.map(dto);
-    const observations = monitor.data.observations || [];
-    const cursor = observations.findIndex((o: any) => o.id === monitor.data.projectionCursor);
-    for (const observation of observations.slice(cursor + 1)) {
-        if (observation.stale || observation.outOfOrder || observation.status === 'unknown') continue;
-        if (incidents.some(r => (r.data.monitorEvents || []).some((e: any) => e.id === observation.id))) continue;
+const alertIdentity = (monitorId: string, alertKey: string) => JSON.stringify([monitorId, alertKey]);
+
+function incidentAlerts(incident: ServiceRecord) {
+    const alerts = new Map<string, MonitorEvidence>();
+    // Records created before grouping contain only one source and alert key.
+    for (const event of (incident.data.monitorEvents || []) as MonitorEvidence[]) {
+        const monitorId = event.monitorId || incident.data.monitorId;
+        alerts.set(alertIdentity(monitorId, event.alertKey || incident.data.monitorAlertKey || monitorId), event);
+    }
+    return alerts;
+}
+
+/** Replay signed receipts in admission order across the service, even when both sources arrive between ticks. */
+async function applyMonitorObservations(env: Env, p: Principal, serviceId: string, monitors: ServiceRecord[]) {
+    const rows = await env.DB.prepare(`SELECT * FROM svc_records WHERE workspace_id=? AND kind='incident'
+        AND json_extract(data_json,'$.serviceId')=? AND json_extract(data_json,'$.monitorId') IS NOT NULL`)
+        .bind(p.workspaceId, serviceId).all<RecordRow>();
+    const incidents = rows.results.map(dto).filter(r => !r.data.adoption?.historical && readable(p, r));
+    const applied = new Set(incidents.flatMap(incident => ((incident.data.monitorEvents || []) as MonitorEvidence[])
+        .map(event => JSON.stringify([event.monitorId || incident.data.monitorId, event.id]))));
+    const pending: { monitor: ServiceRecord; observation: MonitorObservation; order: number }[] = [];
+    const cursors: { monitor: ServiceRecord; lastId: string }[] = [];
+    for (const monitor of monitors) {
+        const observations: MonitorObservation[] = monitor.data.observations || [];
+        const cursor = observations.findIndex(o => o.id === monitor.data.projectionCursor);
+        const lastId = observations.at(-1)?.id;
+        if (!lastId || lastId === monitor.data.projectionCursor) continue;
+        cursors.push({ monitor, lastId });
+        const candidates = observations.slice(cursor + 1).filter(o => !o.stale && !o.outOfOrder && o.status !== 'unknown');
+        if (!candidates.length) continue;
+        const receipts = await env.DB.prepare(`SELECT external_id, rowid AS admission_order FROM svc_receipts
+            WHERE workspace_id=? AND source_id=? AND external_id IN (SELECT value FROM json_each(?))`)
+            .bind(p.workspaceId, monitor.id, JSON.stringify(candidates.map(o => o.id)))
+            .all<{ external_id: string; admission_order: number }>();
+        const orders = new Map(receipts.results.map(r => [r.external_id, r.admission_order]));
+        for (const observation of candidates) {
+            const order = orders.get(observation.id);
+            if (order !== undefined) pending.push({ monitor, observation, order });
+        }
+    }
+    pending.sort((a, b) => a.order - b.order);
+    for (const { monitor, observation } of pending) {
+        if (applied.has(JSON.stringify([monitor.id, observation.id]))) continue;
         const alertKey = observation.alertKey || monitor.id;
-        let incident = incidents.filter(i => (i.data.monitorAlertKey || monitor.id) === alertKey).at(-1);
-        if (observation.status === 'healthy') {
-            if (!incident || incident.data.monitorRecovery || Date.parse(observation.observedAt) < Date.parse(incident.data.monitorStartedAt)) continue;
-        } else if (!incident || incident.data.monitorRecovery) {
-            // The unique episode key fences competing scheduler workers.
-            try {
-                incident = await newIncident(env.DB, p, { title: `${monitor.data.name}: ${observation.status}`, serviceId: monitor.data.serviceId,
-                    impact: 'Observed service interruption; affected coverage requires confirmation', cohorts: monitor.data.cohorts || ['unassessed'],
-                    visibility: 'operators', priority: observation.priority, monitorEventKey: monitor.id + ':' + observation.id,
-                    monitorId: monitor.id, monitorAlertKey: alertKey, monitorStartedAt: observation.observedAt, monitorEpisodeKey: monitor.id + ':' + observation.id, context: monitor.data.context });
-            } catch (error) {
-                const existing = await env.DB.prepare("SELECT * FROM svc_records WHERE workspace_id=? AND kind='incident' AND json_extract(data_json,'$.monitorEpisodeKey')=?")
-                    .bind(p.workspaceId, monitor.id + ':' + observation.id).first<RecordRow>();
-                if (!existing) throw error;
-                incident = dto(existing);
+        const identity = alertIdentity(monitor.id, alertKey);
+        const open = incidents.filter(r => !r.data.monitorRecovery);
+        // Recovery and repeat failures stay with the admitted episode even if the owner later edits the monitor.
+        let incident = open.find(r => {
+            const latest = incidentAlerts(r).get(identity);
+            return latest ? latest.status !== 'healthy' : !r.data.monitorEvents?.length
+                && r.data.monitorId === monitor.id && (r.data.monitorAlertKey || monitor.id) === alertKey;
+        });
+        const recovered = observation.status === 'healthy';
+        if (recovered && !incident) continue;
+        const evidence: MonitorEvidence = { id: observation.id, status: observation.status, observedAt: observation.observedAt,
+            source: observation.source || 'generic', monitorId: monitor.id, monitorName: monitor.data.name, alertKey };
+        const eventKey = monitor.id + ':' + observation.id;
+        const failureMode = observation.failureMode ?? null;
+        if (!incident && failureMode) incident = open.find(r => r.data.monitorFailureMode === failureMode);
+        if (!incident) {
+            // The episode key and open failure-mode index fence competing scheduler workers.
+            incidents.push(await newIncident(env.DB, p, {
+                title: `${failureMode || monitor.data.name}: ${observation.status}`, serviceId,
+                impact: 'Observed service interruption; affected coverage requires confirmation', cohorts: monitor.data.cohorts || ['unassessed'],
+                visibility: 'operators', priority: observation.priority, context: monitor.data.context,
+            }, { monitorId: monitor.id, monitorAlertKey: alertKey, monitorStartedAt: observation.observedAt,
+                monitorEventKey: eventKey, monitorEpisodeKey: eventKey, monitorFailureMode: failureMode, monitorEvents: [evidence] }));
+            continue;
+        }
+
+        const latest = incidentAlerts(incident);
+        const previous = latest.get(identity);
+        if (recovered && Date.parse(observation.observedAt) < Date.parse(previous?.observedAt || incident.data.monitorStartedAt)) continue;
+        latest.set(identity, evidence);
+        const data: ServiceRecord['data'] = { ...incident.data, monitorEvents: [...(incident.data.monitorEvents || []), evidence] };
+        if (recovered) {
+            if ([...latest.values()].every(event => event.status === 'healthy')) data.monitorRecovery = evidence;
+        } else {
+            data.monitorEventKey = eventKey;
+            const addedCohorts = (monitor.data.cohorts || []).filter((cohort: string) => !data.cohorts.includes(cohort));
+            if (addedCohorts.length) {
+                data.cohorts = [...data.cohorts, ...addedCohorts];
+                if (['partially-restored', 'restored'].includes(data.status)) {
+                    data.status = 'partially-restored';
+                    data.restoredAt = null;
+                    data.unresolvedCohorts = [...(data.unresolvedCohorts || []), ...addedCohorts];
+                }
             }
-            incidents.push(incident);
         }
-        if (!incident || (incident.data.monitorEvents || []).some((e: any) => e.id === observation.id)) continue;
-        const evidence = { id: observation.id, status: observation.status, observedAt: observation.observedAt, source: observation.source || 'generic' };
-        incident = await mutate(env.DB, p, incident, incident.revision, { ...incident.data,
-            monitorEvents: [...(incident.data.monitorEvents || []), evidence],
-            ...(observation.status !== 'healthy' ? { monitorEventKey: monitor.id + ':' + observation.id } : {}),
-            ...(observation.status === 'healthy' ? { monitorRecovery: evidence } : {}) }, 'monitor-incident-observed');
-        incidents[incidents.findIndex(i => i.id === incident!.id)] = incident;
-        if ((!incident.data.routing || incident.data.routing === 'needs_configuration') && observation.status !== 'healthy') {
-            incident = await routeOnCall(env, p, incident.id);
-            incidents[incidents.findIndex(i => i.id === incident!.id)] = incident;
-        }
+        const updated = await mutate(env.DB, p, incident, incident.revision, data, 'monitor-incident-observed');
+        incidents[incidents.indexOf(incident)] = updated;
     }
-    for (const incident of incidents.filter(i => !i.data.routing || i.data.routing === 'needs_configuration')) await routeOnCall(env, p, incident.id);
-    if (observations.length && monitor.data.projectionCursor !== observations.at(-1).id) {
-        const current = await getService(env.DB, p, monitor.id, 'monitor');
-        await mutate(env.DB, p, current, current.revision, { ...current.data, projectionCursor: observations.at(-1).id }, 'monitor-projected');
-    }
+
+    const monitorIds = new Set(monitors.map(monitor => monitor.id));
+    for (const incident of incidents)
+        if ((!incident.data.routing || incident.data.routing === 'needs_configuration') &&
+            (monitorIds.has(incident.data.monitorId) || (incident.data.monitorEvents || []).some((e: MonitorEvidence) => e.monitorId && monitorIds.has(e.monitorId))))
+            await routeOnCall(env, p, incident.id);
+    for (const { monitor, lastId } of cursors)
+        await mutate(env.DB, p, monitor, monitor.revision, { ...monitor.data, projectionCursor: lastId }, 'monitor-projected');
 }
 export async function processDueServices(env: Env, p: Principal) {
     const failures: {
@@ -210,6 +264,7 @@ export async function processDueServices(env: Env, p: Principal) {
         error: string;
     }[] = [];
     const rows = await env.DB.prepare("SELECT * FROM svc_records WHERE workspace_id=? AND kind IN ('monitor','incident','supplier','decision')").bind(p.workspaceId).all<RecordRow>();
+    const monitorsByService = new Map<string, ServiceRecord[]>();
     for (const raw of rows.results) {
         let r = dto(raw);
         if (!readable(p, r))
@@ -225,7 +280,11 @@ export async function processDueServices(env: Env, p: Principal) {
                 const stale = !r.data.observedAt || Date.now() - Date.parse(r.data.observedAt) > r.data.freshnessMs;
                 if (stale && r.data.status !== 'unknown')
                     await mutate(env.DB, p, r, r.revision, { ...r.data, status: 'unknown', projectionCursor: r.data.observations?.at(-1)?.id || null, exception: 'Monitoring observations expired' }, 'monitor-stale');
-                if (!stale) await applyMonitorObservations(env, p, r);
+                if (!stale) {
+                    const monitors = monitorsByService.get(r.data.serviceId) || [];
+                    monitors.push(r);
+                    monitorsByService.set(r.data.serviceId, monitors);
+                }
             }
             if (r.kind === 'incident') {
                 try { r = await observeIncidentRecovery(env, p, r); }
@@ -255,6 +314,10 @@ export async function processDueServices(env: Env, p: Principal) {
         catch (error) {
             failures.push({ id: r.id, error: error instanceof ApiError ? error.code : 'due_obligation_failed' });
         }
+    }
+    for (const [serviceId, monitors] of monitorsByService) {
+        try { await applyMonitorObservations(env, p, serviceId, monitors); }
+        catch (error) { failures.push({ id: serviceId, error: error instanceof ApiError ? error.code : 'monitor_projection_failed' }); }
     }
     try { await queueNoticeCadence(env, p); } catch (error) { failures.push({ id: 'employee-notices', error: error instanceof ApiError ? error.code : 'notice_cadence_failed' }); }
     return { noticeMail: await deliverNoticeMail(env, p), notifications: await deliverNotifications(env, p), failures, problemProposals: await detectProblemProposals(env, p) };

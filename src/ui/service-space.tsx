@@ -1,6 +1,7 @@
 import { SoftwareLicenseLink } from './software-licenses';
 import { RecordHistory } from './record-history';
 import { NoticeControls } from './service-notices';
+import { MonitoringTimeline, ServiceMonitors } from './service-monitoring';
 import { NewRelease, ReleaseDetails } from './releases';
 import { LinkedTickets } from "./work-relationships";
 import { ChangeTemplates } from './change-templates';
@@ -240,6 +241,7 @@ export function ServiceSpace({
                 />
               </div>
               {["services", "incidents", "changes"].includes(section) && <DependencyDetails section={section} record={record} canEdit={canEdit} />}
+              {section === "services" && session.principal.roles.includes("owner") && <ServiceMonitors serviceId={record.id} />}
               {["problems", "changes"].includes(section) && <LinkedTickets kind={section === "problems" ? "problem" : "change"} targetId={record.id} />}
               {section === "incidents" && (
                 <>
@@ -273,6 +275,7 @@ export function ServiceSpace({
                       );
                     })}
                   </div>
+                  <MonitoringTimeline incident={record} />
                   <details className="evidence">
                     <summary>Operator research & scoped diagnostics</summary>
                     {d.diagnostics?.length ? (

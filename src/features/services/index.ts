@@ -1,7 +1,7 @@
 import { closeChangeReview } from './change-health';
 import { registerDevelopmentRoutes } from './development-bindings';
 import { reviewChangeCause } from './change-causes';
-import { monitoringBinding, monitoringSignature } from './monitoring-source';
+import { monitoringBinding, monitoringFailureMode, monitoringSignature } from './monitoring-source';
 import { serviceHistory } from './history';
 import { registerSoftwareLicenseRoutes } from './software-license-routes';
 export { processSoftwareRenewals } from './software-license-routes';
@@ -62,7 +62,7 @@ async function presentRecord(env: Env, p: Principal, r: ServiceRecord) {
     for (const link of r.data.links || [])
         if (workPort && await workPort.canLink(env, p, link.employeeIncidentId))
             links.push(link);
-    const { suspectedChanges: _suspects, changeCause: _cause, monitorEvents: _events, monitorRecovery: _recovery, monitorId: _monitor, monitorEpisodeKey: _episode, monitorStartedAt: _started, monitorAlertKey: _alert, monitorEventKey: _eventKey, ...publicData } = r.data;
+    const { suspectedChanges: _suspects, changeCause: _cause, monitorEvents: _events, monitorRecovery: _recovery, monitorId: _monitor, monitorEpisodeKey: _episode, monitorStartedAt: _started, monitorAlertKey: _alert, monitorEventKey: _eventKey, monitorFailureMode: _failureMode, ...publicData } = r.data;
     return { ...r, data: { ...publicData, links, diagnostics: [], recoveries: (r.data.recoveries || []).map((e: any) => ({ cohort: e.cohort, observedAt: e.observedAt, expiresAt: e.expiresAt })), updates: (r.data.updates || []).filter((u: any) => u.audience.includes(p.userId)).map((u: any) => ({ message: u.message, at: u.at })) } };
 }
 export function registerServiceRoutes(app: Hono<AppEnv>) {
@@ -141,7 +141,21 @@ export function registerServiceRoutes(app: Hono<AppEnv>) {
     app.post('/software-assets', async (c) => c.json(await newAsset(c.env.DB, requireRole(c, 'owner', 'operator'), await jsonBody(c)), 201));
     for (const [path, fn] of [['assign', assignAsset], ['return', returnAsset], ['charges', recordCharge], ['transition', assetTransition], ['usage', assetUsage], ['reclamation', reclamationDecision]] as const)
         app.post(`/software-assets/:id/${path}`, async (c) => { const p = requireRole(c, 'owner', 'operator'); return c.json(await fn(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'asset'), await jsonBody(c))); });
-    app.post('/monitors', async (c) => { const p = requireRole(c, 'owner', 'operator'), b = await jsonBody(c), service = await getService(c.env.DB, p, requiredString(b.serviceId, 'serviceId'), 'service'); if (b.source && b.source !== 'generic' && !p.roles.includes('owner')) throw new ApiError(403, 'owner_required', 'Only the owner binds a named monitoring source'); return c.json(await create(c.env.DB, p, 'monitor', { ...monitoringBinding(b), name: requiredString(b.name, 'name'), serviceId: service.id, connectionId: requiredString(b.connectionId, 'connectionId'), freshnessMs: number(b.freshnessMs, 'freshnessMs', 1000), cohorts: strings(b.cohorts, 'cohorts'), context: recurrenceContext(b.context), status: 'unknown', observations: [] }, { visibility: 'operators', participants: b.participants as string[] }), 201); });
+    app.post('/monitors', async (c) => {
+        const p = requireRole(c, 'owner', 'operator'), b = await jsonBody(c);
+        const service = await getService(c.env.DB, p, requiredString(b.serviceId, 'serviceId'), 'service');
+        const binding = monitoringBinding(b);
+        if ((binding.source !== 'generic' || binding.failureMode) && !p.roles.includes('owner'))
+            throw new ApiError(403, 'owner_required', 'Only the owner binds named or grouped monitoring sources');
+        return c.json(await create(c.env.DB, p, 'monitor', { ...binding, name: requiredString(b.name, 'name'), serviceId: service.id, connectionId: requiredString(b.connectionId, 'connectionId'), freshnessMs: number(b.freshnessMs, 'freshnessMs', 1000), cohorts: strings(b.cohorts, 'cohorts'), context: recurrenceContext(b.context), status: 'unknown', observations: [] }, { visibility: 'operators', participants: b.participants as string[] }), 201);
+    });
+    app.patch('/monitors/:id', async c => {
+        const p = requireRole(c, 'owner'), b = await jsonBody(c);
+        const monitor = await getService(c.env.DB, p, c.req.param('id'), 'monitor');
+        if (!Object.hasOwn(b, 'failureMode')) throw new ApiError(400, 'invalid_field', 'Supply a failure mode or null to clear it');
+        return c.json(await mutate(c.env.DB, p, monitor, b.revision,
+            { ...monitor.data, failureMode: monitoringFailureMode(b.failureMode) }, 'monitor-failure-mode-changed'));
+    });
     app.post('/monitors/:id/events', async (c) => { const monitor = await getService(c.env.DB, c.get('principal'), c.req.param('id'), 'monitor'); const signed = monitoringSignature(monitor.data.source || 'generic', c.req.header()); return c.json(await ingestMonitoring(c.env, c.get('principal'), monitor.id, await c.req.text(), signed.timestamp, signed.signature)); });
     app.post('/oncall-rotations', async (c) => {
         const p = requireRole(c, 'owner', 'operator'), b = await jsonBody(c);

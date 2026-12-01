@@ -2,12 +2,33 @@ import { ApiError, requiredString } from '../../platform/http';
 import type { ServiceRecord } from './store';
 
 export const monitoringSources = ['generic', 'uptime', 'datadog', 'pagerduty', 'spool'] as const;
+export interface MonitorEvidence {
+    id: string;
+    status: string;
+    observedAt: string;
+    source: string;
+    monitorId?: string;
+    monitorName?: string;
+    alertKey?: string;
+}
+
+export interface MonitorObservation extends MonitorEvidence {
+    priority: string;
+    stale: boolean;
+    outOfOrder: boolean;
+    failureMode?: string | null;
+}
+
+export function monitoringFailureMode(value: unknown) {
+    return value == null ? null : requiredString(value, 'failureMode', 120);
+}
+
 /** Provider identifiers are bound by the owner, never selected by an incoming service id. */
 export function monitoringBinding(b: Record<string, any>) {
     const source = b.source ?? 'generic';
     if (!monitoringSources.includes(source)) throw new ApiError(400, 'monitor_source', 'Unknown monitoring source');
     if (!['P1', 'P2', 'P3', 'P4', 'unspecified'].includes(b.priority ?? 'unspecified')) throw new ApiError(400, 'monitor_priority', 'Choose a declared monitoring priority');
-    return { source, priority: b.priority ?? 'unspecified', externalMonitorId: source === 'generic' ? null : requiredString(b.externalMonitorId, 'externalMonitorId') };
+    return { source, priority: b.priority ?? 'unspecified', externalMonitorId: source === 'generic' ? null : requiredString(b.externalMonitorId, 'externalMonitorId'), failureMode: monitoringFailureMode(b.failureMode) };
 }
 export function monitoringEvent(monitor: ServiceRecord, body: any) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'monitor_event', 'Monitoring event must be an object');
