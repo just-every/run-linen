@@ -231,22 +231,19 @@ export async function createWork(
     title: input.title, body: input.body, sensitivity: input.sensitivity || "normal",
     context:pending?submittedContext||{}:context,
   })));
-  if (typeof selectedLocation === 'string' && !(await readIntakeLocation(ctx))?.options.includes(selectedLocation)) {
-    // An exact retry still returns the created ticket after the owner retires a choice.
-    const prior = await ctx.env.DB.prepare('SELECT id FROM work_records WHERE workspace_id=? AND requester_id=? AND dedup_key=? AND request_hash=?')
-      .bind(p.workspaceId, p.userId, input.deduplicationKey, requestHash).first<{ id: string }>();
-    if (prior) return getWork(ctx, prior.id);
-    throw new ApiError(422, 'intake_location', 'This location is unavailable. Refresh and choose a current location');
-  }
   const workId = id(),
     t = now();
   const guard = id();
   try { await ctx.env.DB.batch([
     ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1) AND (? IS NULL OR EXISTS(SELECT 1 FROM work_departments WHERE workspace_id=? AND id=? AND active=1)) THEN 1 ELSE 0 END)`).bind(guard+':department',p.workspaceId,p.userId,departmentId,p.workspaceId,departmentId),
     ctx.env.DB.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard+':department'),
-    ctx.env.DB.prepare(
-      "INSERT OR IGNORE INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,sensitivity,created_at,updated_at,context_json,dedup_key,request_hash,pending_person_id,department_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    ).bind(
+    // Validate a new ticket against the workspace's choices at the write. The
+    // existing hash guard still admits an exact retry after a choice is retired.
+    ctx.env.DB.prepare(`INSERT OR IGNORE INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,sensitivity,created_at,updated_at,context_json,dedup_key,request_hash,pending_person_id,department_id)
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ? IS NULL OR EXISTS(
+        SELECT 1 FROM work_portal_brand b, json_each(b.intake_location_json,'$.options') choice
+        WHERE b.workspace_id=? AND choice.type='text' AND choice.value=?
+      )`).bind(
       workId,
       p.workspaceId,
       p.userId,
@@ -261,12 +258,15 @@ export async function createWork(
       requestHash,
       input.pendingPersonId || null,
       departmentId,
+      selectedLocation ?? null,
+      p.workspaceId,
+      selectedLocation ?? null,
     ),
-    ticketHistory(ctx,{id:workId,requester_id:p.userId,beneficiary_id:beneficiaryId,sensitivity:input.sensitivity??'normal'},'work.created',null,{state:'open',type:input.kind??'request',title:input.title,assignee:null,department:departmentId},t),
     // The conflict check is in the same transaction as every intake side effect.
     ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN
       EXISTS(SELECT 1 FROM work_records WHERE workspace_id=? AND requester_id=? AND dedup_key=? AND request_hash=?)
       THEN 1 ELSE 0 END)`).bind(guard, p.workspaceId, p.userId, input.deduplicationKey, requestHash),
+    ticketHistory(ctx,{id:workId,requester_id:p.userId,beneficiary_id:beneficiaryId,sensitivity:input.sensitivity??'normal'},'work.created',null,{state:'open',type:input.kind??'request',title:input.title,assignee:null,department:departmentId},t),
     ctx.env.DB.prepare(
       `INSERT OR IGNORE INTO work_messages SELECT ?,workspace_id,id,?,'public',?,?,? FROM work_records WHERE workspace_id=? AND requester_id=? AND dedup_key=?`,
     ).bind(
@@ -286,8 +286,14 @@ export async function createWork(
     ...(pending?.statements(workId) ?? []),
     ctx.env.DB.prepare("DELETE FROM work_fulfilment_link_guards WHERE id=?").bind(guard),
   ]); } catch (error) {
-    if (String(error).includes("CHECK constraint failed"))
+    if (String(error).includes("CHECK constraint failed")) {
+      if (typeof selectedLocation === 'string' && !(await readIntakeLocation(ctx))?.options.includes(selectedLocation)) {
+        const prior = await ctx.env.DB.prepare('SELECT 1 FROM work_records WHERE workspace_id=? AND requester_id=? AND dedup_key=?')
+          .bind(p.workspaceId, p.userId, input.deduplicationKey).first();
+        if (!prior) throw new ApiError(422, 'intake_location', 'This location is unavailable. Refresh and choose a current location');
+      }
       throw new ApiError(409, "idempotency_conflict", "Deduplication key already belongs to different material work; legacy requests without an original fingerprint cannot be replayed");
+    }
     throw error;
   }
   const row = await ctx.env.DB.prepare(

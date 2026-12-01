@@ -68,17 +68,18 @@ assigned to groups keep their placement.
 2. As the owner or agent, search the workspace for `Findlay terminal`. The
    ticket appears even though the message itself does not name the terminal.
 3. As the owner, open **Reports → Custom reports**. Build a report from
-   **Tickets** with **ID**, **Title**, **Location**, and **State**. Save it as
-   **Northwind requests by terminal**, then select **Export CSV**. The
+   **Tickets** with **Record ID**, **Title**, **Location**, and **State**. Preview it,
+   save it as **Northwind requests by terminal**, then select **Export CSV**. The
    `location` cell reads `Findlay terminal`.
 
 ## Verify locally
 
 Run from the repository root after installing the source dependencies. The
-journey creates its own local database and exercises the owner and employee
-flows using this directory's profile.
+journey creates its own local database, claims the first owner through Base, and
+exercises the employee and reporting flows using this directory's profile.
 
 ```sh
 pnpm exec playwright install chromium
-node tests/ui/run.mjs tests/ui/northwind-freight.mjs
+LINEN_TEST_NATIVE_OWNER_EMAIL=owner@northwind.example.test \
+  node tests/ui/run.mjs tests/ui/northwind-freight.mjs
 ```

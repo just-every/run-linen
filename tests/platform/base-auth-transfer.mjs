@@ -76,6 +76,8 @@ try{
  const catalogForm={fields:[{id:'mount',label:'Monitor mounting',type:'select',required:true,options:['Desk','Wall']}],costCents:30000,deliveryHours:72};
  const taskPlan=[{key:'mount',title:'Mount the monitor',groupId:'retained-team',after:[],dueHours:24}];
  const catalogSnapshot={catalogId:'catalog-monitor',revision:1,name:'Monitor for training',form:{...catalogForm,costCents:25000,deliveryHours:48},answers:{mount:'Wall'}};
+ const portalBrand={portal_name:'Freight Help',primary_color:'#ffc857',accent_color:'#174b63',request_prompt:'What is blocking your run?',intake_location_json:JSON.stringify({label:'Terminal',options:['Findlay','Lima']})};
+ const ticketContext=JSON.stringify({location:'Findlay',deviceModel:'Cab tablet'});
 
  await env.DB.batch([
   env.DB.prepare('INSERT INTO bootstrap_lock VALUES(1)'),
@@ -87,6 +89,7 @@ try{
   env.DB.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind('owner','owner@example.test','Owner','synthetic-password-hash',stamp),
   env.DB.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind('workspace','owner','["owner"]'),
   env.DB.prepare('INSERT INTO workspace_settings(workspace_id) VALUES(?)').bind('workspace'),
+  env.DB.prepare('INSERT INTO work_portal_brand(workspace_id,portal_name,primary_color,accent_color,request_prompt,intake_location_json,revision,actor_id,updated_at) VALUES(?,?,?,?,?,?,1,?,?)').bind('workspace',...Object.values(portalBrand),'owner',stamp),
   env.DB.prepare('INSERT INTO platform_first_run VALUES(1,?,?)').bind('owner',Date.now()),
   env.DB.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind('desk-bot','urn:linen:automation:desk-bot','Desk bot','!non-interactive-automation',stamp),
   env.DB.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind('workspace','desk-bot','["integration"]'),
@@ -96,7 +99,7 @@ try{
   env.DB.prepare("INSERT INTO rest_credentials(id,workspace_id,principal_id,name,scopes_json,expires_at,secret_hash,state,created_by,created_at) VALUES('synthetic-linen-5110','workspace','desk-bot','Ticket filer','[\"work.create\"]',?,?,'active','owner',?)").bind(new Date(Date.now()+30*86400000).toISOString(),createHash('sha256').update('synthetic-linen-5111').digest('hex'),stamp),
   env.DB.prepare('INSERT INTO intelligence_engineering_grants VALUES(?,?,?,?,?,?,?,?,?)').bind('grant','workspace',1,'owner','synthetic-bearer','{}','2099-01-01',null,stamp),
   env.DB.prepare('INSERT INTO connections VALUES(?,?,?,?,?,?,?,1,?,?)').bind('connection','workspace','sendgrid','Fixture','{}','synthetic-encrypted-secret','verified',stamp,stamp),
-  env.DB.prepare('INSERT INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,created_at,updated_at,dedup_key) VALUES(?,?,?,?,?,?,?,?,?)').bind('work','workspace','owner','owner','request','Retained real record',stamp,stamp,'transfer'),
+  env.DB.prepare('INSERT INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,created_at,updated_at,dedup_key,context_json) VALUES(?,?,?,?,?,?,?,?,?,?)').bind('work','workspace','owner','owner','request','Retained real record',stamp,stamp,'transfer',ticketContext),
   env.DB.prepare('INSERT INTO svc_development_bindings(id,workspace_id,owner_id,repository_id,repository_name,kind,target_id,issue_number,secret_ciphertext,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind('development-binding','workspace','owner',42001,['synthetic-linen','issues'].join('/'),'issue','work',42,'synthetic-linen-42016',stamp),
   env.DB.prepare('INSERT INTO svc_development_bindings(id,workspace_id,owner_id,repository_id,repository_name,kind,target_id,template_version,secret_ciphertext,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind('development-deployment','workspace','owner',42001,['synthetic-linen','issues'].join('/'),'deployment','retained-template',1,'synthetic-linen-43004',stamp),
   env.DB.prepare('INSERT INTO work_catalog(id,workspace_id,name,kind,target,owner_id,revision,form_json) VALUES(?,?,?,?,?,?,?,?)').bind('catalog-monitor','workspace','Monitor for training','device','training-monitor','owner',2,JSON.stringify(catalogForm)),
@@ -220,6 +223,8 @@ try{
  assert.equal(await(await env.ATTACHMENTS.get('workspace/private-file')).text(),'Private retained attachment')
  assert.equal(JSON.parse((await env.DB.prepare('SELECT settings_json FROM workspace_settings WHERE workspace_id="workspace"').first()).settings_json).executionHeld,true)
  assert.equal((await env.DB.prepare('SELECT password_hash FROM users WHERE id="owner"').first()).password_hash,'!restored-email-link')
+ assert.deepEqual(await env.DB.prepare("SELECT portal_name,primary_color,accent_color,request_prompt,intake_location_json FROM work_portal_brand WHERE workspace_id='workspace'").first(),portalBrand,'Native restore retains all portal intake settings');
+ assert.equal((await env.DB.prepare("SELECT context_json FROM work_records WHERE id='work'").first()).context_json,ticketContext,'Native restore retains location alongside existing request context');
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_masked_records').first()).n,0,'Actual rer restore never revives masked copies');
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_sandboxes').first()).n,0,'Restoring an installation cannot revive sandbox approval');
  await assertRestoredReportingNotifications(env);

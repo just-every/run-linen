@@ -1,4 +1,3 @@
-import { readIntakeLocation } from './brand';
 import { personForMember } from './person-binding';
 import { ApiError } from '../../platform/http';
 import { getService } from '../services/store';
@@ -20,7 +19,7 @@ function group<T>(rows:T[], key:(row:T)=>string) {
 /** Read projections, not a second index. Each source retains its current door's scope. */
 export async function searchDocuments(ctx: WorkContext): Promise<SearchDocument[]> {
   const {env,principal:p}=ctx, db=env.DB, w=p.workspaceId, out:SearchDocument[]=[];
-  const [work, messages, people, members, assets, repairs, duties, catalog, services, articles, intakeLocation] = await Promise.all([
+  const [work, messages, people, members, assets, repairs, duties, catalog, services, articles] = await Promise.all([
     db.prepare(`SELECT w.*,u.name requester_name FROM work_records w LEFT JOIN users u ON u.id=w.requester_id WHERE w.workspace_id=?`).bind(w).all<WorkRecord & {requester_name:string}>(),
     db.prepare('SELECT work_id,body,visibility FROM work_messages WHERE workspace_id=?').bind(w).all<{work_id:string;body:string;visibility:string}>(),
     db.prepare('SELECT id,name,member_id,binding_id,active,merged_into FROM work_people WHERE workspace_id=?').bind(w).all<{id:string;name:string;member_id:string|null;binding_id:string|null;active:number;merged_into:string|null}>(),
@@ -31,7 +30,6 @@ export async function searchDocuments(ctx: WorkContext): Promise<SearchDocument[
     db.prepare('SELECT id,name,kind,target FROM work_catalog WHERE workspace_id=?').bind(w).all<{id:string;name:string;kind:string;target:string}>(),
     db.prepare("SELECT id,kind FROM svc_records WHERE workspace_id=? AND kind IN ('service','change','problem')").bind(w).all<{id:string;kind:'service'|'change'|'problem'}>(),
     searchKnowledge(ctx,'',null),
-    readIntakeLocation(ctx),
   ]);
   const deviceRows=operator(p)?assets.results:[];
   const devices=new Map(deviceRows.map(a=>[a.id,a]));
@@ -44,11 +42,10 @@ export async function searchDocuments(ctx: WorkContext): Promise<SearchDocument[
     const linkedIds=new Set([
       ...(repairsByWork.get(row.id)||[]).map(r=>r.asset_id),
       ...(dutiesByWork.get(row.id)||[]).map(r=>r.target),
-      ...strings(context.assetId),
+      ...strings(context?.assetId),
     ]);
     const related=[...linkedIds].flatMap(id=>{const a=devices.get(id);return a?strings(a.serial,a.asset_tag):[];});
-    const location = intakeLocation && (privateAllowed || p.userId === row.requester_id || p.userId === row.beneficiary_id)
-      && typeof context?.location === 'string' ? context.location.slice(0, 200) : null;
+    const location = typeof context?.location === 'string' ? context.location.slice(0, 200) : null;
     out.push({id:row.id,type:'ticket',title:row.title,summary:`${row.state} · ${row.requester_name || 'Requester unavailable'}`,
       href:`#/work/${encodeURIComponent(row.id)}`,fields:strings(row.id,row.title,row.requester_name,location,...content,...related)});
   }

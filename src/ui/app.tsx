@@ -12,6 +12,7 @@ import { clearDrafts } from "./drafts";
 import { QueueProvider } from "./queue";
 import { RailNav } from "./shell-rail";
 import { TopBar } from "./shell-top";
+import { PortalBrandProvider } from "./brand";
 export function LinenApp() {
   const auth = useRemote<{ authenticated: false } | { authenticated: true; session: Session }>("/session-status");
   const roleAccess = useRemote<{items: NonNullable<Session["principal"]["departmentRoles"]>}>(auth.data?.authenticated ? "/department-roles/current" : null);
@@ -36,7 +37,9 @@ export function LinenApp() {
   if (!auth.data?.authenticated) return <SignIn onSignedIn={auth.refresh} />;
   return (
     <SessionProvider session={{...auth.data.session, principal:{...auth.data.session.principal, departmentRoles:roleAccess.data!.items}}} refreshSession={auth.refresh}>
-      <Workspace />
+      <PortalBrandProvider key={auth.data.session.principal.workspaceId}>
+        <Workspace />
+      </PortalBrandProvider>
     </SessionProvider>
   );
 }

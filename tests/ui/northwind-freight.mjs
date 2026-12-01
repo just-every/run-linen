@@ -4,7 +4,8 @@ import profile from '../../examples/northwind-freight/profile.json' with { type:
 import { apiFor, finishFirstRun, signIn } from './connected-helpers.mjs';
 
 const base = process.env.LINEN_TEST_URL;
-if (!base) throw new Error('Run through node tests/ui/run.mjs tests/ui/northwind-freight.mjs');
+const setupToken = process.env.LINEN_TEST_SETUP_TOKEN;
+if (!base || !setupToken) throw new Error('Run through tests/ui/run.mjs with LINEN_TEST_NATIVE_OWNER_EMAIL set');
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 const password = 'synthetic-Northwind-browser-2026';
@@ -14,15 +15,16 @@ const terminal = profile.branding.intakeLocation.options[1];
 
 try {
   const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await owner.goto(base + '/app');
+  await owner.goto(base + '/setup');
+  assert.deepEqual(await (await owner.request.get(base + '/setup/state')).json(), { state: 'unclaimed' });
   await owner.getByLabel('Your name').fill('Morgan Hale');
-  await owner.getByLabel('Workspace name').fill('Linen');
-  await owner.getByLabel('Work email').fill('owner@northwind.example.test');
-  await owner.getByLabel('Password').fill(password);
-  await owner.getByRole('button', { name: 'Create workspace', exact: true }).click();
+  await owner.getByLabel('Setup token').fill(setupToken);
+  await owner.getByRole('button', { name: 'Create owner and sign in', exact: true }).click();
+  await owner.getByLabel('I confirm this owner account is ready to use.').waitFor();
   await finishFirstRun(owner, base);
   const api = apiFor(owner);
   assert.equal((await api('/branding')).brand, null);
+  await owner.getByLabel('What would make work easier?').waitFor();
   assert.equal(await owner.getByLabel('Terminal (optional)').count(), 0);
 
   await api('/members', { name: 'Alex Rivera', email: employeeEmail, password, roles: ['employee'] });
@@ -41,6 +43,7 @@ try {
   await branding.getByLabel('Location choices (one per line)').fill(profile.branding.intakeLocation.options.join('\n'));
   await branding.getByRole('button', { name: 'Save branding' }).click();
   await branding.getByText('Saved. Employees see the new branding', { exact: false }).waitFor();
+  await owner.locator('header.topbar .brand').getByText(profile.branding.portalName).waitFor();
 
   const driver = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await signIn(driver, base, employeeEmail, password);
@@ -51,6 +54,7 @@ try {
   await driver.getByLabel(profile.branding.requestPrompt).fill(title);
   await driver.getByLabel('Terminal (optional)').selectOption(terminal);
   await driver.reload();
+  await driver.getByLabel('Terminal (optional)').locator('option:checked', { hasText: terminal }).waitFor({ state: 'attached' });
   assert.equal(await driver.getByLabel('Terminal (optional)').inputValue(), terminal, 'draft retains the selected terminal');
   const sent = driver.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/work' &&
     response.request().method() === 'POST');
@@ -59,6 +63,7 @@ try {
   assert.equal(response.status(), 201);
   const ticket = await response.json();
   assert.equal(JSON.parse(ticket.context_json).location, terminal);
+  await driver.locator('.meta-strip').getByText(terminal, { exact: true }).waitFor();
 
   const listed = (await api('/work')).items.find(item => item.id === ticket.id);
   assert.equal(JSON.parse(listed.context_json).location, terminal);
@@ -75,10 +80,23 @@ try {
   const search = await api('/search?type=ticket&q=' + encodeURIComponent(terminal));
   assert.deepEqual(search.items.map(item => item.id), [ticket.id]);
 
-  const report = await api('/reports/custom', profile.report);
   await owner.goto(base + '/app#/reports');
-  const result = owner.getByRole('article', { name: 'Saved report result' });
-  await owner.getByLabel('Saved report').selectOption(report.id);
+  const reports = owner.getByRole('region', { name: 'Custom reports', exact: true });
+  await reports.getByText('Build a custom report', { exact: true }).click();
+  const builder = reports.getByRole('form', { name: 'Report builder', exact: true });
+  await builder.getByLabel('Report source').selectOption(profile.report.definition.source);
+  const columns = builder.getByRole('group', { name: 'Report columns' });
+  await columns.getByLabel('Type', { exact: true }).uncheck();
+  await columns.getByLabel('State', { exact: true }).uncheck();
+  const labels = { id: 'Record ID', title: 'Title', location: 'Location', state: 'State' };
+  for (const field of profile.report.definition.columns) await columns.getByLabel(labels[field], { exact: true }).check();
+  await builder.getByRole('button', { name: 'Preview report', exact: true }).click();
+  const save = reports.getByRole('form', { name: 'Save custom report', exact: true });
+  await save.getByLabel('Report name').fill(profile.report.name);
+  await save.getByRole('button', { name: 'Save report', exact: true }).click();
+  const result = reports.getByRole('article', { name: 'Saved report result' });
+  await result.getByRole('heading', { name: profile.report.name, exact: true }).waitFor();
+  await result.getByRole('cell', { name: terminal, exact: true }).waitFor();
   const downloaded = owner.waitForEvent('download');
   await result.getByRole('link', { name: 'Export CSV' }).click();
   const chunks = [];

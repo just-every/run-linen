@@ -14,6 +14,8 @@ const root = resolve(import.meta.dirname, "../.."),
 await mkdir(out, { recursive: true });
 const log = await open(join(out, "worker.log"), "a");
 let worker;
+const nativeOwnerEmail = process.env.LINEN_TEST_NATIVE_OWNER_EMAIL;
+const setupToken = process.env.LINEN_TEST_SETUP_TOKEN ?? (nativeOwnerEmail && randomBytes(32).toString("hex"));
 async function command(bin, args) {
   await new Promise((yes, no) => {
     const child = spawn(bin, args, {
@@ -48,7 +50,8 @@ try {
     url = `http://127.0.0.1:${value}`;
     await writeFile(
       join(scratch, "dist/server/.dev.vars"),
-      `AUTH_ORIGIN=${url}\nAPP_ORIGIN=${url}\nAUTH_LOCAL=true\nMAIL_PROVIDER=development\nSESSION_SECRET=${randomBytes(32).toString("hex")}\nENCRYPTION_KEY=${randomBytes(32).toString("base64")}\n`,
+      `AUTH_ORIGIN=${url}\nAPP_ORIGIN=${url}\nAUTH_LOCAL=true\nMAIL_PROVIDER=development\nSESSION_SECRET=${randomBytes(32).toString("hex")}\nENCRYPTION_KEY=${randomBytes(32).toString("base64")}\n` +
+        (nativeOwnerEmail ? `OWNER_EMAIL=${nativeOwnerEmail}\nSETUP_TOKEN=${setupToken}\n` : ""),
       { mode: 0o600 },
     );
     await command(process.execPath, [
@@ -91,7 +94,8 @@ try {
       cwd: root,
       stdio: "inherit",
       // The browser driver uses the real account home even when RER runs in an isolated home.
-      env: { ...process.env, HOME: userInfo().homedir, LINEN_TEST_URL: url, LINEN_TEST_OUTPUT: out },
+      env: { ...process.env, HOME: userInfo().homedir, LINEN_TEST_URL: url, LINEN_TEST_OUTPUT: out,
+        ...(setupToken ? { LINEN_TEST_SETUP_TOKEN: setupToken } : {}) },
     });
     child.on("error", no);
     child.on("exit", async (code) => {

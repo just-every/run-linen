@@ -7,15 +7,15 @@ Start with a fresh local checkout from the [source setup instructions](../ONBOAR
 | Portal name, colours, logo and wording | In **Settings → Connections & setup → Portal branding**, set **Portal name**, **Primary color**, **Accent color** and an optional **New request prompt**. The name and colours appear in the signed-in portal. The prompt labels the new-request message box. |
 | A site, branch, depot or terminal on a request | In **Portal branding**, set **Location field label** and enter the approved choices one per line. The list appears on new requests and is optional. Leave both fields blank to disable it. |
 | Default assignment | Create an agent group, then add a routing rule with no conditions. Place it after any specific rules you want to take precedence. See [the Northwind example](../examples/northwind-freight/README.md#route-new-requests-to-dispatch). |
-| A spreadsheet of requests by location | In **Reports → Custom reports → Build a custom report**, choose **Tickets** and **Location**. Save the report, then use **Export CSV** or **Export XLSX**. Add **ID** and **Title** to identify individual tickets, or group by **Location** for counts. |
+| A spreadsheet of requests by location | In **Reports → Custom reports → Build a custom report**, choose **Tickets** and **Location**. Select **Preview report**, save the report, then use **Export CSV** or **Export XLSX**. Add **Record ID** and **Title** to identify individual tickets, or group by **Location** for counts. |
 
 ## What the location setting connects
 
 The new-request form submits a selected value as `portalLocation` on
 `POST /api/v1/work` or `POST /api/v1/requests`. It must be a configured choice.
 Linen stores it in the native ticket's `context.location`. The queue displays
-that value and the ticket shows it as **Place**. While the location setting is
-enabled, agent search matches recorded locations within current ticket access.
+that value and the ticket shows it as **Place**. Agent search matches recorded
+locations within current ticket access, including after the dropdown is disabled.
 Employee search continues to find reviewed knowledge. Reports and their
 downloads use the stable column name `location` and existing report scope
 for normal, non-HR tickets. Earlier records without a location export a blank
@@ -25,6 +25,18 @@ Leave the field unset when the location is unknown. Existing channels and
 integrations can continue sending their usual requests and any existing
 `context.location`. Put operational labels in the choices, such as depot
 names. Each workspace's choices are visible to its signed-in members.
+
+## Back up or move the configuration
+
+The local `rer export` and `rer import` backup workflow carries the portal
+settings, recorded ticket locations, and routing configuration. The in-app
+workspace archive restores ticket locations with the tickets and retains portal
+branding and shared routing configuration in owner-only import history. The
+destination owner sets those preferences in the portal before taking requests.
+The archive dry run reports these records in its history-only count.
+
+Report CSV and XLSX downloads are spreadsheets for analysis. Use a native
+archive to move tickets and their recorded locations to another installation.
 
 The owner API is `GET /api/v1/branding` and `POST /api/v1/branding`. Send the
 current branding revision, or `0` on an unbranded workspace. The new

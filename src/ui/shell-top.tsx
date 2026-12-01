@@ -2,7 +2,7 @@ import { useState } from "react";
 import { text, type RecordValue } from "./api";
 import { useRemote, useSession } from "./state";
 import { Icon } from "./icons";
-import { BrandMark, useBrand } from "./brand";
+import { BrandMark, usePortalBrand } from "./brand";
 import { roleList } from "./labels";
 
 /** "4 min ago" for the most recent change among the connections. */
@@ -40,7 +40,7 @@ function ConnectionDots() {
 
 export function TopBar({ onSignOut, query }: { onSignOut: () => void; query: string }) {
   const { session } = useSession(),
-    { brand } = useBrand(),
+    brand = usePortalBrand().data?.brand ?? null,
     [profile, setProfile] = useState(false),
     searchAgent = session.principal.roles.some(r => ["owner", "operator", "hr"].includes(r)) || Boolean(session.principal.departmentRoles?.length),
     operator = session.principal.roles.some((r) => ["owner", "operator", "hr", "auditor"].includes(r));

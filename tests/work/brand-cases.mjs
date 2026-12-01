@@ -34,6 +34,18 @@ export async function brandChecks(api, db) {
   assert.deepEqual(new Set(ok(await api(search)).items.map(item => item.id)), new Set([created.id, restricted.id]));
   assert.equal(ok(await api('/work', undefined, other)).items.some(item => item.id === created.id), false);
   ok(await api(search, undefined, other), 403);
+  const staff = { 'x-user': 'brand-it-agent', 'x-roles': '["operator"]' };
+  const foreign = { 'x-user': 'brand-foreign-owner', 'x-workspace': 'brand-isolated', 'x-roles': '["owner"]' };
+  await db.exec(`INSERT INTO workspaces VALUES('brand-isolated','Separate company','2026-01-01');`);
+  for (const [principal, workspace] of [[staff, 'a'], [foreign, 'brand-isolated']]) {
+    const user = principal['x-user'];
+    await db.batch([db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(user, user + '@example.test', user, 'unused', '2026-01-01'),
+      db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(workspace, user, principal['x-roles'])]);
+  }
+  assert.deepEqual(ok(await api(search, undefined, staff)).items.map(item => item.id), [created.id], 'an IT agent cannot search HR locations');
+  assert.equal(ok(await api('/branding', undefined, foreign)).brand, null, 'another company receives no portal settings');
+  assert.deepEqual(ok(await api(search, undefined, foreign)).items, [], 'another company receives no search matches');
+  ok(await api('/requests', input, foreign), 422);
 
   const withoutLogo = ok(await api('/branding', { ...good, portalName: 'Acme IT', revision: start + 2, removeLogo: true }));
   assert.equal(withoutLogo.logoUrl, null);
@@ -41,8 +53,9 @@ export async function brandChecks(api, db) {
   assert.deepEqual(withoutLogo.intakeLocation.options, ['Central depot', 'Depot Annex']);
   ok(await api('/branding', { ...good, revision: start + 3, logo: logoPng(), requestPrompt: null, intakeLocation: null }));
   assert.equal(ok(await api('/work', input, eve), 201).id, created.id, 'retiring a location preserves exact intake retries');
+  ok(await api('/work', { ...input, portalLocation: 'Depot Annex' }, eve), 409);
   ok(await api('/work', { ...input, deduplicationKey: 'brand-site-3' }, eve), 422);
-  assert.equal(ok(await api(search)).total, 0, 'disabling intake location restores the standard search fields');
+  assert.deepEqual(ok(await api(search, undefined, staff)).items.map(item => item.id), [created.id], 'retiring the dropdown preserves scoped search of recorded locations');
   // An employee sees their own devices through the reviewed account link, and nobody else's.
   const person = ok(await api('/people', { source: 'synthetic-linen-hris', sourceId: 'eve', name: 'Eve Marsh', effectiveAt: '2026-01-01T00:00:00Z', observedAt: new Date().toISOString() }), 201);
   assert.deepEqual(ok(await api('/my/devices', undefined, eve)).items, [], 'no reviewed link, no devices');

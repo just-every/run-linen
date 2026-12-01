@@ -39,7 +39,7 @@ const checks = [
   ["Billing browser", process.execPath, ["tests/ui/run.mjs", "tests/ui/billing-browser.mjs"]],
   ['software provider browser', process.execPath, ['tests/ui/software-license-run.mjs']],
   ['software license browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/software-license-browser.mjs']],
-  ['Business adaptation browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/northwind-freight.mjs']],
+  ['Business adaptation browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/northwind-freight.mjs'], { LINEN_TEST_NATIVE_OWNER_EMAIL: 'owner@northwind.example.test' }],
   ['report builder and exports browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
 ]

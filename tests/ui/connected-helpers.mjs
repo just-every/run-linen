@@ -9,6 +9,7 @@ export async function finishFirstRun(page, base) {
     const session = await page.request.get(base + '/api/v1/session');
     assert.ok(session.ok(), 'Legacy setup created a session');
     assert.ok((await session.json()).principal.roles.includes('owner'), 'Legacy setup created an owner');
+    await page.getByRole('heading', {name:'Requests', exact:true}).waitFor();
     return;
   }
   await page.goto(base + '/setup');
@@ -16,6 +17,7 @@ export async function finishFirstRun(page, base) {
   await page.getByLabel('I confirm this owner account is ready to use.').check();
   await page.getByRole('button', {name:'Finish setup',exact:true}).click();
   await page.getByRole('heading', {name:'Requests', exact: true}).waitFor();
+  assert.deepEqual(await (await page.request.get(base + '/setup/state')).json(), { state: 'claimed' });
 }
 export async function fields(form, values) {
   for (const [name, value] of Object.entries(values)) {
