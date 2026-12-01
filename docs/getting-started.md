@@ -13,9 +13,12 @@ curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-linen
 
 Git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-linen` does the same. The line installs `rer`, the Run Edit Run command, for you alone, then starts Linen. If the installer prints a line that puts `rer` on your PATH, run that line too.
 
-`rer` gets Linen into a folder named `run-linen`, installs everything, asks for your email, makes you the owner
-and builds the app. When it is ready it prints a line starting `RER_OPEN`. Open that link: Linen opens in your
-browser, signed in as you. The link carries a private key for this computer only, so do not share it. To start
+`rer` gets Linen into a folder named `run-linen`, installs the dependencies,
+prepares a local owner and builds the app. Quick start can use the local owner
+address displayed in the terminal. To choose a different address, run
+`rer setup --owner-email you@example.com` in the installed checkout before
+the first `rer dev`. When the app is ready, open the `RER_OPEN` link to enter
+as the local owner. The link carries a private key for this computer only, so do not share it. To start
 it again later, run the same line from the same folder, or `cd run-linen && rer dev`.
 
 Linen answers on three addresses:

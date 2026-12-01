@@ -29,9 +29,9 @@ rer setup
 rer dev
 ```
 
-Open the local address printed by RER (`RER_READY` or `RER_OPEN`); RER selects
-and records an available port. The installed Lobby is at `/`, first-run owner
-setup is at `/setup`, and the Linen application is at `/app`.
+Open the private `RER_OPEN` link to enter as the local owner. `RER_READY`
+reports the origin and port. The installed Lobby is at `/`, first-run owner
+confirmation is at `/setup`, and the Linen application is at `/app`.
 
 Linen is an owned IT service system. Its intended employee experience centers on
 one conversation and a concise **Needs your decision** view, with contextual

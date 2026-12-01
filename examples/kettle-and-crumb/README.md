@@ -57,3 +57,14 @@ members and the owner retains queue and backup administration.
   and re-grant it to the existing member, then repeat the allowed and denied checks.
 - Use the restored copy to [rehearse the next upstream merge](../../docs/upgrading-an-adapted-copy.md).
   Keep the archive and exporting commit together until both checks pass.
+
+## Local rehearsal
+
+The drill started from `v0.1.2` and merged Linen 0.1.3 from main at `75fa696`
+with this example's generic search and report changes. The bakery's local
+handover instructions merged cleanly. `sources.lock.json` conflicted and was
+regenerated from the combined tree. The restored checkout retained all 129
+migration entries, the company settings, a request and its attachment bytes.
+The owner re-granted Sam's inactive assignment before the update. The upgraded
+copy found the request by workspace name and downloaded the named column in
+CSV and XLSX.

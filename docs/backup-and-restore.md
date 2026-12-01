@@ -28,10 +28,10 @@ settings and history with integrity checks. Sessions, password verifiers, local
 outbox mail and provider secrets are excluded. Restore holds execution and
 withdraws live grants, custom role assignments, department staff membership and
 scheduled report delivery. Keep the file as private as the original installation.
-Record the exporting Git commit and RER version alongside it. Keep the latest
-archive available as the privacy journal when rehearsing an older backup. If a
-later archive records erasure, pass it as `rer import --input older.rer --journal
-latest.rer --yes` so stale content cannot be restored on a fresh machine.
+Record the exporting Git commit and RER version alongside it. When restoring
+an older backup, supply the latest archive from the same installation as the
+privacy journal. Run `rer import --input older.rer --journal latest.rer --yes`
+to let RER refuse the older snapshot if it predates a recorded erasure.
 
 ## Restore
 
@@ -86,6 +86,7 @@ installation, for example `'alex@example.com'`. Keep the quotes, not the angle b
 
 ## Keep a habit
 
-Make a backup before every update of Linen and on a regular schedule, keep more than one, and try
-a restore into a spare checkout now and then. Check a real request, a reply, downloaded attachment bytes, a workflow
-setting and member access in the spare checkout before relying on the archive.
+Make a backup before every update of Linen and on a regular schedule. Keep
+more than one and periodically restore into a spare checkout. Check a request,
+a reply, downloaded attachment bytes, a workflow setting and member access
+before relying on the archive.

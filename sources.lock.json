@@ -668,7 +668,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "9489b9b1dc54fff895b0d6def1320b0f50a5da89d06f11f6b44542b688c388c1",
+      "sha256": "c05a429f971aa1ae80547c5f573cd2ff8fe023372bc4b9b892c27c1d5f23ad42",
       "executable": false
     },
     "docs/ci-shards.md": {
@@ -724,7 +724,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "be3e18c2fb5bad1bb513863b8151bfafb3b8a166f656286cd8174950dc26f3d8",
+      "sha256": "1be1e4ed74625c6f1b570b44d37b964b6ce8d0624b05a6513b7fa7f837222d4a",
       "executable": false
     },
     "docs/joining-moving-leaving.md": {
@@ -744,7 +744,7 @@
       "executable": false
     },
     "docs/upgrading-an-adapted-copy.md": {
-      "sha256": "e2f14a8d6454644a2d83149bb0b0ba52ed0f5116831f50de661da1eb1f210e58",
+      "sha256": "bc51305c8a0c792e26bff4472a4b78f6e36de5747c5478da1d8184d0fd2400c6",
       "executable": false
     },
     "docs/verify.md": {
@@ -772,7 +772,7 @@
       "executable": false
     },
     "examples/kettle-and-crumb/README.md": {
-      "sha256": "59d25a510055222a3e5ed6968cbbeb0b7be5f49305f28939b0e823082fb9c676",
+      "sha256": "412b9983c90862b5de97ad99c82fe4997d460e015a6b04848e245050568d7574",
       "executable": false
     },
     "FRONTIER-EXTENSION.md": {
@@ -1580,7 +1580,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "9ba8dc1f2567cb9966ac2ee8f26a71273de30d2e9c091aed213970d5882746de",
+      "sha256": "3280caa0b6a52130cd45df5b110bf593ffb95824f3398cb57e14bdde43f33a0b",
       "executable": false
     },
     "release-history/0.1.0.json": {

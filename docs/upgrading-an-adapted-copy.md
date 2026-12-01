@@ -37,7 +37,7 @@ directory. Keep backups, sign-in links and local environment files out of Git.
    newer than your actual starting point.
 
    ```sh
-   git merge --no-commit v0.1.2
+   git merge --no-ff --no-commit v0.1.2
    ```
 
    Keep the upstream release identities and both sets of intentional source
