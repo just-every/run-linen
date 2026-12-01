@@ -737,15 +737,19 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "1946c34db730b7a94a558182b220645010462d519d0999be00b72fafd50543ea",
+      "sha256": "b854143b97b5ed93b41a1c7716bbed5854d558883ccf8f130e54e6db6e3ee47e",
       "executable": false
     },
     "docs/people.md": {
       "sha256": "b2a146472ad31dd95f7a7982021ce04cb564fca32073c023b454b490151f7093",
       "executable": false
     },
+    "docs/servicedesk-plus.md": {
+      "sha256": "a88c2835ed01f23ba63aeb2dcd7f6fc30f4a894f1610c79943a631d1d9af2ad1",
+      "executable": false
+    },
     "docs/site.json": {
-      "sha256": "c10b3bafc16112eaa31929fdd36d3788357ea3d7388b158a5a7d64c47240cae1",
+      "sha256": "ea6cbb7a083817734434a74a1bdeb91da893bdab4cba40702ffca61debdebd7d",
       "executable": false
     },
     "docs/verify.md": {
@@ -1801,7 +1805,7 @@
       "executable": false
     },
     "scripts/verify.mjs": {
-      "sha256": "a61dde07e949ded63c85b3de7c5b6849561487ee1d436f6bb5926e68e3b2b9f0",
+      "sha256": "1a84770656c58fc5b5c87e9043f2546d46087ad82104e1569f5d209b8254d2f8",
       "executable": false
     },
     "seed.json": {
@@ -1949,7 +1953,7 @@
       "executable": false
     },
     "src/features/adoption/API.md": {
-      "sha256": "73a287e365b75816d29998a3e8e036e9c754510a7bda66021a17b00d5f0ab5ea",
+      "sha256": "8895f842e90c29cab391f0450a2806d410cbd90ffb8038c82ec71cba31c0570a",
       "executable": false
     },
     "src/features/adoption/archive-content/application.ts": {
@@ -2105,7 +2109,7 @@
       "executable": false
     },
     "src/features/adoption/freshservice-import/privacy.ts": {
-      "sha256": "ce28bf83d59b30ac55f31e8799626a10def6ea88be07f3a5bcc59b5107b24fc4",
+      "sha256": "9d70d248e9ab662e7463d22aff571bddbea92f48c7ac58303404025050da1e78",
       "executable": false
     },
     "src/features/adoption/freshservice-import/targets.ts": {
@@ -2137,7 +2141,7 @@
       "executable": false
     },
     "src/features/adoption/lightweight-import/index.ts": {
-      "sha256": "029b0e0a47c4425c11d23e459b1db97eb3066973ac48699bcfbcdf040d13ad95",
+      "sha256": "eda7ed37d383dc9591ecc5c25278e17ac09ef697c93404ec3d3fcd5d80c2d838",
       "executable": false
     },
     "src/features/adoption/lightweight-import/jira.ts": {
@@ -2146,6 +2150,10 @@
     },
     "src/features/adoption/lightweight-import/people.ts": {
       "sha256": "4f6129088a4d5e93264a388408888e974467011cb56e2511ce8aaa4704e76134",
+      "executable": false
+    },
+    "src/features/adoption/lightweight-import/servicedesk-plus.ts": {
+      "sha256": "438862f06b0cb127a8dc423d50deda90d30737c89f476ca18a272412408854fe",
       "executable": false
     },
     "src/features/adoption/lightweight-import/tickets.ts": {
@@ -2177,7 +2185,7 @@
       "executable": false
     },
     "src/features/adoption/saved-ticket-import.ts": {
-      "sha256": "bc931051d7bec2043189df142dc64f49a9bc94453661660dab8db819301f33c6",
+      "sha256": "67251d8e7bb533117a6238f3586a48e71d5e791b4c8dda6a0d266c30a1c3f176",
       "executable": false
     },
     "src/features/adoption/schema.ts": {
@@ -6552,6 +6560,10 @@
       "sha256": "00c25a1307d92176f931ac1e59936860be4618f82d6f35998b831fa0bbc3af6d",
       "executable": false
     },
+    "tests/adoption/fixtures/servicedesk-plus/requests.csv": {
+      "sha256": "b785fa20466d7236e106f55af5e576c969ed043c962dedfef1b48d6650b38cde",
+      "executable": false
+    },
     "tests/adoption/fixtures/zendesk/synthetic-linen-1.ndjson": {
       "sha256": "c0d4f12295a1241744287e17e3d731d4713c3dcc84e761957bf196308c94f982",
       "executable": false
@@ -6630,6 +6642,10 @@
     },
     "tests/adoption/runtime.mjs": {
       "sha256": "5423b86ad96e1f5a4a78e4689b08e2c53fd48dc7939c9750e046097555446582",
+      "executable": false
+    },
+    "tests/adoption/servicedesk-plus-import.mjs": {
+      "sha256": "d009730e38ec8206ba4b8b9bd8ecfc8aeeedc2a3d47c439c739b2828d99e3788",
       "executable": false
     },
     "tests/adoption/servicenow-import-cases.mjs": {

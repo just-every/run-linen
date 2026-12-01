@@ -7,6 +7,7 @@ import { jiraImporter } from './jira';
 import { registerPeopleCsvImportRoutes } from './people';
 import { parseTicketCsv } from './tickets';
 import { parseZendesk,type ZendeskInput } from './zendesk';
+import { registerServiceDeskPlusImportRoutes } from './servicedesk-plus';
 export function registerLightweightImportRoutes(parent:Hono<AppEnv>) {
   registerSavedTicketImportRoutes(parent,jiraImporter);
   registerSavedTicketImportRoutes(parent,{base:'/adoption/csv-imports/tickets',namespacePrefix:'csv',mappingVersion:'linen-csv-tickets-v1',parse:parseTicketCsv,
@@ -21,4 +22,5 @@ export function registerLightweightImportRoutes(parent:Hono<AppEnv>) {
     }});
   registerPeopleCsvImportRoutes(parent);
   registerSnipeitImportRoutes(parent,'csv');
+  registerServiceDeskPlusImportRoutes(parent);
 }

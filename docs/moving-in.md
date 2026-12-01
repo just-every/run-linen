@@ -44,6 +44,11 @@ If you have saved Freshservice exports instead of an API key, Linen can import t
 conversations from those files through its owner-only API. The formats, limits and steps are in
 [Freshservice saved files](/docs/freshservice-saved-files).
 
+## ManageEngine ServiceDesk Plus Cloud
+
+Use the [ServiceDesk Plus Cloud move-in guide](/docs/servicedesk-plus) to review
+a Requests export and import its tickets as restricted history.
+
 ## Before you switch off Freshservice
 
 Keep your original Freshservice exports and a Linen backup ([Back up and

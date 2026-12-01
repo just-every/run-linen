@@ -195,6 +195,23 @@ and erasure rules apply; a restore confers no execution or membership authority.
   never an assignment; existing custody is not overwritten. The original file,
   assignments, purchase and warranty fields are not imported or retained.
 
+### Saved ServiceDesk Plus Cloud requests
+
+Use the [owner move-in guide](../../../docs/servicedesk-plus.md)
+to export a Requests list as CSV and prepare
+`{input:{account,timezone:"UTC",files:[{name,format:"tickets-csv",base64}]}}`.
+The API follows the saved-ticket review, create, resume, history, artifacts,
+undo and rollback flow above under `/adoption/servicedesk-plus-imports`.
+Each batch is one UTF-8 file of up to 1 MiB and 100 rows. Parsed timestamps
+must match the documented English 12-hour format and represent UTC instants.
+
+The review identifies conflicting duplicate IDs and IDs already imported from
+a different file under the same account. Tickets are paused and restricted,
+with opaque requester identities and no live assignments or workflow effects.
+Fields without native equivalents remain in the exact original. Erasure
+withdraws related originals and refuses replay. A workspace with erasure
+history may need smaller files for identity review. Linen audits source
+history reads and original downloads without copying source content to the log.
 
 ### Jira Service Management Cloud saved CSV
 

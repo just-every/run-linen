@@ -1,16 +1,25 @@
 import { Buffer } from 'node:buffer';
 import { Hono, type Context } from 'hono';
 import type { AppEnv } from '../../platform/types';
-import { ApiError, requiredString } from '../../platform/http';
+import { ApiError, audit, requiredString } from '../../platform/http';
+import { legacyIdentityContent } from '../history/redact';
 import { importBody } from './body';
-import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, sha256 } from '../../modules/import-kit/src/d1/index';
+import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, type D1ImportContext } from '../../modules/import-kit/src/d1/index';
 import { parseExport, requireInput, type ImportInput } from './freshservice-import/format';
 import { mapping as freshserviceMapping } from './freshservice-import/mapping';
 import { identityMatcher } from '../history/identity';
 import { requestContext, jobContext, requireSavedImportOwner } from './freshservice-import/context';
 
 
-interface TicketImporter { base:string; namespacePrefix:string; mappingVersion:string; parse:(input:ImportInput,destination:string)=>ReturnType<typeof parseExport>; map:typeof freshserviceMapping }
+interface TicketImporter {
+  base: string;
+  namespacePrefix: string;
+  mappingVersion: string;
+  parse: (input: ImportInput, destination: string) => ReturnType<typeof parseExport>;
+  map: typeof freshserviceMapping;
+  validatePlan?: (plan: Awaited<ReturnType<typeof planD1Import>>, context: D1ImportContext) => Promise<void>;
+  inspectTextForErasure?: boolean;
+}
 async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:TicketImporter) {
   const input = body.input as ImportInput, parsed = importer.parse(input,c.get('principal').workspaceId);
   const namespace = parsed.source.records[0].namespace, context = await requestContext(c,namespace);
@@ -18,14 +27,33 @@ async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:T
   const values=new Set<string>();
   const visit=(value:unknown):void=>{if(typeof value==='string'){values.add(value);values.add(value.trim().toLowerCase());}else if(value&&typeof value==='object')for(const [key,child]of Object.entries(value)){if(['requester_id','user_id'].includes(key))values.add(`user:${child}`);visit(child);}};
   parsed.source.records.forEach(record=>visit(record.payload));
-  const matches=await identityMatcher(c.env,context.destination);
-  for(const value of values)if(await matches(value))throw new ApiError(409,'identity_erased','Source includes an erased identity; supply a sanitized export');
-  const historyDigests=JSON.stringify((await c.env.DB.prepare('SELECT digest FROM history_identity_tombstones WHERE workspace_id=?').bind(context.destination).all<{digest:string}>()).results.map(r=>r.digest));
-  const hashes=JSON.stringify([...values].map(value=>sha256(value))), priorPredicate=context.authorization.predicate;
-  context.authorization.predicate=(action,destination)=>{const prior=priorPredicate(action,destination);return {sql:`(${prior.sql}) AND NOT EXISTS(SELECT 1 FROM adoption_tombstones WHERE workspace_id=? AND identity_hash IN (SELECT value FROM json_each(?))) AND NOT EXISTS(SELECT 1 FROM history_identity_tombstones WHERE workspace_id=? AND digest NOT IN (SELECT value FROM json_each(?)))`,params:[...prior.params??[],destination,hashes,destination,historyDigests]};};
+  // Capture before matching so a new tombstone during review forces a retry.
+  const tombstones=(await c.env.DB.prepare(`
+    SELECT 'adoption' AS kind, identity_hash AS digest FROM adoption_tombstones WHERE workspace_id=?
+    UNION ALL SELECT 'history', digest FROM history_identity_tombstones WHERE workspace_id=?
+  `).bind(context.destination,context.destination).all<{kind:string;digest:string}>()).results;
+  if(tombstones.length) {
+    const matches=await identityMatcher(c.env,context.destination);
+    const erased=()=>new ApiError(409,'identity_erased','Source includes an erased identity; supply a sanitized export');
+    for(const value of values)if(await matches(value))throw erased();
+    if(importer.inspectTextForErasure) {
+      let remaining=20_000;
+      for(const record of parsed.source.records) {
+        if(await legacyIdentityContent(record.payload, value => {
+          if(--remaining<0)throw new ApiError(422,'import_erasure_review_limit','Split the export into smaller files for the erased-identity check');
+          return matches(value);
+        }))throw erased();
+      }
+    }
+  }
+  const adoptionDigests=JSON.stringify(tombstones.filter(row=>row.kind==='adoption').map(row=>row.digest));
+  const historyDigests=JSON.stringify(tombstones.filter(row=>row.kind==='history').map(row=>row.digest));
+  const priorPredicate=context.authorization.predicate;
+  context.authorization.predicate=(action,destination)=>{const prior=priorPredicate(action,destination);return {sql:`(${prior.sql}) AND NOT EXISTS(SELECT 1 FROM adoption_tombstones WHERE workspace_id=? AND identity_hash NOT IN (SELECT value FROM json_each(?))) AND NOT EXISTS(SELECT 1 FROM history_identity_tombstones WHERE workspace_id=? AND digest NOT IN (SELECT value FROM json_each(?)))`,params:[...prior.params??[],destination,adoptionDigests,destination,historyDigests]};};
   // Identity review grants record visibility only, never a membership or provider right.
   for (const userId of Object.values(parsed.identities)) requireInput(await c.env.DB.prepare('SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(context.destination,userId).first(), 'Identity mapping must name a current member of this workspace');
   const plan = await planD1Import(parsed.source,importer.map(parsed,context.destination,namespace),context);
+  await importer.validatePlan?.(plan,context);
   return {plan,context};
 }
 const report = (plan:Awaited<ReturnType<typeof planD1Import>>) => ({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,artifacts:plan.source.artifacts.map(({original,...metadata})=>({...metadata,status:original?.status})),records:plan.entries.map(entry=>({sourceId:entry.source.sourceId,targets:entry.effects.map(e=>({kind:e.targetKind,id:e.targetId})),omissions:entry.unmapped,rejection:entry.rejection}))});
@@ -67,14 +95,18 @@ export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:Ti
   app.get(`${base}/:id/history`,async c=>{
     const context=await contextForJob(c,c.req.param('id')); await readD1ImportJob(c.req.param('id'),context);
     const records=(await c.env.DB.prepare('SELECT record_json FROM ik_provenance WHERE job_id=? AND destination=? ORDER BY ordinal,effect_ordinal').bind(c.req.param('id'),context.destination).all<{record_json:string}>()).results.map(row=>JSON.parse(row.record_json));
+    await audit(c,'adoption.saved-ticket.history.read',c.req.param('id'));
     await readD1ImportJob(c.req.param('id'),context); return c.json({records});
   });
   app.get(`${base}/:id/artifacts`,async c=>{const originals=await readD1ImportOriginals(c.req.param('id'),await contextForJob(c,c.req.param('id')));return c.json({artifacts:originals.map(({original,...item})=>({...item,status:original.status}))});});
   app.get(`${base}/:id/artifacts/:ordinal`,async c=>{
-    const originals=await readD1ImportOriginals(c.req.param('id'),await contextForJob(c,c.req.param('id'))),ordinal=Number(c.req.param('ordinal'));
+    const jobId=c.req.param('id'),context=await contextForJob(c,jobId);
+    const originals=await readD1ImportOriginals(jobId,context),ordinal=Number(c.req.param('ordinal'));
     const artifact=Number.isSafeInteger(ordinal)&&ordinal>=0?originals[ordinal]:undefined;
     if(!artifact)throw new ApiError(404,'not_found','Artifact not found');
     if(artifact.original.status!=='retained')throw new ApiError(410,'artifact_unavailable','The original file was not supplied, or was removed when someone’s data was erased');
+    await audit(c,'adoption.saved-ticket.artifact.download',jobId,{ordinal});
+    await readD1ImportJob(jobId,context);
     return new Response(Buffer.from(artifact.original.base64,'base64'),{headers:{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(artifact.name)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
   });
   parent.route('/',app);
