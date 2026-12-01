@@ -28,7 +28,7 @@ import { listProblemProposals, getProblemProposal, decideProblemProposal, proble
 import { newConfigurationItem } from './configuration';
 import { dependencyImpact } from './dependency-impact';
 import { diagnosticFinding, incidentFollowup, newIncident, acknowledgeIncident, linkIncident, updateIncident, assignDiagnostic, incidentCandidates, recordVerifiedRecovery, type RecoveryEvidence } from './incidents';
-import { newChange, editChange, authorizeChange, dispatchChange, verifyChange } from './changes';
+import { newChange, editChange, editChangeDevelopmentLinks, authorizeChange, dispatchChange, verifyChange } from './changes';
 import { supplierObservation,reviewSupplierOutcome,assignAsset, returnAsset, recordCharge, newSupplier, supplierCommitment, supplierHandoff, acceptHandoff, supplierBreaches, newAsset, assetTransition, assetUsage, reclamationDecision, serviceReport } from './economics';
 import { newProblem, knownError, linkPrevention } from './problems';
 import { reconcileNotification, ingestMonitoring, routeOnCall, processDueServices } from './integrations';
@@ -129,6 +129,7 @@ export function registerServiceRoutes(app: Hono<AppEnv>) {
         app.post(`/problems/:id/${path}`, async (c) => { const p = requireRole(c, 'owner', 'operator'); return c.json(await fn(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'problem'), await jsonBody(c))); });
     app.post('/changes', async (c) => c.json(await newChange(c.env.DB, requireRole(c, 'owner', 'operator'), await jsonBody(c)), 201));
     app.patch('/changes/:id', async (c) => { const p = requireRole(c, 'owner', 'operator'); return c.json(await editChange(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'change'), await jsonBody(c))); });
+    app.put('/changes/:id/development-links', async c => c.json(await editChangeDevelopmentLinks(c.env.DB, requireRole(c, 'owner', 'operator'), c.req.param('id'), await jsonBody(c))));
     app.post('/changes/:id/grants', async c => { const p=requireRole(c,'owner','operator'); return c.json(await bindChangeGrants(c.env.DB,p,await getService(c.env.DB,p,c.req.param('id'),'change'),await jsonBody(c))); });
     app.post('/changes/:id/authorize', async (c) => { const p = requireRole(c, 'owner', 'approver'); return c.json(await authorizeChange(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'change'), await jsonBody(c))); });
     app.post('/changes/:id/dispatch', async (c) => { const p = requireRole(c, 'owner', 'operator'); return c.json(await dispatchChange(c.env, p, await getService(c.env.DB, p, c.req.param('id'), 'change'), await jsonBody(c))); });

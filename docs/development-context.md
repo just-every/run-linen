@@ -1,9 +1,16 @@
-# GitHub development context
+# Development context
+
+Owners and operators can open **Edit development links** on a manually created
+change. Paste HTTPS links to a GitHub pull request, deployment or Actions run,
+or to an issue in Jira or Vector. Clear a field to remove its link. Saving links
+preserves the change's implementation approval.
+
+## GitHub events
 
 The owner can bind an existing GitHub issue to a normal ticket, or bind production
 GitHub deployments to an exact preapproved standard-change template. This release
 receives events only. It does not create GitHub issues, send comments, run a
-workflow or grant deployment authority. Jira, Linear and Vector remain unbuilt.
+workflow or grant deployment authority. GitHub is the supported event source.
 The inbound consent policy was approved on 23 October with current-owner consent,
 private issue notes, separate execution authority and inert restore.
 

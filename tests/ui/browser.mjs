@@ -8,6 +8,7 @@ import { lightweightImportJourney } from './lightweight-import-journey.mjs';
 import { applicationJourney, catalogFormJourney, catalogAudienceJourney } from './application-journey.mjs';
 import { catalogQuoteJourney } from './catalog-quote-journey.mjs';
 import { calendarJourney } from './calendar-journey.mjs';
+import { changeDevelopmentLinksJourney } from './change-development-links-journey.mjs';
 import { searchJourney } from './search-journey.mjs';
 import { unsentReplyJourney } from './response-journey.mjs';
 import { problemDetectionJourney } from './problem-detection-journey.mjs';
@@ -597,6 +598,8 @@ try {
   if (group === 'all' || group === 'operations') {
     const started = Date.now();
     console.log('verify progress: starting operations browser group');
+    await journey('changeDevelopmentLinksJourney', () => changeDevelopmentLinksJourney({page,api,base}));
+    checks.push('CHANGE-006 development links save, survive reload, reject invalid URLs and can be cleared');
     await journey('dependencyJourney', () => dependencyJourney({page,api,base,out}));
     await journey('searchJourney', () => searchJourney({page,api,base,out}));
     await journey('calendarJourney', () => calendarJourney({page,api,base,out}));

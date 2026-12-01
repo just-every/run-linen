@@ -5,9 +5,10 @@ import { catalogSnapshot, approvedTemplate, assertCatalogApproval, grantReferenc
 import { currentPrincipal } from '../work/identity';
 import { assertCalendarSchedule, emergencySchedulingActor } from './calendar';
 import { assertReleaseGo } from './releases';
+import { changeDevelopmentLinkFields, changeDevelopmentLinkLabels, changeDevelopmentUrl, type ChangeDevelopmentLink } from './change-development-links';
 import type { Env, Principal } from '../../platform/types';
 import { ApiError, id, now, requiredString } from '../../platform/http';
-import { create, date, getService, list, mutate, strings, type ServiceRecord, dto, type RecordRow } from './store';
+import { create, date, getService, list, mutate, staff, strings, type ServiceRecord, dto, type RecordRow } from './store';
 export interface ChangeInvocation {
     id: string;
     changeId: string;
@@ -91,11 +92,36 @@ function calendarError(error:unknown) {
     if(String(error).includes('calendar_schedule_invalid'))return new ApiError(422,'calendar_schedule_invalid','A valid scheduled window and configuration items are required');
     return error;
 }
-export async function editChange(db: D1Database, p: Principal, r: ServiceRecord, b: Record<string, any>) {
-    p=await currentPrincipal(db,p);
+function assertChangeEditable(r: ServiceRecord) {
     if(r.data.reviewState==='closed')throw new ApiError(409,'change_review_closed','The post-implementation review is closed');
     if ((r.data.invocations || []).some((i: any) => !['verified', 'failed', 'cancelled'].includes(i.state)))
-        throw new ApiError(409, 'in_flight', 'Reconcile active effects before changing implementation');
+        throw new ApiError(409, 'in_flight', 'Reconcile active effects before editing the change');
+}
+export async function editChangeDevelopmentLinks(db: D1Database, p: Principal, changeId: string, b: Record<string, unknown>) {
+    p = await currentPrincipal(db, p);
+    if (!staff(p)) throw new ApiError(403, 'forbidden', 'Service operator required');
+    const r = await getService(db, p, changeId, 'change');
+    assertChangeEditable(r);
+    const { developmentContext, ...data } = r.data;
+    if (developmentContext?.provider === 'github')
+        throw new ApiError(409, 'development_source', 'GitHub reported the links for this deployment');
+    const input = b.links;
+    if (!input || typeof input !== 'object' || Array.isArray(input) ||
+        Object.keys(input).some(field => !Object.hasOwn(changeDevelopmentLinkLabels, field)))
+        throw new ApiError(400, 'development_links', 'Supply an object of development links');
+    const links: Partial<Record<ChangeDevelopmentLink, string>> = {};
+    for (const field of changeDevelopmentLinkFields) {
+        if (!Object.hasOwn(input, field)) continue;
+        const url = changeDevelopmentUrl(field, (input as Record<string, unknown>)[field]);
+        if (!url) throw new ApiError(400, 'development_url', `Enter a valid HTTPS URL for ${changeDevelopmentLinkLabels[field]}.`);
+        links[field] = url;
+    }
+    if (Object.keys(links).length) data.developmentContext = { provider: 'manual', ...links };
+    return mutate(db, p, r, b.revision, data, 'development-links-edited');
+}
+export async function editChange(db: D1Database, p: Principal, r: ServiceRecord, b: Record<string, any>) {
+    p=await currentPrincipal(db,p);
+    assertChangeEditable(r);
     const amended={...r.data,...b,changeType:b.emergency===true?'emergency':b.changeType==='emergency'?'emergency':r.data.changeType==='standard'?'normal':b.emergency===false?'normal':b.changeType||r.data.changeType};
     const validated=await validateChange(db,p,amended);
     if (Object.entries(validated).every(([field,value])=>sameServiceValues(r.data[field],value)))

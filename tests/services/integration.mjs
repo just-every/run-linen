@@ -20,7 +20,7 @@ mf=new Miniflare(convertV4MiniflareOptions({ port: Number(process.env.LINEN_TEST
 const db=await mf.getD1Database('DB')
 await applyMigrations(db)
 const now=new Date().toISOString();await db.prepare("INSERT INTO workspaces VALUES('w','Service integration fixture',?)").bind(now).run()
-for(const user of ['owner','operator']){await db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(user,user+'@fixture.test',user,'fixture',now).run();await db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind('w',user,JSON.stringify([user])).run()}
+for(const user of ['owner','operator','employee']){await db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(user,user+'@fixture.test',user,'fixture',now).run();await db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind('w',user,JSON.stringify([user])).run()}
 await db.prepare("INSERT INTO workspace_settings VALUES('w','{}',1)").run()
 async function call(method,path,body,user='owner',workspace='w',headers={}){const response=await mf.dispatchFetch('http://localhost'+path,{method,headers:{'content-type':'application/json','x-user':user,'x-workspace':workspace,...headers},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()}}
 async function ok(method,path,body,user){const r=await call(method,path,body,user);assert.ok(r.status<300,JSON.stringify(r));return r.body}
@@ -68,6 +68,8 @@ async function developmentChecks() {
  assert.ok(results.every(r=>r.status===200),JSON.stringify(results));assert.equal(results.filter(r=>!r.body.duplicate).length,1);
  const change=await devOk('GET','/changes/'+results[0].body.resultId);
  assert.equal(change.data.changeType,'standard');assert.equal(change.data.state,'preapproved');assert.equal(change.data.developmentContext.pullRequest,'https://github.com/'+bindingBody.repositoryName+'/pull/42');assert.ok(change.data.developmentContext.run.endsWith('/actions/runs/42008'));
+ const reportedLinkEdit=await devCall('PUT',`/changes/${change.id}/development-links`,{revision:change.revision,links:{}});
+ assert.equal(reportedLinkEdit.status,409);assert.equal(reportedLinkEdit.body.error.code,'development_source');
  assert.deepEqual(change.data.authorizations,[]);assert.deepEqual(change.data.invocations,[]);
  const deniedDispatch=await devCall('POST','/changes/'+change.id+'/dispatch',{revision:change.revision,phase:'canary',idempotencyKey:'synthetic-linen-42010'});
  assert.equal(deniedDispatch.status,409);assert.equal(deniedDispatch.body.error.code,'authorization');
@@ -114,6 +116,19 @@ let change=await ok('POST','/changes',{title:'Fix Orders',emergency:true,emergen
 const references=[]
 for(const phase of ['canary','rollout','compensate']){const payload={...(phase==='compensate'?{release:'r1'}:{release:'r2'}),phase,cohorts:['a','b'],implementationRevision:1};const grant=await ok('POST','/grants',{principalId:'operator',beneficiaryId:'sales',action:'deployment.'+phase,actionVersion:1,target:'orders',connectionId:'deploy',validFrom:new Date(Date.now()-60000).toISOString(),validUntil:new Date(Date.now()+3600000).toISOString(),maxUses:10,conditions:{payloadHash:createHash('sha256').update(JSON.stringify(payload)).digest('hex')}});references.push({id:grant.id,version:grant.version,phase})}
 change=await ok('POST',`/changes/${change.id}/authorize`,{revision:change.revision,reason:'Approve exact bounded implementation',grantReferences:references})
+const developmentPath=`/changes/${change.id}/development-links`;
+const linkEdit={revision:change.revision,links:{jiraIssue:'https://jira.fixture.test/browse/ORD-42'}};
+assert.equal((await call('PUT',developmentPath,linkEdit,'owner','development')).status,404,'An owner in another workspace cannot edit change links');
+assert.equal((await call('GET',`/changes/${change.id}`,undefined,'owner','development')).status,404,'An owner in another workspace cannot read the change');
+assert.equal((await call('PUT',developmentPath,linkEdit,'employee')).status,403,'Change links require a service operator');
+const linkedChange=await ok('PUT',developmentPath,linkEdit,'operator');
+const {developmentContext,...implementationData}=linkedChange.data;
+assert.deepEqual(developmentContext,{provider:'manual',...linkEdit.links});
+assert.deepEqual(implementationData,change.data,'Updating links preserves the approved implementation and scoped grants');
+assert.equal(linkedChange.revision,change.revision+1);
+const staleLinkEdit=await call('PUT',developmentPath,{...linkEdit,links:{}},'operator');
+assert.equal(staleLinkEdit.status,409);assert.equal(staleLinkEdit.body.error.code,'revision_conflict');
+change=linkedChange;
 const ordinary=await ok('POST','/changes',{title:'Ordinary Orders release',risk:'Bounded',impact:'Sales',services:[service.id],window:change.data.window,cohorts:['a','b'],canaryCohorts:['a','b'],implementation,compensation:{...implementation,payload:{release:'r1'}}});
 const frozenBody={title:'Orders release freeze',kind:'freeze',window:change.data.window,services:[service.id],active:true};
 const freeze=await ok('POST','/change-windows',frozenBody);

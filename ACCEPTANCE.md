@@ -8,10 +8,10 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 38 | 111 | 29 | 178 |
+| Core | 39 | 110 | 29 | 178 |
 | Agent surface | 0 | 13 | 8 | 21 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 38 | 124 | 37 | 199 |
+| Full target | 39 | 123 | 37 | 199 |
 
 Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0cfc` (21 October 2026). Field proof register: 8 rows; 0 passed, 0 failed, 8 not run.
 
@@ -2048,7 +2048,7 @@ Core · target · **partial** · From CHANGE-005
 
 #### CHANGE-006 — Development-tool context
 
-Core · target · **partial**
+Core · target · **done**
 
 **Requirement.** Changes link to GitHub pull requests and deployments, GitHub Actions runs, and Jira or Vector issues. A deployment raising a standard change automatically is CHANGE-008.
 
@@ -2058,8 +2058,8 @@ Core · target · **partial**
 3. A change links to a GitHub Actions run, and the link reads back on the change.
 4. A change links to a Jira or Vector issue, and the link reads back on the change.
 
-**Evidence.** `src/features/intelligence/engineering.ts`
-**Gap.** No GitHub pull request, GitHub deployment, GitHub Actions run, Jira or Vector issue links on changes.
+**Evidence.** `tests/ui/change-development-links-journey.mjs` via `tests/ui/browser.mjs` (points 1–4, saves and reloads all five link fields on a manual change, refuses invalid URLs and clears a link); `tests/services/integration.mjs` (scoped edits, revision conflicts, preservation of implementation approval and GitHub-reported links).
+**Gap.** None.
 
 #### CHANGE-007 — Release management
 

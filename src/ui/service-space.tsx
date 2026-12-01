@@ -29,6 +29,40 @@ import type { DomainRecord } from "./decisions";
 import { ServiceActions, NewDecision } from "./service-actions";
 import { RelatedRequests, hasRelatedRequests } from "./related-requests";
 import { useQueue } from "./queue";
+import { changeDevelopmentLinkFields, changeDevelopmentLinkLabels, changeDevelopmentUrl } from "../features/services/change-development-links";
+
+function ChangeDevelopmentContext({ record, canEdit, refresh }: { record: DomainRecord; canEdit: boolean; refresh: () => void }) {
+  const context = record.data.developmentContext;
+  const reportedByGitHub = context?.provider === "github";
+  const canManageLinks = canEdit && !reportedByGitHub && record.data.reviewState !== "closed";
+  const links = changeDevelopmentLinkFields.flatMap(field => {
+    const url = changeDevelopmentUrl(field, context?.[field]);
+    return url ? [{ field, url }] : [];
+  });
+  if (!links.length && !reportedByGitHub && !canManageLinks) return null;
+  return (
+    <section aria-label="Development context">
+      <h3>Development context</h3>
+      {links.length > 0 && <ul>{links.map(({ field, url }) => (
+        <li key={field}><a href={url} rel="noreferrer">{changeDevelopmentLinkLabels[field]}</a></li>
+      ))}</ul>}
+      {reportedByGitHub && <p>Deployment reported by GitHub. Execution and recovery still require their own evidence.</p>}
+      {canManageLinks && (
+        <ActionForm
+          title="Edit development links"
+          path={`/changes/${record.id}/development-links`}
+          method="PUT"
+          submit="Save development links"
+          explanation="Paste HTTPS links. Clear a field to remove its link."
+          fields={changeDevelopmentLinkFields.map(field => ({ name: field, label: changeDevelopmentLinkLabels[field], value: context?.[field] }))}
+          transform={values => ({ revision: record.revision, links: values })}
+          onSaved={refresh}
+        />
+      )}
+    </section>
+  );
+}
+
 const labels: Record<string, [string, string]> = {
   services: ["Service ownership", "Keep the work behind the service in view."],
   incidents: ["Incidents", "Shared interruptions: recovery, person by person."],
@@ -309,13 +343,7 @@ export function ServiceSpace({
                       ["Canary cohorts", d.canaryCohorts?.join(", ")],
                     ]}
                   />
-                  {d.developmentContext?.provider === 'github' && <section aria-label="Development context"><h3>Development context</h3><ul>
-                    {(['pullRequest','run','deployment'] as const).map(key => {
-                      const url = d.developmentContext[key];
-                      return typeof url === 'string' && /^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+\/(?:pull|actions\/runs|deployments)\/[1-9][0-9]*$/.test(url)
-                        ? <li key={key}><a href={url} rel="noreferrer">{({pullRequest:'GitHub pull request',run:'GitHub Actions run',deployment:'GitHub deployment'})[key]}</a></li> : null;
-                    })}
-                  </ul><p>Deployment reported by GitHub. Execution and recovery still require their own evidence.</p></section>}
+                  <ChangeDevelopmentContext key={record.id} record={record} canEdit={canEdit} refresh={detail.refresh} />
                   {['implementationPlan','testPlan','backoutPlan'].filter(name=>d[name]).map((name,i)=><section key={name}><h3>{({implementationPlan:'Implementation plan',testPlan:'Test plan',backoutPlan:'Backout plan'} as Record<string,string>)[name]}</h3><p>{text(d[name])}</p></section>)}
                   <Notice>
                     Source edits invalidate affected decisions. A submission,
