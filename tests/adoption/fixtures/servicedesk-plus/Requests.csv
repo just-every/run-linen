@@ -1,0 +1,15 @@
+ID,Subject,Requester Name,Technician,Group,Status,Created Time,Last Updated Time,Description,Request Type,Priority
+5101,"VPN says ""denied"", then reconnects",María Núñez,Samir Patel,Network,Resolved,"Nov 2, 2026 12:05 AM","Nov 2, 2026 12:15 PM","I can connect from home, but the client says ""denied"" after sleep.
+Reproduced on Wi-Fi and Ethernet.",Incident,High
+IT-5102,Provision access to finance share,Renée Dubois,,Access,On Hold,"Nov 2, 2026 08:30 AM",,"New starter in accounts payable.",Service Request,Normal
+5103,Replace damaged USB-C dock,李晨,Priya Nair,Hardware,Open,"Nov 2, 2026 09:00 AM","Nov 2, 2026 09:15 AM",,Service Request,Normal
+5104,Guest Wi-Fi drops at café,Zoë Wallace,Samir Patel,Network,Closed,"Nov 3, 2026 11:48 AM","Nov 4, 2026 01:35 PM","Tested in Montréal, near reception.",Incident,Low
+5105,Update conference room roster,,Jay O'Neill,Collaboration,Open,"Nov 4, 2026 10:30 AM",,"Rooms A, C and D need new calendars.",,Low
+5106,Reset mobile authenticator,Lina Mårtensson,,Access,Awaiting User,"Nov 4, 2026 02:12 PM","Nov 4, 2026 02:25 PM",Replacement phone is enrolled.,Service Request,Normal
+5107,Quarter-end shared mailbox full,Amara Diallo,Jay O'Neill,Collaboration,Resolved,"Nov 5, 2026 09:42 AM","Nov 5, 2026 11:04 AM",Inbound messages are bouncing.,Incident,High
+5108,Barcode scanner loses pairing,Taylor Brooks,Priya Nair,Hardware,Open,"Nov 6, 2026 07:09 AM",,Scanner at the west dispatch desk.,Incident,Normal
+5109,"New laptop, Québec office",Émile Bouchard,,Hardware,In Progress,"Nov 6, 2026 04:16 PM","Nov 9, 2026 10:41 AM",Shipping address supplied separately.,Service Request,Normal
+5110,Turn on captions by default,Ana Silva,Jay O'Neill,Collaboration,Closed,"Nov 9, 2026 09:12 AM","Nov 9, 2026 09:59 AM",For the weekly training stream.,Service Request,Low
+5111,Printer shows error E41,Jordan Reed,Priya Nair,Hardware,Resolved,"Nov 9, 2026 12:00 PM","Nov 9, 2026 04:07 PM","Replaced tray ""B"".",Incident,Normal
+5112,Data warehouse read-only access,Kai Thompson,,Access,Awaiting Approval,"Nov 10, 2026 10:53 AM",,"Scope is the North America reporting view.",Access Request,Normal
+IT-5102,Provision access to finance share,Renée Dubois,,Access,On Hold,"Nov 2, 2026 08:30 AM",,"New starter in accounts payable.",Service Request,Normal

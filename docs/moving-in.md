@@ -44,6 +44,36 @@ If you have saved Freshservice exports instead of an API key, Linen can import t
 conversations from those files through its owner-only API. The formats, limits and steps are in
 [Freshservice saved files](/docs/freshservice-saved-files).
 
+## ManageEngine ServiceDesk Plus Cloud
+
+In ServiceDesk Plus Cloud, set your export preferences to English and UTC. Open
+**Requests**, select up to 100 records, and download a CSV through **Data Export**.
+Include **ID**, **Subject**, **Status** and **Created Time**. Linen also accepts
+**Request ID** and **Created Date**, and reads **Requester Name**, **Description**,
+**Request Type** and **Last Updated Time** when present. Use the English date
+display shown in the vendor guide, for example `Nov 10, 2016 11:44 AM`.
+For a larger desk, export batches or split the CSV with a CSV-aware tool that
+preserves headers and quoted multiline descriptions. Each UTF-8 file can be up
+to 1 MiB. [ManageEngine Requests export instructions](https://www.manageengine.com/products/service-desk/cloud/whats-new.html#:~:text=List%20View%20Data%20Export)
+
+1. Sign in to Linen as a workspace owner. Use your session cookie and the
+   `X-Linen-CSRF` header from `GET /api/v1/session` for the following POSTs.
+2. POST to `/api/v1/adoption/servicedesk-plus-imports/dry-run` with
+   `{"input":{"account":"your-desk","timezone":"UTC","files":[{"name":"Requests.csv","format":"tickets-csv","base64":"…"}]}}`.
+   Use the file's original bytes encoded as base64 and keep the same
+   lowercase account slug for every batch from this desk.
+3. Review the counts and omissions. POST to
+   `/api/v1/adoption/servicedesk-plus-imports` with the same `input`, the
+   returned fingerprint as `reviewedFingerprint`, a unique `operationKey` for
+   this batch, and `acceptOmissions: true`. POST to `/api/v1/adoption/servicedesk-plus-imports/:id/resume`
+   with the returned job ID in place of `:id` until its state is `completed`.
+
+Tickets arrive paused and restricted with their source ID and status. A blank
+update time uses the creation time. Identical duplicate rows are reported and
+collapsed, and conflicting copies of the same ID require reconciliation.
+The exact CSV stays available to the importing owner. Export conversations
+and attachments separately for your records.
+
 ## Before you switch off Freshservice
 
 Keep your original Freshservice exports and a Linen backup ([Back up and

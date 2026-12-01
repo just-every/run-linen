@@ -6,6 +6,7 @@ import { registerSnipeitImportRoutes } from '../snipeit-import';
 import { registerPeopleCsvImportRoutes } from './people';
 import { parseTicketCsv } from './tickets';
 import { parseZendesk,type ZendeskInput } from './zendesk';
+import { registerServiceDeskPlusImportRoutes } from './servicedesk-plus';
 export function registerLightweightImportRoutes(parent:Hono<AppEnv>) {
   registerSavedTicketImportRoutes(parent,{base:'/adoption/csv-imports/tickets',namespacePrefix:'csv',mappingVersion:'linen-csv-tickets-v1',parse:parseTicketCsv,
     map:(parsed,destination,namespace)=>mapping(parsed,destination,namespace,'csv','linen-csv-tickets-v1')});
@@ -19,4 +20,5 @@ export function registerLightweightImportRoutes(parent:Hono<AppEnv>) {
     }});
   registerPeopleCsvImportRoutes(parent);
   registerSnipeitImportRoutes(parent,'csv');
+  registerServiceDeskPlusImportRoutes(parent);
 }
