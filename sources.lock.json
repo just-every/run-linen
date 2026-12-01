@@ -668,7 +668,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "c05a429f971aa1ae80547c5f573cd2ff8fe023372bc4b9b892c27c1d5f23ad42",
+      "sha256": "24a0189667cf41d5ecf5c6151dd0b3cdc8ce4c58c309f397cc4aabfa29ab144d",
       "executable": false
     },
     "docs/ci-shards.md": {
@@ -736,7 +736,7 @@
       "executable": false
     },
     "docs/people.md": {
-      "sha256": "82b40b6f26c11f6e947e57ab7011e01a55e91b444da80fa0f1f1a86ce8d21068",
+      "sha256": "d399373b8ea9f4b6035b9e0c84d6df99958043c5f76f69a2097abf2fba92476b",
       "executable": false
     },
     "docs/site.json": {

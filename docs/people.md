@@ -48,6 +48,21 @@ attachments, administrative actions or report exports.
 After an installation restore, review and reactivate the role, then grant it
 again. See [Back up and restore](/docs/backup-and-restore).
 
+## Check a restored member locally
+
+A restored member's old password verifier is gone. In an ordinary installation,
+they use a fresh link from the configured sign-in channel. An owner rehearsing
+a restore on loopback can switch to an existing member in a separate browser
+profile.
+
+1. Start `rer dev` and open its private owner entry link in a separate browser
+   profile. Keep your main owner profile open for recovery checks.
+2. In the separate profile, open `/api/v1/members` on the local Linen origin and
+   find the existing member's `id` by email.
+3. In that same profile, visit `/auth/dev/enter?as=MEMBER_ID` on the local origin,
+   substituting the member ID. Confirm the account name before checking the
+   member's access. Close the profile when the drill is complete.
+
 ## Operations and recovery
 
 **Operations & recovery** in the profile menu shows everything Linen has started, its state and

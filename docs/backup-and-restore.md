@@ -70,12 +70,11 @@ installation, for example `'alex@example.com'`. Keep the quotes, not the angle b
 - **Sign in again.** Sessions are not part of a backup. Open the link from `rer dev`, or use
   `rer outbox` (see [Get started](/docs/getting-started#sign-in-later)).
 - **Review membership.** Restored members need a fresh sign-in. Use a new email
-  link through the configured sign-in channel. In a local drill, `rer dev
-  --as member@example.test` opens a separate development session for that
-  existing member. In **People & permissions**, review the member's base roles
-  and staff access. Edit each needed **Custom role** and make it active, then
-  explicitly grant it again. Verify access and denial from the member's separate
-  session.
+  link through the configured sign-in channel. In **People & permissions**,
+  review base roles and staff access. Edit each needed **Custom role** and
+  make it active, then explicitly grant it again. Verify access and denial
+  from the member's separate session. For a local drill, use the
+  [local member session steps](/docs/people#check-a-restored-member-locally).
 - **Re-enter connections.** Stored credentials are not part of a backup; open **Connections &
   setup** and enter each one again.
 - **Release held work.** Anything that was in flight when you exported is restored as held. In
