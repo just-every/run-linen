@@ -2,6 +2,7 @@ import {platformPrivacyChecks} from './platform-privacy-cases.mjs';
 import {auditLogChecks} from './audit-log-cases.mjs';
 import { coexistenceRouteChecks } from './coexistence-route-cases.mjs';
 import { historyArchiveChecks } from './history-cases.mjs';
+import { recoveryArchiveChecks } from './recovery-cases.mjs';
 import { attachArchiveApplications, checkArchiveApplications, archivedQuote } from './application-cases.mjs';
 import { attachArchiveTemplates, checkArchiveTemplates } from './template-cases.mjs';
 import { attachArchiveCalendar, checkArchiveCalendar, checkCalendarHistoricalErasure } from './calendar-cases.mjs';
@@ -65,6 +66,7 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  const historyTenant=await ok('/fixtures/tenant','POST',{},source);
  const historyOwner=await auth(await request('/login','POST',{email:historyTenant.email,password:'destination secure password'}));
  await historyArchiveChecks(ok,request,auth,historyOwner);
+ await recoveryArchiveChecks(ok,request,auth,source);
  await historicErasureChecks(source);
  await platformPrivacyChecks({ok,request,auth,owner:source,database:harness.database,restart:async()=>{await stop();await start();}});
  const auditTenant=await ok('/fixtures/tenant','POST',{},source);

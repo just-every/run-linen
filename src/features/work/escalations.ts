@@ -4,6 +4,7 @@ import { currentWorkPrincipal } from "./identity";
 import { getWork, permit, transitionWork, type WorkContext, type WorkRecord } from "./core";
 import { slaFor } from "./sla-policies";
 import { closeResolution } from "./desk-fields";
+import { currentRecovery } from "./recovery";
 import { slaDue, type SlaTargetState } from "./sla-clock";
 import type { BusinessCalendar } from "./calendar";
 
@@ -118,6 +119,10 @@ async function escalate(ctx: WorkContext, work: WorkRecord, levels: Level[], sla
 }
 
 async function remindRequester(ctx: WorkContext, work: WorkRecord, rule: { remind_business_days: number; resolve_business_days: number }, calendar: BusinessCalendar | null, messages: { author_id: string; visibility: string; source_key: string; created_at: string }[], at: string) {
+  if (currentRecovery(work)?.state === 'pending') {
+    await stop(ctx, work.id, 'requester_reminder', 'waiting for employee recovery confirmation', at);
+    return;
+  }
   const pause = await ctx.env.DB.prepare("SELECT id,waiting_on,paused_at FROM work_sla_pauses WHERE workspace_id=? AND work_id=? AND resumed_at IS NULL ORDER BY paused_at DESC LIMIT 1")
     .bind(ctx.principal.workspaceId, work.id).first<{ id: string; waiting_on: string | null; paused_at: string }>();
   if (work.state !== "paused" || pause?.waiting_on !== "requester") { await stop(ctx, work.id, "requester_reminder", "no longer awaiting the requester", at); return; }

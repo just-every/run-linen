@@ -380,6 +380,13 @@ export async function escalationChecks(workspaceApi, db) {
   testAt = '2026-02-02T09:00:00.000Z';
   let quiet = await ticket('quiet', 'P3', 'medium');
   quiet = await pauseFor(quiet, 'quiet');
+  const recoveryTicket = await ticket('recovery-check', 'P3', 'medium');
+  const pendingRecovery = check(await api(`/work/${recoveryTicket.id}/recovery`, {
+    action: 'ask', revision: recoveryTicket.revision, resolutionCode: 'Solved (permanent fix)',
+  }));
+  const recoveryClock = check(await api(`/work/${recoveryTicket.id}/sla`));
+  assert.equal(recoveryClock.pauses.at(-1).waiting_on, 'requester');
+  await pausedAt(recoveryTicket.id, '2026-02-02T09:00:00.000Z');
   testAt = '2026-02-05T09:00:00.000Z';
   check(await tick());
   let reminders = (await followups(quiet.id)).filter(r => r.kind === 'requester_reminder');
@@ -389,6 +396,11 @@ export async function escalationChecks(workspaceApi, db) {
   assert.equal(check(await api(`/work/${quiet.id}`)).work.state, 'paused');
   testAt = '2026-02-07T09:00:00.000Z';
   check(await tick());
+  const waitingForRecovery = check(await api(`/work/${recoveryTicket.id}`));
+  assert.equal(waitingForRecovery.work.revision, pendingRecovery.revision);
+  assert.equal(waitingForRecovery.work.state, 'paused');
+  assert.equal(waitingForRecovery.recovery.state, 'pending');
+  assert.deepEqual((await followups(recoveryTicket.id)).filter(row => row.kind === 'requester_reminder'), []);
   const closed = check(await api(`/work/${quiet.id}`, undefined, employee));
   assert.equal(closed.work.state, 'closed', 'DESK-005 the ticket resolves after 5 business days without a reply');
   assert.ok(closed.messages.some(m => m.visibility === 'public' && m.body.startsWith('Closed: Resolved without a reply: no reply arrived within 5 business days')), 'DESK-005 the resolution is disclosed to the requester');

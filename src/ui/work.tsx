@@ -55,6 +55,7 @@ export interface Conversation {
     canAsk: boolean;
     canConfirm: boolean;
     canReport: boolean;
+    machineCheckConfigured: boolean;
     codes: string[];
   };
   pendingPerson?: PendingPerson | null;

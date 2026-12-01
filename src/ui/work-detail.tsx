@@ -204,7 +204,8 @@ function RecoveryConfirmation({ work, recovery, onChanged }: {
   return (
     <section aria-label="Recovery confirmation">
       {recovery.state === 'pending' && (
-        <Notice>{recovery.canConfirm ? 'Can you work again?' : 'Waiting for the affected employee to confirm recovery.'}</Notice>
+        <Notice>{recovery.machineCheckConfigured ? 'The service team has a machine check for recovery.'
+          : recovery.canConfirm ? 'Can you work again?' : 'Waiting for the affected employee to confirm recovery.'}</Notice>
       )}
       {recovery.state === 'employee_confirmed' && <Notice tone="ok">Employee confirmed recovery.</Notice>}
       {recovery.state === 'still_broken' && <Notice>Employee reported the issue is still broken. This request is back in the queue.</Notice>}

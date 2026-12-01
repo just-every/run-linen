@@ -13,7 +13,7 @@ import { closeResolution, pauseStatus } from "./desk-fields";
 import { participantView } from "./relationships";
 import { sharedListClause, sharedReplyAllowed, sharedView } from "./sharing";
 import { currentPrincipal, currentWorkPrincipal } from "./identity";
-import { prepareRecovery, recoveryView, type RecoveryAction } from "./recovery";
+import { currentRecovery, prepareRecovery, recoveryView, type RecoveryAction } from "./recovery";
 import { assertCloseable } from "./catalog-tasks";
 import { quotesForRequest } from "./catalog-quotes";
 import { groupMember } from "./desk-groups";
@@ -454,6 +454,7 @@ export async function transitionWork(
   if (recovery) {
     command = recovery.command;
     reason = recovery.reason;
+    if (recoveryAction === 'ask') waitingOn = 'requester';
     desk = { resolutionCode: recovery.resolutionCode };
   }
   // DESK-010: a named status is a pause that waits on whom the status names.
@@ -501,10 +502,11 @@ export async function transitionWork(
   const resolution = command === "close" ? await closeResolution(ctx, work, desk.resolutionCode, reason, t) : null;
   const priorPause=await ctx.env.DB.prepare('SELECT waiting_on,status_id FROM work_sla_pauses WHERE workspace_id=? AND work_id=? AND resumed_at IS NULL ORDER BY paused_at DESC LIMIT 1').bind(ctx.principal.workspaceId,workId).first<{waiting_on:string|null;status_id:string|null}>();
   const priorResolution=await ctx.env.DB.prepare('SELECT code,close_notes FROM work_resolutions WHERE workspace_id=? AND work_id=?').bind(ctx.principal.workspaceId,workId).first<{code:string|null;close_notes:string|null}>();
-  const keepRecoveryPause = command === 'assign' && work.state === 'paused' && Boolean(work.recovery_json);
+  const previousRecovery = currentRecovery(work);
+  const keepRecoveryPause = command === 'assign' && previousRecovery?.state === 'pending';
   const pausedAt = keepRecoveryPause ? work.paused_at : state === 'paused' ? t : null;
   const pausedMs = work.paused_at && !keepRecoveryPause ? Math.max(0, Date.parse(t) - Date.parse(work.paused_at)) : 0;
-  const closedAt = command === 'assign' && work.recovery_json ? work.closed_at ?? null : state === 'closed' ? t : null;
+  const closedAt = command === 'assign' && previousRecovery?.state === 'employee_confirmed' ? work.closed_at ?? null : state === 'closed' ? t : null;
   const commitment=work.paused_at&&!keepRecoveryPause?await pauseCommitmentStatement(ctx,workId,work.paused_at,t):null;
   const cancelledTasks=command==='cancel'?(await ctx.env.DB.prepare("SELECT * FROM work_obligations WHERE workspace_id=? AND work_id=? AND kind IN ('access.grant','device.deliver','identity.create','task.manual') AND state NOT IN ('verified','done','waived')").bind(ctx.principal.workspaceId,workId).all<any>()).results:[];
   const transitionStatements = [ctx.env.DB.prepare(

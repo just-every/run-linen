@@ -45,13 +45,26 @@ export function recoveryAction(value: unknown): RecoveryAction {
   throw new ApiError(422, 'recovery_action', 'Choose a recovery action');
 }
 
-function currentRecovery(work: WorkRecord): Recovery | null {
-  if (!work.recovery_json) return null;
-  const recovery = JSON.parse(work.recovery_json) as Recovery | null;
+export function currentRecovery(work: WorkRecord): Recovery | null {
+  const recovery = parseRecovery(work.recovery_json);
   if (!recovery || recovery.employeeId !== work.beneficiary_id || work.merged_into) return null;
   if (recovery.state === 'pending' && work.state === 'paused' && recovery.at === work.paused_at) return recovery;
   if (recovery.state === 'employee_confirmed' && work.state === 'closed' && recovery.at === work.closed_at) return recovery;
   if (recovery.state === 'still_broken' && work.state === 'open') return recovery;
+  return null;
+}
+
+export function parseRecovery(value: unknown): Recovery | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const row = JSON.parse(value) as Partial<Recovery> | null;
+    if (row && (row.state === 'pending' || row.state === 'employee_confirmed' || row.state === 'still_broken') &&
+        typeof row.employeeId === 'string' && row.employeeId && typeof row.at === 'string' &&
+        Number.isFinite(Date.parse(row.at)) &&
+        (row.resolutionCode === undefined || typeof row.resolutionCode === 'string')) return row as Recovery;
+  } catch {
+    return null;
+  }
   return null;
 }
 
@@ -65,15 +78,17 @@ async function recoveryFacts(ctx: WorkContext, work: WorkRecord) {
 export async function recoveryView(ctx: WorkContext, work: WorkRecord) {
   const current = currentRecovery(work);
   const isEmployee = ctx.principal.userId === work.beneficiary_id && workReadable({ ...ctx.principal, departmentRoles: [] }, work);
-  const canReport = isEmployee && !work.merged_into && (current?.state === 'pending' || work.state === 'closed');
-  let canAsk = false;
+  const pending = current?.state === 'pending';
+  const eligibleToAsk = work.state === 'open' && !work.merged_into && workTransitionAllowed(ctx.principal, work, 'pause');
+  const eligibleToReport = isEmployee && !work.merged_into && (pending || work.state === 'closed');
+  const facts = eligibleToAsk || eligibleToReport || pending ? await recoveryFacts(ctx, work) : null;
+  const canAsk = eligibleToAsk && Boolean(facts?.employee_can_read && !facts.machine_check);
+  const canReport = eligibleToReport && Boolean(facts?.employee_can_read);
+  const machineCheckConfigured = pending && Boolean(facts?.machine_check);
   let codes: string[] = [];
-  if (work.state === 'open' && !work.merged_into && workTransitionAllowed(ctx.principal, work, 'pause')) {
-    const facts = await recoveryFacts(ctx, work);
-    canAsk = Boolean(facts?.employee_can_read && !facts.machine_check);
-    if (canAsk && work.kind === 'incident') codes = (await resolutionCodes(ctx)).codes;
-  }
-  return { state: current?.state ?? null, canAsk, canConfirm: canReport && current?.state === 'pending', canReport, codes };
+  if (canAsk && work.kind === 'incident') codes = (await resolutionCodes(ctx)).codes;
+  return { state: current?.state ?? null, canAsk, canConfirm: canReport && pending && !machineCheckConfigured,
+    canReport, machineCheckConfigured, codes };
 }
 
 export async function prepareRecovery(ctx: WorkContext, work: WorkRecord, action: RecoveryAction, at: string, code: unknown) {
@@ -104,14 +119,14 @@ export async function prepareRecovery(ctx: WorkContext, work: WorkRecord, action
     // Validate the team's close fields and code before asking the employee to act.
     await closeResolution(ctx, work, code, reason, at);
   }
-  const row: Recovery = { state, employeeId: work.beneficiary_id, at,
-    ...(action === 'ask' && typeof code === 'string' && code.trim() ? { resolutionCode: code.trim() } : {}) };
+  const resolutionCode = action === 'ask' ? (typeof code === 'string' ? code.trim() || undefined : undefined) : current?.resolutionCode;
+  const row: Recovery = { state, employeeId: work.beneficiary_id, at, resolutionCode };
 
   const db = ctx.env.DB, guard = id(), w = ctx.principal.workspaceId;
   const fence = db.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN EXISTS(
     SELECT 1 FROM work_records w WHERE w.workspace_id=? AND w.id=? AND w.beneficiary_id=?
     AND ${employeeCanRead} ${action === 'still_broken' ? '' : `AND NOT ${machineCheck}`}
     ) THEN 1 ELSE 0 END)`).bind(guard, w, work.id, work.beneficiary_id);
-  return { command, reason, row, previous: current?.state ?? null, resolutionCode: action === 'works' ? current?.resolutionCode : undefined,
+  return { command, reason, row, previous: current?.state ?? null, resolutionCode: action === 'works' ? resolutionCode : undefined,
     guards: [fence, db.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard)] };
 }

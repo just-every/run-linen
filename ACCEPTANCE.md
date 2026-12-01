@@ -2871,7 +2871,7 @@ Core · push-further · **partial** · Rules D-7
 3. A printer fix with no signal asks the employee.
 4. A later failed sign-in reopens.
 
-**Evidence.** `src/features/execution/verification.ts`, `tests/ui/connected-request.mjs`. `tests/ui/recovery-browser.mjs` exercises the Work prompt for a printer fix without a machine check, confirmation by the affected employee, reopening from a negative reply, refusal of other readers and precedence of a configured verifier.
+**Evidence.** `src/features/execution/verification.ts`, `tests/ui/connected-request.mjs`. `tests/ui/recovery-browser.mjs` exercises the Work prompt for a printer fix, confirmation by the affected employee, reopening from a negative reply, refusal of other readers and precedence of a verifier configured before or after the prompt. `tests/work/sla-policy-cases.mjs` checks the requester-wait clock and that silence leaves recovery pending. `tests/adoption/recovery-cases.mjs` covers native round-trip, workspace isolation and erasure.
 **Gap.** Sign-in, device-compliance and installed-app signals and reopening from a later failed machine check remain unproven.
 
 #### AGENT-004 — Investigate multi-system failures

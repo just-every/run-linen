@@ -8,6 +8,7 @@ import { check, owner, statement, getRun, sha, encode, identityHash, type Adopti
 import { supported, historyOnly, MAX_CHUNK, type Manifest, type Chunk } from './schema';
 import { restoreAdoptionRecord as restoreServices } from '../services/adoption';
 import { restoreExecutionRecord } from '../execution/restore';
+import { parseRecovery } from '../work/recovery';
 import { restoreAdoptionRecord as restoreIntelligence, restoreTables as intelligenceRestoreTables } from '../intelligence/restore';
 import {preflightImportedTombstone,reconcileImportedTombstones,importedTombstoneDigest} from './import-erasure';
 import {queueDelete} from './core';
@@ -165,6 +166,8 @@ async function reasonFor(ctx: AdoptionContext, r: NativeRecord) {
         return 'unknown_state';
     if (r.table === 'work_records' && !['open', 'paused', 'closed', 'cancelled'].includes(String(r.row.state)))
         return 'unknown_state';
+    if (r.table === 'work_records' && r.row.recovery_json != null && !parseRecovery(r.row.recovery_json))
+        return 'invalid_recovery';
     return null;
 }
 export async function dryRun(ctx: AdoptionContext, runId: string) {

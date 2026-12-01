@@ -16,7 +16,7 @@ export const servicenowErasurePort: ErasurePort = {name:'servicenow-import',asyn
   const linkedArtifacts=(record:{payload:unknown}):string[]=>{if(!mentions(record.payload))return [];const hashes=(record.payload as {sourceArtifacts?:unknown}).sourceArtifacts;if(!Array.isArray(hashes)||!hashes.every(h=>typeof h==='string'))throw new Error('SOURCE_ARTIFACT_RELATION_MISSING');return hashes;};
   const source=(record:{payload:unknown})=>{const hashes=linkedArtifacts(record);if(hashes.some(hash=>!affectedOriginals.has(hash)))throw new Error('SOURCE_ARTIFACT_CLOSURE_CHANGED');return mentions(record.payload);};
   const native:D1Sql[]=items.flatMap(({work_id})=>[
-    {sql:"UPDATE work_records SET title='[erased]',context_json='{}',requester_id='[erased]',beneficiary_id='[erased]',revision=revision+1 WHERE workspace_id=? AND id=?",params:[w,work_id]},
+    {sql:"UPDATE work_records SET title='[erased]',context_json='{}',recovery_json=NULL,requester_id='[erased]',beneficiary_id='[erased]',revision=revision+1 WHERE workspace_id=? AND id=?",params:[w,work_id]},
     {sql:"UPDATE work_messages SET body='[erased]',author_id='[erased]' WHERE workspace_id=? AND work_id=?",params:[w,work_id]},
     {sql:'DELETE FROM servicenow_import_items WHERE workspace_id=? AND work_id=?',params:[w,work_id]},
   ]);
