@@ -72,16 +72,13 @@ export async function lightweightImportChecks({ok,request,login,owner,steward,sn
 
   // Preserve the owner role while revoking this session after middleware has
   // authenticated it: an already-open import still cannot write from that session.
-  const rr=await ok(peopleBase+'/dry-run','POST',peopleBody,owner),bodyBytes=Buffer.from(JSON.stringify({...peopleBody,reviewedFingerprint:rr.fingerprint,acceptOmissions:true}));
-  const readId=crypto.randomUUID();let controller;
-  const pending=h.fetch('http://localhost/api/v1'+peopleBase,{method:'POST',headers:{Origin:'http://localhost','Content-Type':'application/json',...owner,'X-Test-Body-Read':readId},body:new ReadableStream({start(c){controller=c;c.enqueue(bodyBytes.subarray(0,1));}}),duplex:'half'});
+  const rr=await ok(peopleBase+'/dry-run','POST',peopleBody,owner);
   let revokedSnapshot;
-  try {
-    assert.equal((await h.fetch('http://localhost/__test/body-read/'+readId,{signal:AbortSignal.timeout(10000)})).status,204);
+  const revoked=await h.whileReading(peopleBase,{...peopleBody,reviewedFingerprint:rr.fingerprint,acceptOmissions:true},owner,async()=>{
     const ownerId=(await ok('/session','GET',undefined,owner)).principal.userId;
     await ok('/members/'+ownerId,'PATCH',{roles:['owner','auditor'],active:true},steward);revokedSnapshot=await snapshot();
-  }finally{controller.enqueue(bodyBytes.subarray(1));controller.close();}
-  const revoked=await pending;assert.equal(revoked.status,409,await revoked.clone().text());assert.equal(await snapshot(),revokedSnapshot,'A revoked streamed people import writes nothing');
+  });
+  assert.equal(revoked.status,409,await revoked.clone().text());assert.equal(await snapshot(),revokedSnapshot,'A revoked streamed people import writes nothing');
   owner=await login('owner@example.test','fixture owner password');
   const beforePeopleStorage=await persistentState();
   const beforePeople=await snapshot(),pr=await ok(peopleBase+'/dry-run','POST',peopleBody,owner,200,{'X-Test-Read-Only':'1'});assert.equal(await snapshot(),beforePeople);

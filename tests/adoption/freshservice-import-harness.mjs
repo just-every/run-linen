@@ -30,10 +30,24 @@ print(json.dumps(out))`],{input:JSON.stringify(sources),encoding:'utf8'});
   if(!initialized){const db=await mf.getD1Database('DB');for(const sql of JSON.parse(parsed.stdout))await db.prepare(sql).run();initialized=true;}
  }
  function fetch(input, init) {
-  // Keep a paused streaming import separate from the requests that revoke its session.
   const headers = new Headers(init?.headers);
   headers.set('Connection', 'close');
   return mf.dispatchFetch(input, {...init, headers});
  }
- return {start,stop:()=>mf.dispose(),db:()=>mf.getD1Database('DB'),artifacts:()=>mf.getR2Bucket('ATTACHMENTS'),fetch,close:async()=>{if(mf)await mf.dispose();await rm(dir,{recursive:true,force:true});}};
+ async function whileReading(path, body, auth, check) {
+  const origin='http://localhost', readId=crypto.randomUUID(), control=origin+'/__test/body-read/'+readId;
+  const response=fetch(origin+'/api/v1'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...auth,'X-Test-Body-Read':readId},body:JSON.stringify(body)});
+  // Attach rejection handling while the body is paused. Awaiting below still propagates every error.
+  void response.catch(()=>{});
+  try {
+   const reading=await fetch(control,{signal:AbortSignal.timeout(10000)});
+   assert.equal(reading.status,204);
+   await check();
+  } finally {
+   const released=await fetch(control+'/release',{method:'POST'});
+   assert.equal(released.status,204);
+  }
+  return response;
+ }
+ return {start,stop:()=>mf.dispose(),db:()=>mf.getD1Database('DB'),artifacts:()=>mf.getR2Bucket('ATTACHMENTS'),fetch,whileReading,close:async()=>{if(mf)await mf.dispose();await rm(dir,{recursive:true,force:true});}};
 }

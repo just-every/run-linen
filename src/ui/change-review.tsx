@@ -37,6 +37,7 @@ export function watchingCheckInput(values: RecordValue) {
 
 interface MonitorEvent {
   id: string;
+  monitorId?: string;
   status: string;
   observedAt: string;
   source: string;
@@ -71,7 +72,7 @@ function ReviewIncident({ source }: { source: IncidentSource }) {
     {incident.loading ? <Loading label="Reading linked incident…" /> : incident.data ? <>
       <a href={`#/incidents/${source.id}`}>{text(incident.data.data.title)}</a>
       {source.revision !== undefined && <span> · revision {source.revision}</span>}
-      {!!source.monitorEvents?.length && <ul>{source.monitorEvents.map(event => <li key={event.id}>
+      {!!source.monitorEvents?.length && <ul>{source.monitorEvents.map(event => <li key={`${event.monitorId ?? ''}:${event.id}`}>
         {event.source === "uptime" ? "Uptime" : humanize(event.source)} {eventLabels[event.status] ?? humanize(event.status)} · {date(event.observedAt)} · <code>{event.id}</code>
       </li>)}</ul>}
     </> : <span>Linked incident unavailable</span>}

@@ -3,6 +3,7 @@ import { ApiError, id, now, requiredString } from '../../platform/http';
 import { currentPrincipal } from '../work/identity';
 import { getService, readable, dto, type RecordRow, type ServiceRecord } from './store';
 import { serviceEvent, serviceSnapshot } from './history';
+import type { MonitorEvidence } from './monitoring-source';
 
 export async function watchingChecks(db:D1Database,p:Principal,input:Record<string,any>,services:string[]){
   const ids=input.monitorIds??[];
@@ -127,6 +128,27 @@ export async function recordObservedVerification(db:D1Database,p:Principal,r:Ser
 }
 
 /** Review closure records work facts; it never authorizes a deployment or backout. */
+function reviewMonitorEvents(incident: ServiceRecord, watched: ReadonlySet<string>) {
+  const { monitorId, monitorAlertKey, monitorEvents = [], monitorRecovery } = incident.data;
+  const alerts = new Map<string, { opening: MonitorEvidence; latest: MonitorEvidence }>();
+  // Older incidents only stored the monitor and alert identifiers on the incident.
+  for (const event of [...monitorEvents, ...(monitorRecovery ? [monitorRecovery] : [])] as MonitorEvidence[]) {
+    const source = event.monitorId ?? monitorId;
+    if (!watched.has(source)) continue;
+    const key = JSON.stringify([source, event.alertKey ?? monitorAlertKey ?? source]);
+    const alert = alerts.get(key);
+    if (alert) alert.latest = event;
+    else if (event.status === 'failed' || event.status === 'degraded') alerts.set(key, { opening: event, latest: event });
+  }
+  const evidence: MonitorEvidence[] = [];
+  for (const { opening, latest } of alerts.values()) {
+    if (!monitorRecovery || latest.status !== 'healthy')
+      throw new ApiError(409,'change_health_unready','Watching checks and incident review do not yet prove the observation window');
+    evidence.push(opening, latest);
+  }
+  return evidence;
+}
+
 export async function closeChangeReview(db:D1Database,p:Principal,r:ServiceRecord,input:Record<string,unknown>){
   p=await currentPrincipal(db,p);
   if(!p.roles.some(role=>['owner','operator'].includes(role)))throw new ApiError(403,'forbidden','Current service operator required');
@@ -151,16 +173,12 @@ export async function closeChangeReview(db:D1Database,p:Principal,r:ServiceRecor
   if(incidents.some(incident=>!readable(p,incident)))throw new ApiError(409,'change_review_unready','Current source access is required to close the review');
   const confirmed=incidents.some(incident=>incident.data.changeCause?.changeId===r.id&&incident.data.changeCause?.state==='confirmed');
   const backouts=current.filter((i:any)=>i.phase==='compensate').map((i:any)=>({invocationId:i.id,state:i.state,evidenceIds:i.evidenceIds??[]}));
+  const watched = new Set<string>(r.data.monitorIds ?? []);
   const incidentSources=incidents.map(incident=>({
     id:incident.id,
     revision:incident.revision,
-    // Cite the opening observation and recovery from the fenced incident revision.
-    monitorEvents:r.data.monitorIds?.includes(incident.data.monitorId)
-      ? [incident.data.monitorEvents?.[0],incident.data.monitorRecovery].filter(Boolean)
-      : [],
+    monitorEvents:reviewMonitorEvents(incident,watched),
   }));
-  if (incidentSources.some(source => source.monitorEvents.length === 1))
-    throw new ApiError(409,'change_health_unready','Watching checks and incident review do not yet prove the observation window');
   return recordObservedVerification(db,p,r,input.revision,{...r.data,reviewState:'closed',postImplementationReview:{
     summary,closedAt:now(),implementationRevision:r.data.implementationRevision,incidentIds:incidents.map(incident=>incident.id),incidentSources,
     outcome:confirmed?'failed':r.data.state==='compensated'?'backed-out':'successful',

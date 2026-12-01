@@ -2132,7 +2132,7 @@
       "executable": false
     },
     "src/features/adoption/archive-schema/services.ts": {
-      "sha256": "c4f994b5837b83e5236d06ade441bccbbbe6d30720121ecd647cb2dd9164a203",
+      "sha256": "14164eb4c56953ad92b9b8bff164fd44031e38a1363b0f2bd8d79123e7485c8f",
       "executable": false
     },
     "src/features/adoption/archive-schema/types.ts": {
@@ -2860,7 +2860,7 @@
       "executable": false
     },
     "src/features/services/change-health.ts": {
-      "sha256": "fd5b78108fef551a4c0faa41c84fe8c0a354415c6afc126786bdbb541b1ba72f",
+      "sha256": "a53f5bb6082fe2df475037fd65e7c6a1148b2f8482ebcd326d18898caabffde7",
       "executable": false
     },
     "src/features/services/change-risk.ts": {
@@ -6252,7 +6252,7 @@
       "executable": false
     },
     "src/ui/change-review.tsx": {
-      "sha256": "a2b1de6ca89836b794bb2a803b8d9833714e73766e4bbb258e7abe39ee033458",
+      "sha256": "49b418c32aa55fdbcb9cedd13b08aa8e854dc87cbf48f849242cde7972f87d47",
       "executable": false
     },
     "src/ui/change-templates.tsx": {
@@ -6808,15 +6808,15 @@
       "executable": false
     },
     "tests/adoption/freshservice-import-harness.mjs": {
-      "sha256": "6285dd6ec6f880155a8340a10ff86348f79450764f86529afa7429a29ea6e8d4",
+      "sha256": "396cf1677cfa9474148027b3db35544622b8b65a4fa9fe2108d428fb16d72216",
       "executable": false
     },
     "tests/adoption/freshservice-import-worker.ts": {
-      "sha256": "d0e697e9225c50ff75a79cee969a98cc419735b60c6f3e3aaa2d1a5658858b84",
+      "sha256": "8e556a76b6377fa7fdbe213f96e53ced8f1dc71444196539c95367bc5fe28a4a",
       "executable": false
     },
     "tests/adoption/freshservice-import.mjs": {
-      "sha256": "e8183a1cb1832bc1f6788e930c165aceefd599bc96cb735c187d1a5f8a7a9202",
+      "sha256": "0f3a448c655ffa1ab291d1a53dfc88d085a51313d259c388f6a468ff0b5d974d",
       "executable": false
     },
     "tests/adoption/freshservice-network-fixture.ts": {
@@ -6840,7 +6840,7 @@
       "executable": false
     },
     "tests/adoption/lightweight-import-cases.mjs": {
-      "sha256": "5f43cd050565bab55bc6706bf0814b80ce052276becec698884be133e3e412a0",
+      "sha256": "41eca79c015f3edc7559e310d9572c39b809ad50dae8a72e2d14958c54961f79",
       "executable": false
     },
     "tests/adoption/platform-privacy-cases.mjs": {
@@ -7124,7 +7124,7 @@
       "executable": false
     },
     "tests/services/integration.mjs": {
-      "sha256": "ffdeb34436b696ee025b463a73644db330a3fe11812397b6b04a46e900603e9e",
+      "sha256": "18e127bc1257b338de92b77ceb533043bded758c62831aa8330d066cbb8e98b0",
       "executable": false
     },
     "tests/services/kpi-cases.mjs": {
@@ -7260,7 +7260,7 @@
       "executable": false
     },
     "tests/ui/connected-browser.mjs": {
-      "sha256": "0ff1ce14eac791304de6e1a2e9970695d4665143d3d28e5e4e39dc9f4ec29881",
+      "sha256": "47f60d4ebb7883c5b7c2d34a0d9a2650758cf55552ed63ae52c265fcdbde340e",
       "executable": false
     },
     "tests/ui/connected-cancellation.mjs": {

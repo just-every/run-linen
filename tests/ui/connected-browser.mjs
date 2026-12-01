@@ -15,7 +15,7 @@ const base=process.env.LINEN_TEST_URL,out=process.env.LINEN_TEST_OUTPUT;
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({ ...(process.env.LINEN_CHROMIUM_EXECUTABLE ? {executablePath:process.env.LINEN_CHROMIUM_EXECUTABLE} : {}), headless:true,args: ['--no-sandbox', "--use-mock-keychain","--password-store=basic"]});const context=await browser.newContext({timezoneId:'UTC',viewport:{width:1440,height:1000}});const page=await context.newPage();
 const errors=[],checks=[];page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
-const fixture=async data=>{const r=await fetch(base+'/__fixture/state',{method:'POST',body:JSON.stringify(data)});assert.ok(r.ok);return r.json()};
+const fixture=async data=>{const r=await fetch(base+'/__fixture/state',{method:'POST',headers:{Connection:'close'},body:JSON.stringify(data)});assert.ok(r.ok);return r.json()};
 const tick = async () => {
   // The local Worker can close an idle socket while the browser checks the last tick.
   const response = await fetch(base + '/__fixture/tick', {
@@ -46,4 +46,19 @@ try{
  await env.issuerContext.close();
  assert.deepEqual(errors,[]);
  await writeFile(out+'/results.json',JSON.stringify({label:'Native emitted application; explicit external provider fixtures only',checks,pageErrors:errors},null,2));console.log(JSON.stringify({checks,pageErrors:errors}));
-}catch(error){await writeFile(out+'/failure-state.json',JSON.stringify({operations:await apiFor(page)('/operations').catch(()=>null),changes:await apiFor(page)('/changes').catch(()=>null),simplifications:await apiFor(page)('/simplifications').catch(()=>null),provider:await (await fetch(base+'/__fixture/evidence')).json()},null,2)).catch(()=>{});process.env.LINEN_CAPTURE && await page.screenshot({path:out+'/failure.png',fullPage:true}).catch(()=>{});await writeFile(out+'/failure.txt',String(error)+'\n'+await page.locator('body').innerText());throw error}finally{await browser.close()}
+} catch(error) {
+  const api = apiFor(page);
+  const state = {
+    operations: await api('/operations').catch(()=>null),
+    changes: await api('/changes').catch(()=>null),
+    simplifications: await api('/simplifications').catch(()=>null),
+    provider: await fetch(base+'/__fixture/evidence',{
+      headers:{Connection:'close'},signal:AbortSignal.timeout(2000),
+    }).then(response=>response.json()).catch(()=>null),
+  };
+  await writeFile(out+'/failure-state.json',JSON.stringify(state,null,2)).catch(()=>{});
+  if(process.env.LINEN_CAPTURE) await page.screenshot({path:out+'/failure.png',fullPage:true}).catch(()=>{});
+  const body = await page.locator('body').innerText({timeout:2000}).catch(()=>'');
+  await writeFile(out+'/failure.txt',String(error)+'\n'+body).catch(()=>{});
+  throw error;
+} finally { await browser.close(); }

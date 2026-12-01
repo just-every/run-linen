@@ -33,6 +33,7 @@ export const serviceReferences: readonly ReferenceSelector[] = [
     b(['postImplementationReview', 'healthEvidence', 'checks', '*', 'id'], 'svc_records', 'change'),
     b(['postImplementationReview', 'incidentIds', '*'], 'svc_records', 'change'),
     b(['postImplementationReview', 'incidentSources', '*', 'id'], 'svc_records', 'change'),
+    b(['postImplementationReview', 'incidentSources', '*', 'monitorEvents', '*', 'monitorId'], 'svc_records', 'change'),
     b(['cabBypass', 'templateId'], 'svc_records', 'change'), b(['calendarId'], 'svc_records', 'change'),
     p(['emergencySchedulingActor'], 'change'), p(['authorizations', '*', 'actor'], 'change'), p(['priorAuthorizations', '*', 'actor'], 'change'),
     p(['approval', 'actor'], 'change-template'), p(['priorApprovals', '*', 'actor'], 'change-template'), p(['withdrawals', '*', 'actor'], 'change-template'),

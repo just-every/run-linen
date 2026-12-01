@@ -101,16 +101,13 @@ async function freshserviceChecks() {
    const create={input,reviewedFingerprint:review.fingerprint,operationKey:'first-import',acceptOmissions:true};
    // Keep a real authenticated POST open while another owner revokes its session
    // version, without removing the actor's current owner role.
-   const readId=crypto.randomUUID(),body=Buffer.from(JSON.stringify(create));let bodyController;
-   const pending=h.fetch(origin+'/api/v1'+base,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...owner,'X-Test-Body-Read':readId},body:new ReadableStream({start(controller){bodyController=controller;controller.enqueue(body.subarray(0,1));}}),duplex:'half'});
    let revokedSnapshot;
-   try{
-    const reading=await h.fetch(origin+'/__test/body-read/'+readId,{signal:AbortSignal.timeout(10000)});assert.equal(reading.status,204);
+   const revoked=await h.whileReading(base,create,owner,async()=>{
     await ok('/members/'+me.principal.userId,'PATCH',{roles:['owner','auditor'],active:true},steward);
     assert.equal((await request('/session','GET',undefined,owner)).status,401);
     revokedSnapshot=await snapshot();
-   }finally{bodyController.enqueue(body.subarray(1));bodyController.close();}
-   const revoked=await pending;assert.equal(revoked.status,409,await revoked.clone().text());
+   });
+   assert.equal(revoked.status,409,await revoked.clone().text());
    assert.equal(await snapshot(),revokedSnapshot,'Revoked in-flight import persisted data');
    owner=await login('owner@example.test','fixture owner password');
    console.log('PASS native session version revocation fences an already authenticated streaming import without persisting data');

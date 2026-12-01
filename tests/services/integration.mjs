@@ -230,8 +230,29 @@ END`).run();
 assert.equal((await call('POST', '/changes/scoped-review/review', scopedInput)).body.error.code, 'change_health_unready', 'A concurrent source revision rolls back closure');
 assert.equal((await ok('GET', '/incidents/' + restricted.id)).revision, restricted.revision);
 await db.prepare('DROP TRIGGER synthetic_linen_source_revision_race').run();
+// A correlated incident can be opened by a different monitor and then receive
+// a trigger from the change's watching check. Keep each monitor's own evidence.
+const primary = await ok('POST', '/monitors', {name:'Primary check',serviceId:healthService.id,
+  source:'uptime',externalMonitorId:'primary-check',connectionId:'causal-monitor',freshnessMs:60000,cohorts:['a']});
+const observations = (await ok('GET', '/monitors/' + healthMonitor.id)).data.observations;
+const evidence = (eventId, monitorId) => {
+  const { id, status, observedAt, source } = observations.find(event => event.id === eventId);
+  return { id, status, observedAt, source, monitorId, alertKey: monitorId };
+};
+const primaryFailure = evidence('synthetic-linen-5158', primary.id);
+const watchedFailure = evidence('synthetic-linen-5158', healthMonitor.id);
+const watchedRecovery = evidence('synthetic-linen-5161', healthMonitor.id);
+const primaryRecovery = evidence('synthetic-linen-5162', primary.id);
+const setMonitorTimeline = (events, recovery) => db.prepare(`UPDATE svc_records SET data_json=json_set(data_json,
+  '$.monitorId',?,'$.monitorEvents',json(?),'$.monitorRecovery',json(?)) WHERE id=?`)
+  .bind(primary.id, JSON.stringify(events), JSON.stringify(recovery), restricted.id).run();
+await setMonitorTimeline([primaryFailure, watchedFailure, watchedRecovery], null);
+assert.equal((await call('POST', '/changes/scoped-review/review', scopedInput)).body.error.code, 'change_health_unready',
+  'A watched check joined this incident and a correlated source is still in failure');
+await setMonitorTimeline([primaryFailure, watchedFailure, watchedRecovery, primaryRecovery], primaryRecovery);
 const scoped = await ok('POST', '/changes/scoped-review/review', scopedInput);
 assert.deepEqual(scoped.data.postImplementationReview.incidentIds, [restricted.id]);
+assert.deepEqual(scoped.data.postImplementationReview.incidentSources[0].monitorEvents, [watchedFailure, watchedRecovery]);
 assert.equal((await ok('GET', '/changes/scoped-review', undefined, 'operator')).data.postImplementationReview, undefined);
 assert.equal((await ok('GET', '/changes', undefined, 'operator')).items.find(item => item.id === scoped.id).data.postImplementationReview, undefined);
 const scopedHistory = await ok('GET', '/service-history/' + scoped.id, undefined, 'operator');
