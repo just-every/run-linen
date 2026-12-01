@@ -26,11 +26,16 @@ export async function portalLocalizationJourney({ browser, page, api, base }) {
   await editor.getByLabel('Choices 1').fill('24 inches\n27 inches');
   await editor.getByLabel('Spanish label for “24 inches” (optional)').fill('24 pulgadas');
   await editor.getByLabel('Required question 1').check();
+  await editor.getByRole('button', {name: 'Add question', exact: true}).click();
+  await editor.getByLabel('Question label 2', {exact: true}).fill('Include a cable');
+  await editor.getByLabel('Spanish question label 2 (optional)').fill('¿Incluimos un cable?');
+  await editor.getByLabel('Answer type 2').selectOption('checkbox');
+  await editor.getByLabel('Required question 2').check();
   const editing = page.waitForResponse(r => r.url().endsWith('/catalog/' + id + '/form') && r.request().method() === 'POST');
   await editor.getByRole('button', {name: 'Save catalog form', exact: true}).click();
   assert.equal((await editing).status(), 200);
   const item = (await api('/catalog')).items.find(item => item.id === id);
-  const questionId = item.form.fields[0].id;
+  const [sizeQuestion, cableQuestion] = item.form.fields;
 
   await page.goto(base + '/app#/knowledge');
   const reviewed = {scope: 'employees', expiresAt: local(86400000), review: true};
@@ -88,15 +93,17 @@ export async function portalLocalizationJourney({ browser, page, api, base }) {
     const choice = form.getByLabel('Tamaño del monitor');
     await choice.selectOption({label: '24 pulgadas'});
     assert.equal(await choice.inputValue(), '24 inches');
+    await form.getByLabel('¿Incluimos un cable?').selectOption({label: 'No'});
     await form.getByLabel('¿Para qué lo necesitas?').fill('Para trabajar mientras reparan mi monitor.');
     await form.getByRole('button', {name: 'Guardar', exact: true}).click();
     const submitted = employee.getByRole('region', {name: 'Formularios del catálogo enviados'});
     await submitted.getByRole('heading', {name: spanishName, exact: true}).waitFor();
+    await submitted.getByText('No', {exact: true}).waitFor();
     const {catalogSnapshot} = (await employeeApi('/work/' + workId + '/catalog-requests')).items[0];
     assert.equal(catalogSnapshot.catalogId, id);
     assert.equal(catalogSnapshot.revision, item.revision);
     assert.equal(catalogSnapshot.name, englishName);
-    assert.deepEqual(catalogSnapshot.answers, {[questionId]: '24 inches'});
+    assert.deepEqual(catalogSnapshot.answers, {[sizeQuestion.id]: '24 inches', [cableQuestion.id]: false});
 
     await employee.getByRole('link', {name: 'Base de conocimientos', exact: true}).click();
     const fallback = employee.locator('article').filter({has: employee.getByRole('heading', {name: 'Return a loaner monitor'})});

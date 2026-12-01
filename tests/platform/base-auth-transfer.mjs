@@ -22,7 +22,9 @@ const fileRecords=path=>readArchive(Readable.toWeb(createReadStream(path)))
 
 const require=createRequire(await import.meta.resolve('wrangler/package.json'))
 const {build}=require('esbuild'),{Miniflare,convertV4MiniflareOptions}=require('miniflare')
-const source=process.cwd(),dir=await mkdtemp(join(tmpdir(),'linen-transfer-')),root=join(dir,'seed'),archive=join(dir,'before.rer'),later=join(root,'exports','after.rer')
+const source=process.cwd(),dir=await mkdtemp(join(tmpdir(),'linen-transfer-')),root=join(dir,'seed')
+const archivePath='exports/before.rer',laterPath='exports/after.rer'
+const archive=join(root,archivePath),later=join(root,laterPath)
 const commandEnvironment={...process.env,WRANGLER_SEND_METRICS:'false',CI:'true'}
 // The scratch checkout owns its own state; the verifier's lease belongs to source.
 delete commandEnvironment.RER_LOCAL_OPERATION
@@ -53,7 +55,7 @@ try{
  ]);await close();
  // Upgrade the retained native installation with its declared public command.
  await writeFile(join(root,'.dev.vars'),'OWNER_EMAIL=pre-owner@example.test\nENCRYPTION_KEY='+Buffer.alloc(32,7).toString('base64')+'\n');
- await run(['exec','rer','setup','--owner-email','pre-owner@example.test','--non-interactive']);
+ await run(['exec','rer','setup','--owner-email','pre-owner@example.test','--non-interactive','--json']);
  const upgraded=await open();
  assert.equal((await upgraded.DB.prepare("SELECT title FROM work_records WHERE id='pre-work'").first()).title,'Pre-MCP retained ticket','Upgrade preserves the prior business record');
  assert.equal((await upgraded.DB.prepare('SELECT count(*) n FROM mcp_credentials').first()).n,0,'Upgrade introduces no credential authority');
@@ -73,9 +75,12 @@ try{
  const retainedRole={id:'synthetic-linen-12014',workspace_id:'workspace',department_id:'retained-facilities',name:'synthetic-linen-12015',permissions_json:JSON.stringify(['ticket.read','ticket.reply']),revision:3,active:1,created_by:'owner',created_at:stamp,updated_at:stamp};
  const retainedRoleMember={workspace_id:'workspace',role_id:retainedRole.id,user_id:'retained-staff',role_revision:3,revision:2,active:1,granted_by:'owner',created_at:stamp,updated_at:stamp};
  const protectedHistory={id:'synthetic-linen-12007',body:'synthetic-linen-12008',source:'synthetic-linen-12009'};
- const catalogForm={fields:[{id:'mount',label:'Monitor mounting',type:'select',required:true,options:['Desk','Wall']}],costCents:30000,deliveryHours:72};
+ const catalogForm={fields:[{id:'mount',label:'Monitor mounting',labelEsUS:'Montaje del monitor',type:'select',required:true,options:['Desk','Wall'],optionLabelsEsUS:{Wall:'Pared'}}],costCents:30000,deliveryHours:72};
  const taskPlan=[{key:'mount',title:'Mount the monitor',groupId:'retained-team',after:[],dueHours:24}];
- const catalogSnapshot={catalogId:'catalog-monitor',revision:1,name:'Monitor for training',form:{...catalogForm,costCents:25000,deliveryHours:48},answers:{mount:'Wall'}};
+ const catalogNameEsUS='Monitor para capacitación';
+ const catalogSnapshot={catalogId:'catalog-monitor',revision:1,name:'Monitor for training',nameEsUS:catalogNameEsUS,form:{...catalogForm,costCents:25000,deliveryHours:48},answers:{mount:'Wall'}};
+ const article={title:'Monitor setup',body:'Connect the cable.',titleEsUS:'Configuración del monitor',bodyEsUS:'Conecta el cable.'};
+ const preference={workspace_id:'workspace',user_id:'owner',locale:'es-US'};
 
  await env.DB.batch([
   env.DB.prepare('INSERT INTO bootstrap_lock VALUES(1)'),
@@ -86,6 +91,7 @@ try{
   env.DB.prepare('INSERT INTO workspace_settings(workspace_id) VALUES(?)').bind('older-workspace'),
   env.DB.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind('owner','owner@example.test','Owner','synthetic-password-hash',stamp),
   env.DB.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind('workspace','owner','["owner"]'),
+  env.DB.prepare('INSERT INTO work_portal_preferences(workspace_id,user_id,locale) VALUES(?,?,?)').bind(preference.workspace_id,preference.user_id,preference.locale),
   env.DB.prepare('INSERT INTO workspace_settings(workspace_id) VALUES(?)').bind('workspace'),
   env.DB.prepare('INSERT INTO platform_first_run VALUES(1,?,?)').bind('owner',Date.now()),
   env.DB.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind('desk-bot','urn:linen:automation:desk-bot','Desk bot','!non-interactive-automation',stamp),
@@ -99,7 +105,9 @@ try{
   env.DB.prepare('INSERT INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,created_at,updated_at,dedup_key) VALUES(?,?,?,?,?,?,?,?,?)').bind('work','workspace','owner','owner','request','Retained real record',stamp,stamp,'transfer'),
   env.DB.prepare('INSERT INTO svc_development_bindings(id,workspace_id,owner_id,repository_id,repository_name,kind,target_id,issue_number,secret_ciphertext,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind('development-binding','workspace','owner',42001,['synthetic-linen','issues'].join('/'),'issue','work',42,'synthetic-linen-42016',stamp),
   env.DB.prepare('INSERT INTO svc_development_bindings(id,workspace_id,owner_id,repository_id,repository_name,kind,target_id,template_version,secret_ciphertext,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind('development-deployment','workspace','owner',42001,['synthetic-linen','issues'].join('/'),'deployment','retained-template',1,'synthetic-linen-43004',stamp),
-  env.DB.prepare('INSERT INTO work_catalog(id,workspace_id,name,kind,target,owner_id,revision,form_json) VALUES(?,?,?,?,?,?,?,?)').bind('catalog-monitor','workspace','Monitor for training','device','training-monitor','owner',2,JSON.stringify(catalogForm)),
+  env.DB.prepare('INSERT INTO work_catalog(id,workspace_id,name,kind,target,owner_id,revision,form_json,name_es_us) VALUES(?,?,?,?,?,?,?,?,?)').bind('catalog-monitor','workspace','Monitor for training','device','training-monitor','owner',2,JSON.stringify(catalogForm),catalogNameEsUS),
+  env.DB.prepare("INSERT INTO work_knowledge(id,workspace_id,title,body,scope,revision,reviewer_id,reviewed_at,expires_at,updated_at,title_es_us,body_es_us) VALUES('monitor-guide','workspace',?,?,'employees',1,'owner',?,'2099-01-01',?,?,?)").bind(article.title,article.body,stamp,stamp,article.titleEsUS,article.bodyEsUS),
+  env.DB.prepare("INSERT INTO work_article_versions VALUES('workspace','monitor-guide',1,?,?)").bind(JSON.stringify(article),stamp),
   env.DB.prepare('INSERT INTO work_fulfilments(id,workspace_id,work_id,catalog_id,beneficiary_id,purpose,revision,catalog_snapshot_json) VALUES(?,?,?,?,?,?,?,?)').bind('catalog-request','workspace','work','catalog-monitor','owner','Training room display',1,JSON.stringify(catalogSnapshot)),
 
   env.DB.prepare('INSERT INTO execution_plans(id,workspace_id,work_id,work_revision,actor_id,steps_json,idempotency_key,created_at) VALUES(?,?,?,?,?,?,?,?)').bind('plan','workspace','work',1,'owner','[]','transfer',stamp),
@@ -173,8 +181,8 @@ try{
  await seedReportingNotifications(env,stamp);
  await seedSoftwareLicensing(env,stamp);
  await close()
- await run(['exec','rer','export','--output',archive])
- const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[];
+ await run(['exec','rer','export','--output',archivePath])
+ const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],portalPreferences=[];
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){
   if(item.table==='configuration_sandboxes')sandboxRows++;
@@ -183,7 +191,9 @@ try{
   if(item.table==='mcp_credentials')mcpRows.push(item.row);
   if(item.table==='work_department_roles')roleRows.push(item.row);
   if(item.table==='work_department_role_members')roleMemberRows.push(item.row);
+  if(item.table==='work_portal_preferences')portalPreferences.push(item.row);
  }
+ assert.deepEqual(portalPreferences,[preference],'The full installation archive includes the scoped portal preference');
  assert.equal(maskedRows,0,'Actual rer export excludes every masked ticket copy');
  assert.equal(sandboxRows,0,'Sandbox drafts and approvals are not portable execution authority');
  assert.deepEqual(roleRows,[{...retainedRole,active:0}],'ROLE-001 actual rer export retains scoped permissions and revision without active role authority');
@@ -214,7 +224,7 @@ try{
  let archivedAccessPolicy;for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'&&item.table==='work_access_policies'&&item.row.id==='synthetic-linen-12010')archivedAccessPolicy=item.row;
  assert.ok(archivedAccessPolicy);assert.equal(archivedAccessPolicy.active,0,'LIFE-003 public rer export carries no active baseline authority');
  await run(['exec','rer','reset','--yes'])
- await run(['exec','rer','import','--input',archive,'--yes'])
+ await run(['exec','rer','import','--input',archivePath,'--yes'])
  env=await open()
  assert.equal((await env.DB.prepare('SELECT title FROM work_records WHERE id=?').bind('work').first()).title,'Retained real record')
  assert.equal(await(await env.ATTACHMENTS.get('workspace/private-file')).text(),'Private retained attachment')
@@ -234,6 +244,10 @@ try{
  assert.equal(restoredMcp.name,'Desk bot','API-003 archive retains metadata');assert.equal(restoredMcp.secret_hash,null,'API-003 archive excludes credential hash');assert.equal(restoredMcp.state,'revoked');assert.ok(restoredMcp.invalidated_at,'API-003 restore leaves credential revoked and inert');
  assert.deepEqual(JSON.parse((await env.DB.prepare("SELECT catalog_snapshot_json FROM work_fulfilments WHERE id='catalog-request'").first()).catalog_snapshot_json),catalogSnapshot,'CATALOG-001 actual rer archive retains submitted questions, answers, original cost/delivery and old item revision');
  assert.deepEqual(JSON.parse((await env.DB.prepare("SELECT form_json FROM work_catalog WHERE id='catalog-monitor'").first()).form_json),catalogForm,'CATALOG-001 actual rer archive separately retains current catalog metadata');
+ assert.equal((await env.DB.prepare("SELECT name_es_us FROM work_catalog WHERE id='catalog-monitor'").first()).name_es_us,catalogNameEsUS);
+ assert.deepEqual(await env.DB.prepare("SELECT title,body,title_es_us AS titleEsUS,body_es_us AS bodyEsUS FROM work_knowledge WHERE id='monitor-guide'").first(),article);
+ assert.deepEqual(JSON.parse((await env.DB.prepare("SELECT content_json FROM work_article_versions WHERE workspace_id='workspace' AND article_id='monitor-guide' AND revision=1").first()).content_json),article);
+ assert.deepEqual((await env.DB.prepare('SELECT * FROM work_portal_preferences').all()).results,[preference]);
 
  assert.equal((await env.DB.prepare("SELECT label FROM work_catalog_values WHERE id='dept-sales'").first()).label,'Sales','CATALOG-001 native archive retains stable audience values');
  assert.deepEqual(JSON.parse((await env.DB.prepare("SELECT attributes_json FROM work_people WHERE id='owner-person'").first()).attributes_json),{department:'dept-sales'},'CATALOG-001 native archive retains reviewed attributes with the unbound person');
@@ -267,7 +281,7 @@ try{
  const held=(await env.DB.prepare('SELECT id FROM adoption_holds WHERE workspace_id="workspace"').all()).results;assert.equal(held.length,1)
  // Simulate a restart between imported data and finished native bookkeeping.
  await env.DB.batch([env.DB.prepare("UPDATE platform_archive_recovery SET state='pending'"),env.DB.prepare("UPDATE adoption_imports SET state='reconciling'")])
- await close();await run(['exec','rer','import','--input',archive,'--yes']);env=await open()
+ await close();await run(['exec','rer','import','--input',archivePath,'--yes']);env=await open()
  assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM adoption_holds WHERE workspace_id="workspace"').first()).n,1,'Retry reuses durable recovery hold')
  assert.equal((await env.DB.prepare('SELECT state FROM platform_archive_recovery').first()).state,'complete')
  await close()
@@ -285,6 +299,8 @@ try{
  const confirmation=await request('/auth/confirm',{body:{token:decodeURIComponent(proof)}});assert.equal(confirmation.status,303)
  const cookie=confirmation.headers.get('set-cookie').split(';')[0]
  const session=await(await request('/api/v1/session',{cookie})).json();assert.equal(session.user.email,'owner@example.test')
+ const restoredSession=await(await request('/api/v1/session-status',{cookie})).json()
+ assert.equal(restoredSession.session.portalLocale,'es-US','Fresh sign-in uses the restored membership preference')
  const sandboxes=await request('/api/v1/sandboxes',{cookie});assert.equal(sandboxes.status,200);assert.deepEqual((await sandboxes.json()).items,[],'No pre-restore sandbox is readable');
  for(const action of ['package','approve','promote']){
   const stale=await request('/api/v1/sandboxes/synthetic-linen-430/'+action,{cookie,body:{revision:1},headers:{'X-Linen-CSRF':session.csrfToken}});
@@ -356,14 +372,14 @@ try{
  env=await open()
  await env.DB.prepare('INSERT INTO adoption_tombstones VALUES(?,?,?)').bind('workspace',createHash('sha256').update('erased@example.test').digest('hex'),stamp).run()
  await close()
- const refused=await run(['exec','rer','import','--input',archive,'--yes'],1);assert.match(refused,/erasure_epoch/)
- await run(['exec','rer','export','--output',later])
+ const refused=await run(['exec','rer','import','--input',archivePath,'--yes'],1);assert.match(refused,/erasure_epoch/)
+ await run(['exec','rer','export','--output',laterPath])
  let repeatedIdentityHistory;
  for await(const record of fileRecords(later))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'&&item.table==='audit_events'&&item.row.id===erasedArchiveEvent)repeatedIdentityHistory=item.row;
  assert.equal(JSON.parse(repeatedIdentityHistory.detail_json).actor.id,archiveAlias,'A6 aliases remain stable after native restore and re-export');
 
  await run(['exec','rer','reset','--yes'])
- const checkpoint=await run(['exec','rer','import','--input',archive,'--journal','exports/after.rer','--yes'],1);assert.match(checkpoint,/erasure_epoch/)
+ const checkpoint=await run(['exec','rer','import','--input',archivePath,'--journal',laterPath,'--yes'],1);assert.match(checkpoint,/erasure_epoch/)
  // Build the deploy artifact without provider credentials; retained resources stay protected.
  for (const key of Object.keys(commandEnvironment)) if (key.startsWith('LINEN_') || key.startsWith('CLOUDFLARE_')) delete commandEnvironment[key]
  if(process.env.LINEN_TEST_BUILT)await cp(join(source,'dist'),join(root,'dist'),{recursive:true});

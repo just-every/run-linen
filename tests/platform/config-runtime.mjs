@@ -65,6 +65,13 @@ try {
  const otherLogin=await request('/login','POST',{email:'other@example.test',password:'other tenant safe password'})
  const other={cookie:otherLogin.headers.get('set-cookie').split(';')[0]};other.csrf=(await (await request('/session','GET',undefined,other)).json()).csrfToken
  assert.deepEqual(await (await request('/connections','GET',undefined,other)).json(),[])
+ const ownerSession=(await (await request('/session-status','GET',undefined,owner)).json()).session
+ assert.equal((await request('/portal-preferences','POST',{locale:'es-MX'},other)).status,422)
+ assert.equal((await request('/portal-preferences','POST',{locale:'es-US'},{cookie:other.cookie})).status,403)
+ const preference=await request('/portal-preferences','POST',{locale:'es-US',workspaceId:ownerSession.workspace.id,userId:ownerSession.user.id},other)
+ assert.equal(preference.status,200)
+ assert.equal((await (await request('/session-status','GET',undefined,other)).json()).session.portalLocale,'es-US')
+ assert.equal((await (await request('/session-status','GET',undefined,owner)).json()).session.portalLocale,'en-US','A write cannot select a different company or user')
  async function rejected(path,method,body,status=400){const before=await fixture({});const r=await request(path,method,body,owner);assert.equal(r.status,status,await r.clone().text());assert.ok(!(await r.text()).includes('LEAK-MARKER'));assert.deepEqual(await fixture({}),before,'Rejected write mutated data/audit')}
  for(const provider of Object.keys(configs))await rejected('/connections','POST',{provider,name:'rejected',config:{...configs[provider],apiKey:'LEAK-MARKER'}})
  for(const config of [{...endpoint,baseUrl:'https://different.example.com'}, {...endpoint,url:undefined,baseUrl:endpoint.url}, {...endpoint,url:'http://ops.example.com'}, {...endpoint,url:'https://user:LEAK-MARKER@ops.example.com'}, {...endpoint,url:'https://ops.example.com/?token=LEAK-MARKER'}, {...endpoint,url:'https://ops.example.com/#LEAK-MARKER'}, {...endpoint,url:'not a url'}, {...endpoint,allowedHosts:['other.example.com']}, {...endpoint,allowedHosts:'ops.example.com'}, {...endpoint,allowedHosts:['127.0.0.1']}, {...endpoint,allowedHosts:Array(101).fill('ops.example.com')}, {...endpoint,description:'x'.repeat(2001)}])await rejected('/connections','POST',{provider:'workflow-probe',name:'bad',config})

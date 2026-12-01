@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth) {
   const tenant=await ok('/fixtures/tenant','POST',{},sourceAuth);
   const source=await auth(await request('/login','POST',{email:tenant.email,password:'destination secure password'}));
+  await ok('/portal-preferences','POST',{locale:'es-US'},source);
   const member=await ok('/members','POST',{email:'kb004-archive-person@test.invalid',name:'Knowledge Archive Person',password:'knowledge archive employee password',roles:['employee']},source,201);
   const model=await ok('/connections','POST',{provider:'openai',name:'Native knowledge model',secret:JSON.stringify({apiKey:'synthetic-native-knowledge-provider'}),config:{model:'native-knowledge-model',inputUsdPerMillion:1,cachedInputUsdPerMillion:0,outputUsdPerMillion:1,maxOutputTokens:1000,maxAttemptUsd:1,contextCharacters:24000}},source,201);
   const configured=(await ok('/connections','GET',undefined,source)).find(c=>c.id===model.id);
@@ -35,6 +36,7 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth) {
   let manifest;
   for(let i=0;i<30;i++){const next=await ok(`/exports/${exp.id}/advance`,'POST',{},source);if(next.state==='ready'){manifest=next;break;}}
   assert.ok(manifest);
+  assert.ok(manifest.excluded.some(entry=>entry.startsWith('work_portal_preferences:')),'A workspace archive reports that membership preferences require a full installation archive');
   const destination=await ok('/fixtures/tenant','POST',{},sourceAuth);
   const dest=await auth(await request('/login','POST',{email:destination.email,password:'destination secure password'}));
   const imported=await ok('/imports','POST',{manifest,idempotencyKey:'knowledge-draft-native'},dest,201);
