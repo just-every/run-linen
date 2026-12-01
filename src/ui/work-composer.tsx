@@ -222,7 +222,7 @@ export function Composer({
         maxLength={50000}
       />
       {intakeFields.map(({id,name,options}) => <label key={id}>{name} {spanish ? "(opcional)" : "(optional)"}
-        <select aria-label={`${name} {spanish ? "(opcional)" : "(optional)"}`} value={options.includes(fieldValues[id]) ? fieldValues[id] : ''} onChange={event => {
+        <select aria-label={`${name} ${spanish ? "(opcional)" : "(optional)"}`} value={options.includes(fieldValues[id]) ? fieldValues[id] : ''} onChange={event => {
           const next = { ...fieldValues };
           if (event.target.value) next[id] = event.target.value;
           else delete next[id];

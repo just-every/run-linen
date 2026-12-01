@@ -6644,7 +6644,7 @@
       "executable": false
     },
     "src/ui/work-composer.tsx": {
-      "sha256": "88ffd03cb150e047637e97fc0c87bc6ec624e7b58a6186bc4b4006969aa04aaa",
+      "sha256": "c66294bcb85b58a75b2f439fee8a55a780d0e3c17a69dca8880f85c7c829e52a",
       "executable": false
     },
     "src/ui/work-department.tsx": {
