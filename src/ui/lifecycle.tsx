@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePeopleLabels } from "./people-labels";
 import { date, text, humanize, type RecordValue } from "./api";
 import { useRemote, useSession } from "./state";
@@ -17,17 +17,121 @@ import { Icon } from "./icons";
 import { PendingPeople } from "./pending-people";
 import { AccessPolicies } from "./access-policies";
 import { LifecycleTaskCard, LifecycleTemplates } from "./lifecycle-templates";
+
+type JoinerDelivery = {
+  id: string;
+  assetId: string;
+  serial: string | null;
+  recipient: string;
+  startsAt: string;
+  state: string;
+  revision: number;
+  trackingNumber: string | null;
+  deliveryException: string | null;
+  receiptId: string | null;
+  receivedAt: string | null;
+  cancelled: boolean;
+  assigned: boolean;
+  canManage: boolean;
+};
+
+function PhysicalHandoffForm({ id, revision, onSaved }: { id: string; revision: unknown; onSaved: () => void }) {
+  return <ActionForm
+    title="Record the physical handoff"
+    path={`/obligations/${id}/physical`}
+    defaults={{ revision }}
+    fields={[{
+      name: "custodyEventId",
+      label: "Recorded receipt or return identity",
+      required: true,
+      hint: "Use the actual custody event created when the device was received or returned.",
+    }]}
+    explanation="Use the receipt or return recorded for this device and person in Devices."
+    onSaved={onSaved}
+  />;
+}
+
+function LaptopDelivery({ delivery, onSaved }: { delivery: JoinerDelivery; onSaved: () => void }) {
+  const warningAt = Date.parse(delivery.startsAt) - 48 * 60 * 60 * 1000;
+  const [atRisk, setAtRisk] = useState(() => Date.now() >= warningAt);
+  const awaitingReceipt = !delivery.cancelled && ["pending", "blocked"].includes(delivery.state);
+  useEffect(() => {
+    if (!awaitingReceipt || !Number.isFinite(warningAt)) return;
+    let timer: number | undefined;
+    function refreshWarning() {
+      const remaining = warningAt - Date.now();
+      setAtRisk(remaining <= 0);
+      if (remaining > 0) timer = window.setTimeout(refreshWarning, Math.min(remaining, 2_147_483_647));
+    }
+    refreshWarning();
+    return () => window.clearTimeout(timer);
+  }, [awaitingReceipt, warningAt]);
+  return <>
+    <Facts entries={[
+      ["Recipient", delivery.recipient],
+      ["Start date", date(delivery.startsAt)],
+      ["Tracking number", delivery.trackingNumber ?? "Awaiting tracking number"],
+      ["Delivery exception", delivery.deliveryException ?? "None recorded"],
+      ["Receipt", delivery.receiptId ?? (delivery.state === "verified" ? "Previously verified" : "Awaiting receipt")],
+      ["Received", date(delivery.receivedAt)],
+    ]} />
+    {awaitingReceipt && atRisk && <Notice tone="error">Laptop delivery at risk. A custody receipt is still needed.</Notice>}
+    {delivery.canManage && awaitingReceipt && <>
+      {delivery.serial && <p><a href={`#/assets/${delivery.assetId}`}>Open device custody →</a></p>}
+      {delivery.assigned ? <ActionForm
+        title="Record laptop tracking"
+        path={`/lifecycle/device-deliveries/${delivery.id}/tracking`}
+        defaults={{ revision: delivery.revision, trackingNumber: null, deliveryException: null }}
+        fields={[
+          { name: "trackingNumber", label: "Carrier tracking number", value: delivery.trackingNumber ?? "" },
+          { name: "deliveryException", label: "Delivery exception", type: "textarea", value: delivery.deliveryException ?? "" },
+        ]}
+        onSaved={onSaved}
+      /> : <Notice>Assign this laptop to the new hire in Devices to record tracking.</Notice>}
+      <PhysicalHandoffForm id={delivery.id} revision={delivery.revision} onSaved={onSaved} />
+    </>}
+  </>;
+}
+
+function ItDeliveries() {
+  const deliveries = useRemote<{ items: JoinerDelivery[] }>("/lifecycle/device-deliveries");
+  return <>
+    <Hero eyebrow="People" title="New-hire laptop deliveries" />
+    <ErrorNotice error={deliveries.error} retry={deliveries.refresh} />
+    {deliveries.loading ? <Loading /> : deliveries.data?.items.length ? deliveries.data.items.map(delivery =>
+      <section className="connection-record" key={delivery.id}>
+        <div className="section-heading">
+          <h3>Laptop delivery · {delivery.serial ?? delivery.assetId}</h3>
+          <Badge value={delivery.state} />
+        </div>
+        <LaptopDelivery delivery={delivery} onSaved={deliveries.refresh} />
+      </section>
+    ) : !deliveries.error && <Empty title="No new-hire laptop deliveries assigned to you.">
+      Deliveries appear here when a new hire's device duty is assigned to you.
+    </Empty>}
+  </>;
+}
+
 export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
+  const { session } = useSession();
+  const roles = session.principal.roles;
+  return roles.includes("operator") && !roles.some(role => role === "owner" || role === "hr")
+    ? <ItDeliveries />
+    : <LifecyclePlans selectedId={selectedId} />;
+}
+
+function LifecyclePlans({ selectedId }: { selectedId?: string }) {
   const [reviewPersonId, setReviewPersonId] = useState('');
   const personName = usePeopleLabels();
   const list = useRemote<{ items: RecordValue[] }>("/lifecycle"),
     people = useRemote<{ items: RecordValue[] }>("/people"),
     members = useRemote<RecordValue[]>("/members"),
-    detail = useRemote<{ lifecycle: RecordValue; baseline: RecordValue | null; templates: { applied: RecordValue[]; skipped: RecordValue[] } | null; obligations: RecordValue[] }>(
+    detail = useRemote<{ lifecycle: RecordValue; baseline: RecordValue | null; templates: { applied: RecordValue[]; skipped: RecordValue[] } | null; obligations: RecordValue[]; deliveries: JoinerDelivery[] }>(
       selectedId ? `/lifecycle/${selectedId}` : null,
     ),
     { session } = useSession();
   const reviewedPerson = people.data?.items.find(p => p.id === reviewPersonId);
+  const deliveries = detail.data?.deliveries ?? [];
   const fields: Field[] = [
     {
       name: "personId",
@@ -169,37 +273,24 @@ export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
               </>}
             </section>}
             <h2>Outstanding and completed responsibilities</h2>
-            {detail.data.obligations.map((o) => (
+            {detail.data.obligations.map((o) => {
+              const delivery = deliveries.find(d => d.id === o.id);
+              return (
               <section className="connection-record" key={text(o.id)}>
                 <div className="section-heading">
-                  <h3>{o.kind === "task.manual" ? text(o.title) : humanize(o.kind)}</h3>
+                  <h3>{delivery ? `Laptop delivery · ${delivery.serial ?? delivery.assetId}` : o.kind === "task.manual" ? text(o.title) : humanize(o.kind)}</h3>
                   <Badge value={o.state} />
                 </div>
                 {o.kind === "task.manual" ? <LifecycleTaskCard task={o} onChanged={detail.refresh} /> : null}
                 {o.kind !== "task.manual" && <Facts
                   entries={[
                     ["Accountable owner", personName(o.owner_id)],
-                    ["Due", date(o.due_at)],
-                    ["Target", o.target],
+                    ...(delivery ? [] : [["Due", date(o.due_at)], ["Target", o.target]] as [string, unknown][]),
                     ["What remains", o.last_error],
                   ]}
                 />}
-                {String(o.kind).startsWith("device.") && (
-                  <ActionForm
-                    title="Record the physical handoff"
-                    path={`/obligations/${text(o.id)}/physical`}
-                    defaults={{ revision: o.revision }}
-                    fields={[
-                      {
-                        name: "custodyEventId",
-                        label: "Recorded receipt or return identity",
-                        required: true,
-                        hint: "Use the actual custody event created when the device was received or returned.",
-                      },
-                    ]}
-                    explanation="Record only the handoff that actually happened. An imported assignment is not a receipt or return."
-                    onSaved={detail.refresh}
-                  />
+                {delivery ? <LaptopDelivery delivery={delivery} onSaved={detail.refresh} /> : String(o.kind).startsWith("device.") && (
+                  <PhysicalHandoffForm id={text(o.id)} revision={o.revision} onSaved={detail.refresh} />
                 )}
                 {o.kind === "sessions.revoke" && o.state === "verified" && <Notice>Existing sessions were invalidated. Cancellation cannot restore those sessions; a later sign-in needs its own valid access.</Notice>}
                 {o.kind !== "task.manual" && !String(o.kind).startsWith("device.") && !o.operation_id && session.principal.roles.includes("owner") && <ActionForm
@@ -210,7 +301,8 @@ export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
                   onSaved={detail.refresh} />}
                 <Evidence value={o} />
               </section>
-            ))}
+              );
+            })}
             <ActionForm
               title="Change the effective date"
               path={`/lifecycle/${selectedId}/amend`}

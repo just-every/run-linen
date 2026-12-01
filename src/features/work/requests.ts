@@ -12,6 +12,7 @@ import { fulfilmentManagerApproval } from "./fulfilment-authority";
 import { planStages, stageStatements, stagesOf } from './approval-chain';
 import { amendFulfilment } from "./fulfilment-amend";
 import { resolveManager } from "./delegation";
+import { joinerDeliveryWriteScope, requireJoinerDelivery } from "./joiner-delivery";
 import { currentWorkPrincipal } from "./identity";
 import { ApiError, id, now } from "../../platform/http";
 import { getWork, permit, type WorkContext, type WorkRecord } from "./core";
@@ -266,7 +267,9 @@ export async function recordPhysicalHandoff(
   await currentWorkPrincipal(ctx);
   permit(ctx, ["owner", "operator"]);
   const obligation = await ctx.env.DB.prepare(
-    "SELECT * FROM work_obligations WHERE workspace_id=? AND id=? AND kind IN ('device.deliver','device.return')",
+    `SELECT o.*, l.kind AS lifecycle_kind FROM work_obligations o
+      LEFT JOIN work_lifecycle l ON l.workspace_id=o.workspace_id AND l.id=o.lifecycle_id
+      WHERE o.workspace_id=? AND o.id=? AND o.kind IN ('device.deliver','device.return')`,
   )
     .bind(ctx.principal.workspaceId, obligationId)
     .first<{
@@ -276,10 +279,13 @@ export async function recordPhysicalHandoff(
       target: string;
       beneficiary_id: string;
       kind: string;
+      lifecycle_kind: string | null;
     }>();
   if (!obligation)
     throw new ApiError(404, "not_found", "Physical obligation not found");
-  await getWork(ctx, obligation.work_id);
+  const joinerDelivery = obligation.lifecycle_kind === "join" && obligation.kind === "device.deliver";
+  if (joinerDelivery) await requireJoinerDelivery(ctx, obligationId);
+  else await getWork(ctx, obligation.work_id);
   // Lifecycle obligations name a domain person explicitly. Catalogue obligations
   // name an account and must resolve its current reviewed relationship.
   const person = obligation.lifecycle_id
@@ -307,7 +313,9 @@ export async function recordPhysicalHandoff(
   const admission = await bindingErasureGuard(ctx, person,
     obligation.lifecycle_id ? null : obligation.beneficiary_id, null);
   const [result] = await ctx.env.DB.batch([ctx.env.DB.prepare(`UPDATE work_obligations
-    SET state='verified',revision=revision+1,last_error=NULL WHERE workspace_id=? AND id=? AND revision=?
+    SET state='verified',revision=revision+1,last_error=NULL
+    ${joinerDelivery ? ", delivery_receipt_id=?" : ""}
+    WHERE workspace_id=? AND id=? AND revision=?
     AND EXISTS(SELECT 1 FROM work_people p WHERE p.workspace_id=work_obligations.workspace_id
       AND p.id=? AND p.revision=? AND p.member_id IS ? AND p.binding_id IS ? AND p.merged_into IS NULL
       AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=p.workspace_id
@@ -321,10 +329,15 @@ export async function recordPhysicalHandoff(
           AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=p.workspace_id
             AND e.person_id IN (p.member_id,'member:'||p.member_id)))))
     AND EXISTS(SELECT 1 FROM work_custody c WHERE c.workspace_id=work_obligations.workspace_id
-      AND c.id=? AND c.asset_id=work_obligations.target AND c.person_id=? AND c.kind=?)
+      AND c.id=? AND c.asset_id=work_obligations.target AND c.person_id=? AND c.kind=?
+      ${joinerDelivery ? `AND NOT EXISTS(SELECT 1 FROM work_custody later
+        WHERE later.workspace_id=c.workspace_id AND later.asset_id=c.asset_id AND later.rowid>c.rowid
+          AND later.kind IN ('reserve','assign','loan','return','receive'))` : ""})
+    ${joinerDelivery ? `AND state IN ('pending','blocked') AND ${joinerDeliveryWriteScope}` : ""}
     AND ${admission.sql}`)
-    .bind(ctx.principal.workspaceId, obligationId, input.revision, person.id, person.revision,
-      person.member_id, person.binding_id, input.custodyEventId, person.id, event.kind, ...admission.bindings)
+    .bind(...(joinerDelivery ? [input.custodyEventId] : []), ctx.principal.workspaceId, obligationId,
+      input.revision, person.id, person.revision, person.member_id, person.binding_id,
+      input.custodyEventId, person.id, event.kind, ...(joinerDelivery ? [ctx.principal.userId] : []), ...admission.bindings)
 ,obligationHistory(ctx,obligation,'work.obligation_changed',{state:obligation.state,revision:obligation.revision},{state:'verified',revision:obligation.revision+1},now())]);
   if (!result.meta.changes)
     throw new ApiError(409, "revision_conflict", "Obligation, person or reviewed binding changed");

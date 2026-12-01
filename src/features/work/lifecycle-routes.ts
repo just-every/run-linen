@@ -5,6 +5,7 @@ import { registerStockRoutes } from './stock';
 import { registerAssetContractRoutes } from "./asset-contracts";
 import { assetHistory } from "./assets";
 import { lifecycleEvidencePack } from "./lifecycle-evidence";
+import { listJoinerDeliveries, recordJoinerTracking } from "./joiner-delivery";
 import { reviewPersonBinding } from './person-binding';
 import { currentWorkPrincipal } from "./identity";
 import { workReadable, type WorkScope } from "./scope";
@@ -128,6 +129,9 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
   });
   // LIFE-006: the sponsor sees only the end dates they sponsor, and alone re-attests.
   app.get("/lifecycle/sponsored", async (c) => c.json({ items: await sponsoredAccess({ env: c.env, principal: c.get("principal") }) }));
+  app.get("/lifecycle/device-deliveries", async (c) => c.json({
+    items: await listJoinerDeliveries({ env: c.env, principal: c.get("principal") }),
+  }));
   app.post("/lifecycle/:id/reattest", async (c) => {
     const b = await jsonBody(c);
     return c.json(await reattestAccess({ env: c.env, principal: c.get("principal") }, c.req.param("id"), requiredString(b.expiresAt, "expiresAt")));
@@ -152,6 +156,7 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
       baseline: record ? JSON.parse(record.context_json || "{}").baseline ?? null : null,
       templates: record ? JSON.parse(record.context_json || "{}").templates ?? null : null,
       obligations: item ? await listObligations(ctx, item.work_id) : [],
+      deliveries: item ? await listJoinerDeliveries(ctx, c.req.param("id")) : [],
     });
   });
   app.post("/obligations/:id/physical", async (c) =>
@@ -163,6 +168,9 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
       ),
     ),
   );
+  app.post("/lifecycle/device-deliveries/:id/tracking", async (c) => c.json(await recordJoinerTracking(
+    { env: c.env, principal: c.get("principal") }, c.req.param("id"), await jsonBody(c),
+  )));
   app.post("/obligations/:id/execution", async (c) =>
     c.json(
       await bindObligationExecution(
