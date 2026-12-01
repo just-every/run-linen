@@ -9,6 +9,18 @@ export async function historyArchiveChecks(ok,request,auth,owner) {
   const actorAuth=await auth(await request('/login','POST',{email:'synthetic-linen-13001@example.test',password}));
   const subject=await ok('/members','POST',{email:'synthetic-linen-13002@example.test',name:'Bob',password,roles:['employee']},owner,201);
   const subjectAuth=await auth(await request('/login','POST',{email:'synthetic-linen-13002@example.test',password}));
+  const sourceOwner=(await ok('/session','GET',undefined,owner)).principal.userId;
+  const service=await ok('/services','POST',{
+    name:'Archive test service',description:'Order entry',businessImpact:'Orders stop',source:'owner',observedAt:new Date().toISOString(),
+  },owner,201);
+  const incident=await ok('/incidents','POST',{
+    title:'Archive test incident',serviceId:service.id,impact:'Orders blocked',cohorts:['sales'],major:true,
+  },owner,201);
+  const handoffPath='/incidents/'+incident.id+'/command-handoff';
+  const assigned=await ok(handoffPath,'POST',{revision:incident.revision,commanderId:actor.id},owner);
+  const transferred=await ok(handoffPath,'POST',{revision:assigned.revision,commanderId:sourceOwner},actorAuth);
+  await ok('/services/process-due','POST',{},owner);
+
   const work=await ok('/work','POST',{title:'synthetic-linen-13003',body:'synthetic-linen-13004',kind:'incident',deduplicationKey:'synthetic-linen-13005'},subjectAuth,201);
   for(const priority of ['P3','P2']){
     const c=await ok('/work/'+work.id+'/classification','GET',undefined,actorAuth);
@@ -33,6 +45,11 @@ export async function historyArchiveChecks(ok,request,auth,owner) {
   const retained=after.find(e=>e.id===priority.id);
   assert.ok(retained.changes.some(c=>c.field==='priority'&&c.before==='P3'&&c.after==='P2'));
   assert.equal(retained.actor,'Erased person');
+  const incidentHistory=(await ok('/service-history/'+incident.id,'GET',undefined,owner)).items;
+  const command=incidentHistory.filter(event=>event.action==='incident-command-handed-off').at(-1);
+  assert.equal(command.actor,'Erased person');
+  assert.deepEqual(command.changes.find(change=>change.field==='commander'),{field:'commander',before:'Erased person',after:sourceOwner});
+  assert.equal(command.changes.find(change=>change.field==='commandAssignedAt').after,transferred.data.commandAssignedAt);
   const imported=await ok('/imports','POST',{manifest,idempotencyKey:'synthetic-linen-13009'},owner,201);
   for(const {chunk,bytes} of chunks)await ok('/imports/'+imported.id+'/chunks/'+chunk.ordinal,'PUT',bytes,owner,200,true);
   const refused=await request('/imports/'+imported.id+'/dry-run','POST',{},owner);
@@ -102,11 +119,34 @@ export async function historyArchiveChecks(ok,request,auth,owner) {
   assert.equal((await request('/imports/'+restored.id+'/dry-run','POST',{},destination)).status,409,'An invalidated archive cannot be silently reused');
   restored=await ok('/imports','POST',{manifest:fresh.manifest,idempotencyKey:'synthetic-linen-13017'},destination,201);
   for(const {chunk,bytes}of fresh.chunks)await ok('/imports/'+restored.id+'/chunks/'+chunk.ordinal,'PUT',bytes,destination,200,true);
-  await ok('/imports/'+restored.id+'/dry-run','POST',{},destination);
+  await ok('/imports/'+restored.id+'/identities','POST',{sourceUserId:sourceOwner,targetUserId:destOwner},destination);
+  const dryRun=await ok('/imports/'+restored.id+'/dry-run','POST',{},destination);
+  assert.ok(dryRun.counts.svc_outbox > 0 && dryRun.historyOnly > 0,'Dry run reports the archived outbox');
 
-  for(let n=0;n<200;n++){const r=await ok('/imports/'+restored.id+'/resume','POST',{acceptSemanticLoss:true},destination);if(r.state==='restored'||r.state==='history_only'&&!r.processedChunks)break;assert.notEqual(n,199);}
+  for(let n=0;n<200;n++){
+    const r=await ok('/imports/'+restored.id+'/resume','POST',{acceptSemanticLoss:true},destination);
+    if(r.state==='restored'||r.state==='history_only'&&!r.processedChunks){
+      assert.ok(r.target.some(entry=>entry.table_name==='svc_outbox'&&entry.state==='history_only'&&entry.count===dryRun.counts.svc_outbox));
+      break;
+    }
+    assert.notEqual(n,199);
+  }
   const domain=await ok('/fixtures/records','GET',undefined,destination);assert.equal(domain.grants,0,'Fresh import stays inert');
   assert.ok(domain.work.some(r=>r.title==='synthetic-linen-13003'),'Business work survives with its history');
+  const restoredIncident=(await ok('/incidents','GET',undefined,destination)).items.find(record=>record.data.title===incident.data.title);
+  assert.ok(restoredIncident,'Incident survives workspace restore');
+  for(const field of ['nextUpdateAt','commandAssignedAt','cadenceMs'])
+    assert.equal(restoredIncident.data[field],transferred.data[field],field+' survives workspace restore');
+  assert.equal(restoredIncident.data.commander,destOwner);
+  assert.equal(restoredIncident.data.adoption.historical,true);
+  const restoredHistory=(await ok('/service-history/'+restoredIncident.id,'GET',undefined,destination)).items;
+  const restoredCommand=restoredHistory.filter(event=>event.action==='incident-command-handed-off').at(-1);
+  assert.equal(restoredCommand.at,command.at);
+  assert.deepEqual(restoredCommand.changes.find(change=>change.field==='commander'),{field:'commander',before:'Erased person',after:destOwner});
+  assert.equal((await request('/incidents/'+restoredIncident.id+'/command-handoff','POST',{revision:restoredIncident.revision,commanderId:destOwner},destination)).status,409);
+  await ok('/services/process-due','POST',{},destination);
+  assert.ok(!(await ok('/service-notifications','GET',undefined,destination)).items.some(item=>item.record_id===restoredIncident.id),
+    'Archived incidents and reminders stay inert');
   const staleForeign=await ok('/imports','POST',{manifest,idempotencyKey:'synthetic-linen-13016'},destination,201);
   for(const {chunk,bytes}of chunks)await ok('/imports/'+staleForeign.id+'/chunks/'+chunk.ordinal,'PUT',bytes,destination,200,true);
   assert.equal((await request('/imports/'+staleForeign.id+'/dry-run','POST',{},destination)).status,409,'A later source import cannot discard its carried removal markers');

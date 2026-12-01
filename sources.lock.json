@@ -612,7 +612,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ef5562821531323895e171cf5e5430dc99c9535455ea0b1b9ba59adebbb820b3",
+      "sha256": "8e6693cc095b9a3aedcfbf7cc7a38900e7c3524fec5703c866e758ad9b5b3701",
       "executable": false
     },
     "ADOPTION.md": {
@@ -648,7 +648,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "732a663019f042244f22b98782add34a88b9bb6c6a3c73374ac836c799d687e0",
+      "sha256": "465c9f56418ee85350102f7af1a3ce0c54eb56762339fc64e59eba2f21b60a42",
       "executable": false
     },
     "DEMO.md": {
@@ -2612,7 +2612,7 @@
       "executable": false
     },
     "src/features/history/registry.ts": {
-      "sha256": "a4bafbb79fa5f73d9dcee2cf21d0c35b599181f97ba49bb2d93c4c7e290961e6",
+      "sha256": "dd3aa3637e57118f1d3680282b9ecd5b7487e1b9d1f29b2aaacb5e4fc125ebb7",
       "executable": false
     },
     "src/features/history/service-erasure.ts": {
@@ -2932,7 +2932,7 @@
       "executable": false
     },
     "src/features/services/integrations.ts": {
-      "sha256": "56067a408265a948f8ab31f84c449122800a4f8e84ecd6413f172db1be64d84a",
+      "sha256": "825c8094460577a1ff724d809b5abdd36f971a6ec58569c42670d587e8aa880b",
       "executable": false
     },
     "src/features/services/monitoring-source.ts": {
@@ -6836,7 +6836,7 @@
       "executable": false
     },
     "tests/adoption/history-cases.mjs": {
-      "sha256": "ced742d23eb9479609b580c1cf520b9ce16a8f15d37847fb5de3645131118a7d",
+      "sha256": "300a80e72767e38ad10ea5b457abcbdf3d208a107fe64539bece9811f010df72",
       "executable": false
     },
     "tests/adoption/knowledge-draft-cases.mjs": {
@@ -7124,7 +7124,7 @@
       "executable": false
     },
     "tests/services/employee-notice-cases.mjs": {
-      "sha256": "bfe453b8260fd7427f06b9d50cac9a39ccd59521f7126d4c882e2c76de3eff84",
+      "sha256": "c69c349b0490aee7650ae0f1adc5806ed2598e302be7b80174f26951db0962b8",
       "executable": false
     },
     "tests/services/integration-worker.ts": {
@@ -7168,7 +7168,7 @@
       "executable": false
     },
     "tests/services/worker.ts": {
-      "sha256": "2b46ba49a00d803043e0fe901e86b48b2c2017d632871041999ff4261786de79",
+      "sha256": "00d341fe5516dad6b6fb5ca59d116e2e114d26eea5be3ca35a2ea245ce6c8a12",
       "executable": false
     },
     "tests/site/site.test.mjs": {

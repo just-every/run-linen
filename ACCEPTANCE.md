@@ -1821,8 +1821,8 @@ Core · target · **partial** · Rules D-2
 3. The commander is visible on the incident, with transfers recorded in its timeline. Stale or unauthorized handoffs are refused.
 4. A missed update cadence prompts the current commander, including after a handoff.
 
-**Evidence.** `src/features/services/incidents.ts`, `src/features/services/integrations.ts`, `src/ui/service-space.tsx`, `tests/services/employee-notice-cases.mjs` via `tests/services/run.mjs`, `tests/ui/operations-console-journeys.mjs`
-**Gap.** Local API and browser cases cover scoped command handoff, its history and overdue reminders to the new commander. Live Slack or Teams war rooms and external on-call paging remain unproven.
+**Evidence.** `src/features/services/incidents.ts`, `src/features/services/integrations.ts`, `src/ui/service-space.tsx`, `tests/services/employee-notice-cases.mjs` via `tests/services/run.mjs`, `tests/ui/operations-console-journeys.mjs`, `tests/adoption/history-cases.mjs` via `tests/adoption/runtime.mjs`
+**Gap.** Local API and browser cases cover scoped command handoff and its history. A webhook fixture checks reminder routing to the new commander. Workspace restore retains attributed command history with reminders inert. Automated Slack or Teams war-room creation and live external on-call paging are still missing.
 
 #### INC-002 — Monitoring and alert intake
 

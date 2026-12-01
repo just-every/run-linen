@@ -98,55 +98,68 @@ function incidentReminder(r: ServiceRecord) {
     return { at, recipient: r.data.commander || r.ownerId };
 }
 
-// Fence the outbox claim against a handoff or update published during the sweep.
-const currentIncidentReminder = `EXISTS (
-    SELECT 1 FROM svc_records r WHERE r.workspace_id=svc_outbox.workspace_id AND r.id=svc_outbox.record_id AND r.kind='incident'
-    AND COALESCE(json_extract(r.data_json,'$.adoption.historical'),0)=0
-    AND COALESCE(json_extract(r.data_json,'$.status'),'') NOT IN ('restored','closed')
-    AND COALESCE(NULLIF(json_extract(r.data_json,'$.commander'),''),r.owner_id)=svc_outbox.recipient_id
-    AND MAX(COALESCE(json_extract(r.data_json,'$.commandAssignedAt'),''),json_extract(r.data_json,'$.nextUpdateAt'))=svc_outbox.next_at
+// A new revision can change the cadence, commander or record access.
+const incidentReminderFence = ` AND EXISTS (
+    SELECT 1 FROM svc_records r WHERE r.workspace_id=svc_outbox.workspace_id AND r.id=svc_outbox.record_id
+    AND r.revision=?
+) AND EXISTS (
+    SELECT 1 FROM memberships m WHERE m.workspace_id=svc_outbox.workspace_id
+    AND m.user_id=? AND m.active=1 AND m.roles_json=?
 )`;
 
 export async function deliverNotifications(env: Env, p: Principal) {
     const out = await env.DB.prepare("SELECT * FROM svc_outbox WHERE workspace_id=? AND state='pending' AND kind!='employee-notice' AND next_at<=? ORDER BY next_at LIMIT 50").bind(p.workspaceId, now()).all<any>();
     const results = [];
     for (const job of out.results) {
-        const member = await env.DB.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(p.workspaceId, job.recipient_id).first<{
-            roles_json: string;
-        }>();
         const raw = await env.DB.prepare('SELECT * FROM svc_records WHERE workspace_id=? AND id=?').bind(p.workspaceId, job.record_id).first<RecordRow>();
         const record = raw && dto(raw);
+        if (record && !readable(p, record)) continue;
+        const sender = await env.DB.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1')
+            .bind(p.workspaceId, p.userId).first<{ roles_json: string }>();
+        const liveRoles: string[] = sender ? JSON.parse(sender.roles_json) : [];
+        const actor = { ...p, roles: p.roles.filter(role => liveRoles.includes(role)) };
+        if (!sender || !staff(actor))
+            throw new ApiError(403, 'sender_revoked', 'Current service sender authority required');
+        if (record && !readable(actor, record)) continue;
+
         const updateDue = job.kind === 'update-due';
+        const fence = updateDue && record ? incidentReminderFence : '';
+        const fenceBindings = updateDue && record ? [record.revision, p.userId, sender.roles_json] : [];
         if (updateDue && record) {
             const reminder = incidentReminder(record);
             if (reminder?.recipient !== job.recipient_id || reminder?.at !== job.next_at) {
                 await env.DB.batch([
                     env.DB.prepare(`UPDATE svc_outbox SET state='superseded',error=NULL
-                        WHERE id=? AND workspace_id=? AND state='pending' AND NOT ${currentIncidentReminder}`).bind(job.id, p.workspaceId),
-                    notificationEvent(env.DB, p, record, job, 'pending', 'superseded'),
+                        WHERE id=? AND workspace_id=? AND state='pending'${fence}`).bind(job.id, p.workspaceId, ...fenceBindings),
+                    notificationEvent(env.DB, actor, record, job, 'pending', 'superseded'),
                 ]);
                 continue;
             }
         }
+
+        const member = await env.DB.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(p.workspaceId, job.recipient_id).first<{
+            roles_json: string;
+        }>();
         const recipient: Principal = { userId: job.recipient_id, workspaceId: p.workspaceId, roles: member ? JSON.parse(member.roles_json) : [] };
         if (!member || !record || !readable(recipient, record) || (updateDue && !staff(recipient))) {
-            const writes=[env.DB.prepare("UPDATE svc_outbox SET state='access_revoked',error='Recipient access unavailable' WHERE id=? AND workspace_id=? AND state='pending'").bind(job.id,p.workspaceId)];
-            if(record)writes.push(notificationEvent(env.DB,p,record,job,'pending','access_revoked'));
+            const writes=[env.DB.prepare(`UPDATE svc_outbox SET state='access_revoked',error='Recipient access unavailable'
+                WHERE id=? AND workspace_id=? AND state='pending'${fence}`).bind(job.id, p.workspaceId, ...fenceBindings)];
+            if (record) writes.push(notificationEvent(env.DB, actor, record, job, 'pending', 'access_revoked'));
             await env.DB.batch(writes);
             continue;
         }
-        if(!readable(p,record))continue;const sender=await env.DB.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(p.workspaceId,p.userId).first<{roles_json:string}>();if(!sender||!JSON.parse(sender.roles_json).some((role:string)=>['owner','operator'].includes(role)))throw new ApiError(403,'sender_revoked','Current service sender authority required');
         const settings = await env.DB.prepare('SELECT settings_json FROM workspace_settings WHERE workspace_id=?').bind(p.workspaceId).first<{
             settings_json: string;
         }>();
         const connectionId = settings ? JSON.parse(settings.settings_json).notificationConnectionId : null;
         let conn;
         try {
-            conn = await connection(env, p, connectionId, 'notification-webhook');
+            conn = await connection(env, actor, connectionId, 'notification-webhook');
         }
         catch {
-            await env.DB.prepare("UPDATE svc_outbox SET error='Notification connection missing' WHERE id=? AND workspace_id=?").bind(job.id, p.workspaceId).run();
-            results.push({ id: job.id, state: 'needs_configuration' });
+            const updated = await env.DB.prepare(`UPDATE svc_outbox SET error='Notification connection missing'
+                WHERE id=? AND workspace_id=? AND state='pending'${fence}`).bind(job.id, p.workspaceId, ...fenceBindings).run();
+            if (updated.meta.changes) results.push({ id: job.id, state: 'needs_configuration' });
             continue;
         }
         const currentSettings = await env.DB.prepare('SELECT settings_json FROM workspace_settings WHERE workspace_id=?').bind(p.workspaceId).first<{
@@ -156,13 +169,13 @@ export async function deliverNotifications(env: Env, p: Principal) {
             results.push({ id: job.id, state: 'held' });
             continue;
         }
-        await assertAdoptionEffectAllowed({ env, principal: p }, { resource: job.record_id, action: 'notification.send' });
+        await assertAdoptionEffectAllowed({ env, principal: actor }, { resource: job.record_id, action: 'notification.send' });
         const claim = "UPDATE svc_outbox SET state='sending',attempts=attempts+1,connection_id=? WHERE id=? AND workspace_id=? AND state='pending'";
-        const claimed = await env.DB.batch([env.DB.prepare(updateDue ? `${claim} AND ${currentIncidentReminder}
+        const claimed = await env.DB.batch([env.DB.prepare(updateDue ? `${claim}${fence}
             AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id=svc_outbox.workspace_id
                 AND m.user_id=svc_outbox.recipient_id AND m.active=1 AND m.roles_json=?)` : claim)
-            .bind(connectionId,job.id,p.workspaceId,...(updateDue ? [member.roles_json] : [])),
-          notificationEvent(env.DB,p,record,job,'pending','sending')]);
+            .bind(connectionId, job.id, p.workspaceId, ...fenceBindings, ...(updateDue ? [member.roles_json] : [])),
+          notificationEvent(env.DB, actor, record, job, 'pending', 'sending')]);
         if (!claimed[0].meta.changes)
             continue;
         let state = 'unknown', error: string | null = null, ref: string | null = null;
@@ -187,7 +200,7 @@ export async function deliverNotifications(env: Env, p: Principal) {
             error = 'Transport outcome unknown; reconciliation required';
         }
         await env.DB.batch([env.DB.prepare("UPDATE svc_outbox SET state=?,error=?,provider_ref=? WHERE id=? AND workspace_id=? AND state='sending'").bind(state,error,ref,job.id,p.workspaceId),
-          notificationEvent(env.DB,p,record,job,'sending',state)]);
+          notificationEvent(env.DB, actor, record, job, 'sending', state)]);
         results.push({ id: job.id, state });
     }
     return results;
