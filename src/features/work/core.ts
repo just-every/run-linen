@@ -17,6 +17,7 @@ import { assertCloseable } from "./catalog-tasks";
 import { quotesForRequest } from "./catalog-quotes";
 import { groupMember } from "./desk-groups";
 import { routeUnplaced } from "./desk-routing";
+import { inviteSatisfactionSurvey, satisfactionForRequester } from "./satisfaction";
 import type { Env, Principal } from "../../platform/types";
 import { ApiError, id, now } from "../../platform/http";
 export interface WorkContext {
@@ -169,6 +170,7 @@ export async function createWork(
     departmentId?: string | null;
     sensitivity?: string;
     context?: unknown;
+    portalIntake?: true;
   },
   internal?: { admittedLifecycleBeneficiary?: string; statements: (workId: string) => D1PreparedStatement[] },
 ) {
@@ -229,7 +231,7 @@ export async function createWork(
     ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1) AND (? IS NULL OR EXISTS(SELECT 1 FROM work_departments WHERE workspace_id=? AND id=? AND active=1)) THEN 1 ELSE 0 END)`).bind(guard+':department',p.workspaceId,p.userId,departmentId,p.workspaceId,departmentId),
     ctx.env.DB.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard+':department'),
     ctx.env.DB.prepare(
-      "INSERT OR IGNORE INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,sensitivity,created_at,updated_at,context_json,dedup_key,request_hash,pending_person_id,department_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT OR IGNORE INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,sensitivity,created_at,updated_at,context_json,dedup_key,request_hash,pending_person_id,department_id,portal_intake) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).bind(
       workId,
       p.workspaceId,
@@ -245,6 +247,7 @@ export async function createWork(
       requestHash,
       input.pendingPersonId || null,
       departmentId,
+      Number(input.portalIntake === true),
     ),
     ticketHistory(ctx,{id:workId,requester_id:p.userId,beneficiary_id:beneficiaryId,sensitivity:input.sensitivity??'normal'},'work.created',null,{state:'open',type:input.kind??'request',title:input.title,assignee:null,department:departmentId},t),
     // The conflict check is in the same transaction as every intake side effect.
@@ -428,7 +431,9 @@ export async function conversation(ctx: WorkContext, workId: string) {
     .bind(work.requester_id, work.assignee_id).first();
   const current=await getWork(ctx,workId);
   if((current.department_id??null)!==(work.department_id??null)||privateAllowed&&!workPrivateReadable(ctx.principal,current)||attachments.results.some((file:any)=>!workAttachmentAllowed(ctx.principal,current,file.visibility==='private')))throw new ApiError(409,'department_authority_changed','Ticket workspace or current authority changed; reload');
-  return { permissions:{attachment:workAttachmentAllowed(ctx.principal,current,false,true),privateAttachment:workAttachmentAllowed(ctx.principal,current,true,true),reply:workReplyAllowed(ctx.principal,current),privateReply:workReplyAllowed(ctx.principal,current,true),transition:workTransitionAllowed(ctx.principal,current,'close'),participantTransition:workTransitionAllowed(ctx.principal,current,'reopen')}, work: { ...work, ...names }, ...await pendingRequestSnapshot(ctx,work), messages: messages.results, attachments: attachments.results, quotes: workReadable({...ctx.principal,departmentRoles:[]},current)?await quotesForRequest(ctx, workId):[], progress: await requestProgress(ctx, workId) };
+  const satisfaction = current.state === 'closed' && current.requester_id === ctx.principal.userId
+    ? await satisfactionForRequester(ctx, workId) : undefined;
+  return { permissions:{attachment:workAttachmentAllowed(ctx.principal,current,false,true),privateAttachment:workAttachmentAllowed(ctx.principal,current,true,true),reply:workReplyAllowed(ctx.principal,current),privateReply:workReplyAllowed(ctx.principal,current,true),transition:workTransitionAllowed(ctx.principal,current,'close'),participantTransition:workTransitionAllowed(ctx.principal,current,'reopen')}, work: { ...work, ...names }, satisfaction, ...await pendingRequestSnapshot(ctx,work), messages: messages.results, attachments: attachments.results, quotes: workReadable({...ctx.principal,departmentRoles:[]},current)?await quotesForRequest(ctx, workId):[], progress: await requestProgress(ctx, workId) };
 }
 // The public line each conversation command records, in words people read.
 const transitionLabels: Record<string, string> = { reopen: "Reopened", cancel: "Cancelled", close: "Closed", pause: "Paused", resume: "Resumed", assign: "Assigned" };
@@ -513,7 +518,7 @@ export async function transitionWork(
       {state:work.state,assignee:work.assignee_id,closedAt:work.closed_at??null,pausedAt:work.paused_at,pausedMs:Number(work.paused_ms),waitingOn:priorPause?.waiting_on??'none',status:priorPause?.status_id??null,resolutionCode:priorResolution?.code??null,closeNotes:priorResolution?.close_notes??null},
       {state,assignee:assigneeId??work.assignee_id,closedAt:state==='closed'?t:null,pausedAt:state==='paused'?t:null,pausedMs:Number(work.paused_ms)+(work.paused_at?Math.max(0,Date.parse(t)-Date.parse(work.paused_at)):0),waitingOn:command==='pause'?waiting??'none':'none',status:command==='pause'?statusId:null,resolutionCode:command==='close'?desk.resolutionCode??null:priorResolution?.code??null,closeNotes:command==='close'?reason:priorResolution?.close_notes??null},t),
     ...cancelledTasks.flatMap(row=>[ctx.env.DB.prepare("UPDATE work_obligations SET state=?,last_error=?,revision=revision+1 WHERE workspace_id=? AND id=? AND revision=? AND state=? AND operation_id IS ?").bind(row.operation_id?'unknown':'cancelled','Cancellation requested; reconcile every applied or uncertain effect',ctx.principal.workspaceId,row.id,row.revision,row.state,row.operation_id),obligationHistory(ctx,row,'work.obligation_changed',{state:row.state,revision:row.revision},{state:row.operation_id?'unknown':'cancelled',revision:row.revision+1},t)]),
-    ...(resolution?[resolution]:[]),
+    ...(resolution?[resolution, inviteSatisfactionSurvey(ctx, workId, revision + 1, t)]:[]),
     ...(commitment?[commitment]:[]),
     ...(work.paused_at||command==='pause'?slaPauseStatements(ctx,workId,command,waiting,t,statusId):[]),
   ];

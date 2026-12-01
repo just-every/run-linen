@@ -6,7 +6,13 @@ import { reportCsv, reportXlsx } from './report-files';
 import { listReports, runSavedReport, saveReport, reportAudit } from './report-store';
 import { reportRecipients, listReportSchedules, createReportSchedule, setReportSchedule, runReportSchedule } from './report-schedules';
 import { createBiExport, listBiExports, biReceipts, runBiExport, reconcileBiExport, setBiActive } from './bi-exports';
+import { satisfactionReport } from './satisfaction-report';
 export function registerReportRoutes(app:Hono<AppEnv>) {
+  app.get('/reports/satisfaction', async c => {
+    const result = await satisfactionReport({ env: c.env, principal: c.get('principal') });
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(result);
+  });
   app.get('/reports/schema',async c=>{await reportReader({env:c.env,principal:c.get('principal')});return c.json({sources:reportSources,gaps:['Slack delivery requires CHANNEL-001.','BI supports CSV to S3, Google Cloud Storage and Azure Blob, and direct row upserts to pre-existing Snowflake and BigQuery tables. The Parquet alternative is not built.','Owner-only destination consent is conservative proposed policy pending ct.'],semantics:{location:'Ticket-declared context.location; missing values remain null.',filters:'Exact typed field equality; groupBy counts matching rows by one field.',schedule:'Weekly or nightly at 00:00 UTC, next occurrence after authorization.',sourceScopes:'Tickets: normal non-HR report scope. Assets: owner/operator. Lifecycle: owner. Changes: current service visibility.'}});});
   app.get('/reports/recipients',async c=>c.json({items:await reportRecipients({env:c.env,principal:c.get('principal')})}));
   app.post('/reports/preview',async c=>c.json(await buildReport({env:c.env,principal:c.get('principal')},await jsonBody(c))));

@@ -10,6 +10,7 @@ import { RecurringTasks } from './recurring-work';
 import { WorkaroundSuggestions } from "./workaround-suggestions";
 import { RepairCoverage } from "./asset-contracts";
 import { WorkTime } from "./work-time";
+import { WorkSatisfaction } from "./work-satisfaction";
 import { useEffect, useState, type FormEvent } from "react";
 import { date, humanize, text, type RecordValue } from "./api";
 import { useMutation, useRemote, useSession } from "./state";
@@ -173,6 +174,7 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
         {access === "shared" && <Notice>Shared with you. You can read and reply to its public messages.</Notice>}
         <ConversationHistory conversation={detail.data!} />
       </section>
+      {detail.data?.satisfaction && <WorkSatisfaction key={work.id} workId={work.id} responded={detail.data.satisfaction.responded} onChanged={detail.refresh} />}
       {!access && (mine || operator) && <WorkOutcome key={work.id} work={work} onChanged={changed} pendingPerson={detail.data?.pendingPerson} />}
       <BundleProgress key={`bundle-${work.id}`} workId={work.id} />
       {sponsorReminder && work.beneficiary_id === session.principal.userId && <SponsorReattest context={sponsorReminder} onChanged={changed} />}
