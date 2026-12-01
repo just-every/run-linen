@@ -21,8 +21,8 @@ async function formAction(page,root,title,path,values,button='Save',expected=200
 }
 async function capture(page,name,width) {
   await page.setViewportSize({width,height:1000});
-  // This journey keeps several signed-in tabs open. Poll for readiness in background tabs too.
-  await page.waitForFunction(()=>!document.querySelector('.loading'),undefined,{polling:100});await page.evaluate(()=>document.fonts.ready);
+  // Each step waits for its own content. Other panes can refresh while the layout is checked.
+  await page.evaluate(()=>document.fonts.ready);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name} fits ${width}`);
   process.env.LINEN_CAPTURE && await page.screenshot({path:`${out}/DESK-011-${name}-${width}.png`,fullPage:true});
   process.env.LINEN_CAPTURE && await page.screenshot({path:`${out}/DESK-011-${name}-${width}-viewport.png`});

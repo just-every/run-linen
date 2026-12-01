@@ -7044,7 +7044,7 @@
       "executable": false
     },
     "tests/ui/department-browser.mjs": {
-      "sha256": "f4a874779b3ef1a0ca87f79e72e7ca276071967a92b60681759f415851fccba7",
+      "sha256": "be1c8a136701c99cfdddc9400a8d5745bda767a8e0914aa84b48909ccbcf43d6",
       "executable": false
     },
     "tests/ui/department-role-journey.mjs": {
