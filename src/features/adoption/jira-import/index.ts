@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import { readD1ImportJob } from '../../../modules/import-kit/src/d1/index';
 import type { AppEnv } from '../../../platform/types';
-import { jobContext, requestContext } from '../freshservice-import/context';
+import { jobContext } from '../freshservice-import/context';
 import { registerSavedTicketImportRoutes } from '../saved-ticket-import';
 import { jiraImporter } from '../lightweight-import/jira';
 import { parseJira } from './format';
@@ -28,16 +28,6 @@ export function registerJiraImportRoutes(parent: Hono<AppEnv>) {
       };
     },
   }, jiraImporter);
-  parent.get(base, async c => {
-    const context = await requestContext(c, 'jira');
-    const guard = context.authorization.predicate('read', context.destination);
-    const jobs = await c.env.DB.prepare(`SELECT id,state,checkpoint,total FROM ik_jobs
-      WHERE destination=? AND principal_id=? AND namespace LIKE 'jira:%' AND mapping_version=? AND (${guard.sql})
-      ORDER BY state IN ('queued','applying') DESC, rowid DESC LIMIT 100`)
-      .bind(context.destination, context.authorization.principalId, MAPPING_VERSION, ...guard.params ?? []).all();
-    c.header('Cache-Control', 'private, no-store');
-    return c.json({ jobs: jobs.results });
-  });
   parent.get(`${base}/:id/tickets`, async c => {
     c.header('Cache-Control', 'private, no-store');
     const id = c.req.param('id');

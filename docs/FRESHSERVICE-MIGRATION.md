@@ -4,6 +4,13 @@ D1 source at `4c83ea57efc3a5b462426c6abc88826b72375112`, with a Linen-owned nati
 work adapter. Existing Linen archive import/export and live Freshservice
 coexistence keep their separate routes. No provider URL is fetched by this kit.
 
+In **Existing desk & backups**, open **Import saved tickets**, enter the Freshservice
+account slug and choose the exported files. Preview the records, expand a source
+ticket to review omissions and attachment visibility, then save the reviewed
+import. **Import reviewed tickets** applies it. After an interruption, open
+**Your Freshservice imports** to continue at the last recorded ticket. Completed
+imports link to the native tickets and retained source files.
+
 ## Supported files and truthful omissions
 
 Supply exact file bytes in canonical base64. CSV and JSON use UTF-8.

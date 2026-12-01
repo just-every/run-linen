@@ -1,3 +1,4 @@
+import { SavedTicketImport } from './saved-ticket-import';
 import { AdoptionChoices } from "./adoption-choices";
 import { JiraImport } from "./jira-import";
 import { ImportFiles } from "./import-files";
@@ -7,7 +8,8 @@ import { useMutation, useRemote, useSession } from "./state";
 import { ActionForm } from "./forms";
 import { date, text, type RecordValue } from "./api";
 import { Hero, ErrorNotice, Evidence, Notice, Badge, Empty } from "./primitives";
-export function AdoptionSpace({ selectedId, jiraJobId }: { selectedId?: string; jiraJobId?: string }) {
+export function AdoptionSpace({ selectedId, parameters }: { selectedId?: string; parameters: URLSearchParams }) {
+  const jiraJobId = parameters.get("jiraJob") ?? undefined;
   const { session } = useSession();
   const action = useMutation(),
     [exportId, setExportId] = useState(""),
@@ -50,6 +52,7 @@ export function AdoptionSpace({ selectedId, jiraJobId }: { selectedId?: string; 
         </p>
       </Hero>
       <ErrorNotice error={action.error ?? record.error} />
+      {!selectedId && session.principal.roles.includes("owner") && <SavedTicketImport parameters={parameters} />}
       {!selectedId && session.principal.roles.includes('owner') && <JiraImport key={jiraJobId ?? 'new'} jobId={jiraJobId} />}
       {selectedId ? (
         <>

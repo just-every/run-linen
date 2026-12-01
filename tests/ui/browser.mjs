@@ -4,7 +4,7 @@ import { pendingPersonJourney } from './pending-person-journey.mjs';
 import { catalogTaskJourney } from './catalog-task-journey.mjs';
 import { sandboxJourney, sandboxBoundaryJourney } from './sandbox-journey.mjs';
 import { lifecycleTemplateJourney } from './lifecycle-template-journey.mjs';
-import { jiraImportJourney, lightweightImportJourney } from './lightweight-import-journey.mjs';
+import { savedDeskJourney, jiraImportJourney, lightweightImportJourney } from './lightweight-import-journey.mjs';
 import { applicationJourney, catalogFormJourney, catalogAudienceJourney } from './application-journey.mjs';
 import { catalogQuoteJourney } from './catalog-quote-journey.mjs';
 import { knowledgeAttachmentJourney } from './knowledge-draft-journey.mjs';
@@ -50,7 +50,7 @@ page.on("pageerror", (e) => errors.push(String(e)));
 const checks = [];
 // The installed suite runs every group; CI schedules these same groups once each.
 const group = process.env.LINEN_BROWSER_GROUP || 'all';
-if (!['all', 'core', 'configuration', 'operations', 'localization'].includes(group)) {
+if (!['all', 'core', 'configuration', 'operations', 'localization', 'move-in'].includes(group)) {
   await browser.close();
   throw Error('Unknown LINEN_BROWSER_GROUP: ' + group);
 }
@@ -583,6 +583,9 @@ try {
   if (group === 'all' || group === 'core' || group === 'localization') {
     await journey('portalLocalizationJourney', () => portalLocalizationJourney({browser,page,api,base}));
     checks.push('An employee saves US Spanish, submits the same catalog item and reads reviewed knowledge with an English fallback');
+  }
+  if (['all','configuration','move-in'].includes(group)) {
+    await journey('savedDeskJourney', () => savedDeskJourney({page,base,api}));
   }
   if (group === 'all' || group === 'configuration') {
     const started = Date.now();

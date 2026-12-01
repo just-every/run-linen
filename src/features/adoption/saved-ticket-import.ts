@@ -73,6 +73,17 @@ function report(plan: Awaited<ReturnType<typeof planD1Import>>, freshserviceTick
     ...(freshserviceTickets ? {attachments:records.reduce((count, record) => count + (record.attachments?.length ?? 0), 0)} : {})},
     diagnostics:plan.diagnostics, artifacts:plan.source.artifacts.map(({original,...metadata})=>({...metadata,status:original?.status})), records};
 }
+export async function listSavedImports(context: D1ImportContext, prefix: string, version: string) {
+  const guard = context.authorization.predicate('read', context.destination);
+  const rows = await context.storage.database.prepare(`SELECT id, state, checkpoint, total,
+      substr(namespace, length(?) + 1) AS account FROM ik_jobs
+      WHERE destination=? AND principal_id=? AND namespace LIKE ? AND mapping_version=? AND (${guard.sql})
+      ORDER BY state IN ('queued','applying','failed') DESC, rowid DESC LIMIT 100`)
+    .bind(prefix + ':' + context.destination + ':', context.destination, context.authorization.principalId,
+      prefix + ':%', version, ...guard.params ?? []).all();
+  return { jobs: rows.results };
+}
+
 /** Mount behind Linen authenticated/CSRF middleware, alongside native adoption. */
 export function registerSavedTicketImportRoutes<Parsed extends ParsedTickets, Alternate extends ParsedTickets>(
   parent:Hono<AppEnv>,
@@ -92,6 +103,7 @@ export function registerSavedTicketImportRoutes<Parsed extends ParsedTickets, Al
     const code=/^[A-Z][A-Z0-9_]+$/.test(message)?message:message.includes('IMPORT_ATOMIC_GUARD')?'IMPORT_ATOMIC_GUARD':'freshservice_import_failed';
     return c.json({error:{code,message:'Import refused; refresh the review or resolve the recorded conflict'}},code==='freshservice_import_failed'?422:409);
   });
+  app.get(base, async c => c.json(await listSavedImports(await requestContext(c, importer.namespacePrefix), importer.namespacePrefix, importer.mappingVersion)));
   app.post(`${base}/dry-run`,async c=>{
     requireSavedImportOwner(c);
     const {plan,preview,freshserviceTickets}=await reviewRequest(c,await importBody(c.req.raw));

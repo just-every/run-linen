@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { savedFile } from './saved-import-files';
 import { ErrorNotice, Notice } from './primitives';
 import { useMutation, useRemote } from './state';
 
@@ -16,13 +17,6 @@ interface Review {
 }
 interface Job { id: string; state: string; checkpoint: number; total: number }
 interface ImportedTicket { id: string; issueKey: string }
-
-async function savedFile(file: File) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const chunks = [];
-  for (let i = 0; i < bytes.length; i += 32768) chunks.push(String.fromCharCode(...bytes.subarray(i, i + 32768)));
-  return { name: file.name, base64: btoa(chunks.join('')) };
-}
 
 export function JiraJsonImport() {
   const action = useMutation();

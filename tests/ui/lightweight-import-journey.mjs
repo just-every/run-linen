@@ -112,3 +112,52 @@ export async function jiraImportJourney({ page, base }) {
   assert.equal(await history.getByText('Conflicting visibility content.').count(), 0);
   console.log('PASS owner browser Jira saved-file preview, acceptance, and ticket history');
 }
+
+export async function savedDeskJourney({ page, base, api }) {
+  await page.goto(base + '/app#/imports');
+  const review = page.getByRole('region', { name: 'Import saved tickets' });
+  const root = 'tests/adoption/fixtures/freshservice/';
+  await review.getByLabel('Source account slug').fill('studio-browser');
+  const first = review.getByRole('group', { name: 'File 1', exact: true });
+  await first.getByLabel('Saved file').setInputFiles(root + 'tickets.csv');
+  await review.getByText('Add another file').click();
+  const second = review.getByRole('group', { name: 'File 2', exact: true });
+  await second.getByLabel('File contents').selectOption('conversations-json');
+  await second.getByLabel('Saved file').setInputFiles(root + 'conversations-101.json');
+  await second.getByLabel('Parent ticket ID').fill('101');
+  await review.getByText('Add another file').click();
+  const third = review.getByRole('group', { name: 'File 3', exact: true });
+  await third.getByLabel('File contents').selectOption('attachment-file');
+  await third.getByLabel('Saved file').setInputFiles({name:'diagnostic.txt',mimeType:'text/plain',buffer:Buffer.alloc(42, 65)});
+  await third.getByLabel('Parent ticket ID').fill('101');
+  await third.getByLabel('Attachment ID').fill('901');
+  await third.getByLabel('Parent conversation ID', {exact:false}).fill('802');
+  await review.getByRole('button', { name: 'Preview files' }).click();
+  await review.getByText('2 source rows · 2 ticket records · 0 rejected').waitFor();
+  await review.getByText('Source record 101', {exact:true}).click();
+  await review.getByText('diagnostic.txt · private · SHA-256', {exact:false}).waitFor();
+  const save = review.getByRole('button', {name:'Save reviewed Freshservice import'});
+  assert.equal(await save.isDisabled(), true);
+  await review.getByLabel('I accept these omissions').check();
+  await save.click();
+  await page.waitForURL('**/imports?source=freshservice&job=*');
+  const resume = '**/api/v1/adoption/freshservice-imports/*/resume';
+  let calls = 0;
+  await page.route(resume, route => ++calls === 2 ? route.abort() : route.continue());
+  await review.getByRole('button', {name:'Import reviewed tickets'}).click();
+  await review.getByText(/could not reach the service/).waitFor();
+  await page.unroute(resume);
+  await review.getByRole('link', {name:'Return to saved imports'}).click();
+  await review.getByText('Your Freshservice imports').click();
+  await review.getByRole('link', {name:'studio-browser · applying · 1 of 2'}).click();
+  await page.reload();
+  await review.getByRole('button', {name:'Continue Freshservice import'}).click();
+  await review.getByText(/Freshservice import complete/).waitFor();
+  await review.getByRole('link', {name:'Open source ticket 101'}).click();
+  const id = page.url().split('/').pop();
+  const native = await api('/work/' + id);
+  assert.equal(native.work.state,'paused');
+  assert.ok(native.messages.some(m => m.visibility === 'private' && m.body.includes('PRIVATE diagnostic')));
+  assert.ok(native.attachments.some(f => f.name === 'diagnostic.txt' && f.visibility === 'private' && f.size === 42));
+  await page.getByRole('heading',{name:'Laptop, docking issue',exact:true}).waitFor();
+}
