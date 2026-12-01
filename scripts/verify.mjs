@@ -42,6 +42,7 @@ const checks = [
   ['software license browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/software-license-browser.mjs']],
   ['report builder and exports browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs']],
   ['portal satisfaction survey browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/satisfaction-browser.mjs']],
+  ['service desk dashboard browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/service-desk-dashboard-browser.mjs']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
   ['ticket workflow browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/ticket-workflow-browser.mjs']],
 ]
@@ -96,6 +97,7 @@ const measuredSeconds = {
   "Billing browser": 36,
   "report builder and exports browser": 41,
   "portal satisfaction survey browser": 20,
+  "service desk dashboard browser": 80,
   "Configuration browser": 200,
   "Service operations browser": 160
 }

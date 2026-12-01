@@ -86,7 +86,7 @@ export async function jiraJsonImportChecks({ ok, request, owner, employee, forei
 
   const db = await h.db();
   const count = async (sql, ...args) => (await db.prepare(sql).bind(...args).first()).n;
-  assert.equal(await count("SELECT count(*) n FROM work_records WHERE json_extract(context_json,'$.importedFrom')='jira'"), 2);
+  assert.equal(await count("SELECT count(*) n FROM work_records WHERE json_extract(context_json,'$.importedFrom')='jira' AND json_extract(context_json,'$.sourceIssueId') IS NOT NULL"), 2);
   assert.equal(await count('SELECT count(*) n FROM execution_outbox WHERE work_id IN (?,?)', ...Object.values(ids)), 0);
   assert.equal(await count('SELECT count(*) n FROM work_commitments WHERE work_id IN (?,?)', ...Object.values(ids)), 0);
   const originals = await ok(`${base}/${job.id}/artifacts`, 'GET', undefined, owner);

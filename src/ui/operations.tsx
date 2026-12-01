@@ -5,6 +5,7 @@ import {DepartmentManagement} from './department-management';
 import {DepartmentRoles} from './department-roles';
 import {ApprovalMailSettings} from './approval-mail-settings';
 import { OperationsKpis } from './operations-kpis';
+import { ServiceDeskDashboard } from './service-desk-dashboard';
 import { EffortReport, type EffortReportData } from "./effort-report";
 import { SlaReport } from "./work-sla";
 import { LaborRatesForm, WorkSavedReport, type WorkSavedData } from "./work-saved";
@@ -306,6 +307,7 @@ export function ReportSpace() {
           coverage alongside every count.
         </p>
       </Hero>
+      {session.principal.roles.some(role => ["owner", "operator", "auditor"].includes(role)) && <ServiceDeskDashboard />}
       <CustomReports />
       <SatisfactionReport />
       {session.principal.roles.includes("owner") && <BiExports />}

@@ -202,7 +202,7 @@ try{
   env.DB.prepare('INSERT INTO work_ticket_workflow_notices VALUES(?,?,?,?,?,?)').bind('workflow-receipt','workspace','work',1,'owner',stamp),
  ]);
  await close()
- await run(['exec','rer','export','--output',archive])
+ await run(['exec','rer','export','--output',archivePath])
  for await(const record of fileRecords(archive)) {
   if(record.kind!=='manifest')continue;
   assert.ok(record.objects.some(object=>object.key==='workspace/knowledge/retained-article/retained-article-file'));

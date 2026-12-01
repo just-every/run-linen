@@ -2240,8 +2240,8 @@ Core · target · **partial**
 2. After a ServiceNow import, last year's SLA attainment by priority, computed from the imported `task_sla` history, matches the source instance's figure.
 3. The MTTR trend runs unbroken across the cutover month.
 
-**Evidence.** `src/features/work/knowledge.ts`, `src/features/services/economics.ts`, `tests/adoption/prior-data-upgrade.mjs`, `tests/services/run.mjs`
-**Gap.** No dashboards, CSAT, per-agent views or reporting on imported history.
+**Evidence.** `src/features/work/service-desk-dashboard.ts`, `src/ui/operations.tsx`, `tests/ui/service-desk-dashboard-browser.mjs`, `src/features/work/knowledge.ts`, `src/features/services/economics.ts`, `tests/adoption/prior-data-upgrade.mjs`, `tests/services/run.mjs`
+**Gap.** Volume, backlog, first-response time and native resolution SLA attainment have a dated, zoned dashboard with current team and agent breakdowns and ticket denominators. Native SLA uses recorded policy snapshots and pauses before the cutoff. Older overwritten policy snapshots may be unavailable. Category and channel breakdowns, resolution time, reopen rate, first-contact resolution, CSAT, approval wait, lifecycle completion and imported SLA and MTTR continuity remain open.
 
 #### REPORT-002 — Custom and scheduled reports
 
