@@ -15,7 +15,8 @@ export async function projectWork(table: string, row: Row, subjects: ContentSubj
                 ? columns(row, { note: '[erased]' }) : row;
         case 'work_satisfaction_surveys':
             return await subjects.work(row.work_id)
-                ? columns(row, { rating: null, comment: null, responded_at: null }) : row;
+                ? columns(row, { rating: null, comment: null, responded_at: null })
+                : await subjects.person(row.agent_id) ? columns(row, { comment: null }) : row;
         case 'work_pending_services':
             return await subjects.person(row.person_id) ? columns(row, { purpose: '[erased]', reason: 'Identity erased' }) : row;
         case 'work_fulfilments': {

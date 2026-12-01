@@ -73,7 +73,7 @@ export async function requestBundle(ctx: WorkContext, bundleId: string, input: R
   const purpose = requiredString(input.purpose, 'purpose', 2000), expiresAt = typeof input.expiresAt === 'string' ? input.expiresAt : undefined;
   const key = requiredString(input.deduplicationKey, 'deduplicationKey');
   const departmentId=typeof input.departmentId==='string'?input.departmentId:null;
-  const workInput = { departmentId, title: `${bundle.name} bundle`, body: purpose, deduplicationKey: key, kind: 'request', beneficiaryId: beneficiaryId === ctx.principal.userId ? undefined : beneficiaryId };
+  const workInput = { departmentId, title: `${bundle.name} bundle`, body: purpose, deduplicationKey: key, kind: 'request', beneficiaryId: beneficiaryId === ctx.principal.userId ? undefined : beneficiaryId, portalIntake: true as const };
   const replay = await ctx.env.DB.prepare('SELECT id FROM work_records WHERE workspace_id=? AND requester_id=? AND dedup_key=?').bind(ctx.principal.workspaceId, ctx.principal.userId, key).first();
   const children = bundle.items.map(item => ({ catalogId: item.catalogId, catalogRevision: item.revision, beneficiaryId, purpose, expiresAt }));
   if (replay) {

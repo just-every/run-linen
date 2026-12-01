@@ -790,6 +790,12 @@
       "name": "0921_satisfaction_surveys.sql",
       "sha256": "b2169071f512b62350a467d6adf53b80539520d0f738997193745be5bcbaa103",
       "sql": "-- Only the native portal create route records this intake channel.\nALTER TABLE work_records ADD COLUMN portal_intake INTEGER NOT NULL DEFAULT 0 CHECK(portal_intake IN (0,1));\n\nCREATE TABLE work_satisfaction_surveys (\n workspace_id TEXT NOT NULL,\n work_id TEXT NOT NULL REFERENCES work_records(id) ON DELETE CASCADE,\n group_id TEXT,\n agent_id TEXT,\n invited_at TEXT NOT NULL,\n rating TEXT CHECK(rating IN ('satisfied','dissatisfied')),\n comment TEXT CHECK(length(comment)<=2000),\n responded_at TEXT,\n PRIMARY KEY(workspace_id,work_id),\n CHECK((rating IS NULL AND responded_at IS NULL AND comment IS NULL) OR (rating IS NOT NULL AND responded_at IS NOT NULL))\n);\n\nCREATE TRIGGER work_satisfaction_erasure AFTER INSERT ON work_erasure BEGIN\n DELETE FROM work_satisfaction_surveys WHERE workspace_id=NEW.workspace_id AND work_id IN(\n  SELECT id FROM work_records WHERE workspace_id=NEW.workspace_id AND NEW.person_id IN (requester_id,beneficiary_id)\n );\n UPDATE work_satisfaction_surveys SET agent_id=NULL WHERE workspace_id=NEW.workspace_id AND agent_id=NEW.person_id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0922_satisfaction_erasure.sql",
+      "sha256": "7a56024bbc25421ef8705d7f1dbf637053aa339e79f8d5dd73864618d1ce0430",
+      "sql": "-- Pending beneficiaries can also be the subject of feedback.\nDELETE FROM work_satisfaction_surveys AS s WHERE EXISTS(\n SELECT 1 FROM work_records w JOIN work_erasure e ON e.workspace_id=w.workspace_id AND e.person_id=w.pending_person_id\n WHERE w.workspace_id=s.workspace_id AND w.id=s.work_id\n);\n\nDROP TRIGGER work_satisfaction_erasure;\n-- Clear comments that can identify an erased agent. Keep the rating and denominator.\nCREATE TRIGGER work_satisfaction_erasure AFTER INSERT ON work_erasure BEGIN\n DELETE FROM work_satisfaction_surveys WHERE workspace_id=NEW.workspace_id AND work_id IN(\n  SELECT id FROM work_records WHERE workspace_id=NEW.workspace_id\n   AND NEW.person_id IN (requester_id,beneficiary_id,pending_person_id)\n );\n UPDATE work_satisfaction_surveys SET agent_id=NULL,comment=NULL WHERE workspace_id=NEW.workspace_id AND agent_id=NEW.person_id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

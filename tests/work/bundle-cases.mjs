@@ -163,6 +163,9 @@ export async function bundleChecks({ ok, api, db, actor, future }) {
   await ok(`/obligations/${laptop.obligationId}/physical`, { revision: laptop.obligationRevision, custodyEventId: received.custodyEventId });
   status = await ok(`/work/${workId}/bundle`, undefined, 'employee');
   assert.equal(status.state, 'complete', 'CATALOG-004 the bundle completes only when all five children verify');
+  const bundleWork = (await ok(`/work/${workId}`)).work;
+  await ok(`/work/${workId}/commands`, { revision: bundleWork.revision, command: 'close', reason: 'All bundle deliveries verified' });
+  assert.deepEqual((await ok(`/work/${workId}`, undefined, 'employee')).satisfaction, { responded: false });
   await db.prepare('UPDATE work_catalog SET revision=revision+1 WHERE id=?').bind(items[4].id).run();
   assert.equal((await api(`/catalog-bundles/${bundle.id}/request`, { expectedRevision: bundle.revision, purpose: 'Second engineer', deduplicationKey: 'bundle-stale' }, 'employee')).value.code, 'bundle_changed', 'CATALOG-004 a changed item refuses the old bundle snapshot');
   console.log('PASS CATALOG-004 public routes: owner-built hardware/software/access bundle, one ticket with five child fulfilments, one atomic manager decision, per-child grants and verification, complete only after the last child verifies, stale snapshot refused');

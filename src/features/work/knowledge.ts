@@ -113,6 +113,7 @@ export async function escalateKnowledge(
     title: question,
     body: question,
     deduplicationKey,
+    portalIntake: true,
     context: {
       articleId,
       articleRevision: article.revision,

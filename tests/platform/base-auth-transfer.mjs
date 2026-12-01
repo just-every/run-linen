@@ -172,9 +172,17 @@ try{
  await env.DB.prepare("INSERT INTO configuration_masked_records(id,sandbox_id,workspace_id,masked_json) VALUES('synthetic-linen-608','synthetic-linen-430','workspace','{\"title\":\"[masked]\"}')").run();
  await seedReportingNotifications(env,stamp);
  await seedSoftwareLicensing(env,stamp);
+ const surveyWork = 'synthetic-linen-survey-archive';
+ const survey = { workspace_id: 'workspace', work_id: surveyWork, group_id: 'hardware', agent_id: 'owner',
+  invited_at: stamp, rating: 'satisfied', comment: 'The monitor is working again.', responded_at: stamp };
+ await env.DB.batch([
+  env.DB.prepare(`INSERT INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,state,created_at,updated_at,closed_at,dedup_key,portal_intake)
+    VALUES(?,'workspace','owner','owner','request','Monitor help','closed',?,?,?, ?,1)`).bind(surveyWork,stamp,stamp,stamp,surveyWork),
+  env.DB.prepare('INSERT INTO work_satisfaction_surveys VALUES(?,?,?,?,?,?,?,?)').bind(...Object.values(survey)),
+ ]);
  await close()
  await run(['exec','rer','export','--output',archive])
- const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[];
+ const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],surveyRows=[];
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){
   if(item.table==='configuration_sandboxes')sandboxRows++;
@@ -183,7 +191,9 @@ try{
   if(item.table==='mcp_credentials')mcpRows.push(item.row);
   if(item.table==='work_department_roles')roleRows.push(item.row);
   if(item.table==='work_department_role_members')roleMemberRows.push(item.row);
+  if(item.table==='work_satisfaction_surveys')surveyRows.push(item.row);
  }
+ assert.deepEqual(surveyRows,[survey],'DESK-009 native export carries every survey field');
  assert.equal(maskedRows,0,'Actual rer export excludes every masked ticket copy');
  assert.equal(sandboxRows,0,'Sandbox drafts and approvals are not portable execution authority');
  assert.deepEqual(roleRows,[{...retainedRole,active:0}],'ROLE-001 actual rer export retains scoped permissions and revision without active role authority');
@@ -229,6 +239,8 @@ try{
  assert.ok((await env.DB.prepare('SELECT revoked_at FROM intelligence_engineering_grants').first()).revoked_at)
  assert.deepEqual(await env.DB.prepare("SELECT state,secret_hash FROM rest_credentials WHERE id='synthetic-linen-5110'").first(),{state:'revoked',secret_hash:null},'REST actual native restore carries no credential authority');
  const restoredMcp=await env.DB.prepare('SELECT name,secret_hash,state,invalidated_at,queue_groups_json,grant_version FROM mcp_credentials WHERE id="mcp-grant"').first();
+ assert.deepEqual(await env.DB.prepare('SELECT * FROM work_satisfaction_surveys WHERE work_id=?').bind(surveyWork).first(),
+  survey,'DESK-009 native recovery preserves survey data and attribution');
  assert.deepEqual(JSON.parse(restoredMcp.queue_groups_json),['hardware'],'API-003 restore retains inert queue metadata');
  assert.equal(restoredMcp.grant_version,1);
  assert.equal(restoredMcp.name,'Desk bot','API-003 archive retains metadata');assert.equal(restoredMcp.secret_hash,null,'API-003 archive excludes credential hash');assert.equal(restoredMcp.state,'revoked');assert.ok(restoredMcp.invalidated_at,'API-003 restore leaves credential revoked and inert');

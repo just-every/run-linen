@@ -9,7 +9,9 @@ import { createBiExport, listBiExports, biReceipts, runBiExport, reconcileBiExpo
 import { satisfactionReport } from './satisfaction-report';
 export function registerReportRoutes(app:Hono<AppEnv>) {
   app.get('/reports/satisfaction', async c => {
-    const result = await satisfactionReport({ env: c.env, principal: c.get('principal') });
+    const ctx = { env: c.env, principal: c.get('principal') };
+    const result = await satisfactionReport(ctx);
+    await reportAudit(ctx, 'report.satisfaction_read', 'satisfaction').run();
     c.header('Cache-Control', 'private, no-store');
     return c.json(result);
   });

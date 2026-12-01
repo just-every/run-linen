@@ -3,13 +3,16 @@ import { getWork, type WorkContext } from './core';
 import { departmentNotHrSql } from './department-spaces';
 
 export const surveyPrivacySql = `w.sensitivity='normal' AND ${departmentNotHrSql('w')}
-  AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=w.workspace_id AND e.person_id IN (w.requester_id,w.beneficiary_id))`;
+  AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=w.workspace_id
+    AND e.person_id IN (w.requester_id,w.beneficiary_id,w.pending_person_id))`;
 const surveyOpenSql = `w.portal_intake=1 AND w.state='closed' AND w.merged_into IS NULL AND ${surveyPrivacySql}`;
 
 /** The close transaction records one invitation and freezes attribution at that close. */
 export function inviteSatisfactionSurvey(ctx: WorkContext, workId: string, closedRevision: number, at: string) {
   return ctx.env.DB.prepare(`INSERT INTO work_satisfaction_surveys(workspace_id,work_id,group_id,agent_id,invited_at)
-    SELECT w.workspace_id,w.id,w.group_id,w.assignee_id,? FROM work_records w
+    SELECT w.workspace_id,w.id,w.group_id,
+      CASE WHEN NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=w.workspace_id AND e.person_id=w.assignee_id)
+        THEN w.assignee_id END,? FROM work_records w
     WHERE w.workspace_id=? AND w.id=? AND w.revision=? AND ${surveyOpenSql}
       AND EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=w.workspace_id AND m.user_id=w.requester_id AND m.active=1)
     ON CONFLICT(workspace_id,work_id) DO NOTHING`)

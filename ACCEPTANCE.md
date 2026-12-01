@@ -1034,8 +1034,8 @@ Core · target · **partial** · Rules D-2
 2. See the answer in the CSAT report with the response-rate denominator.
 3. Close two eligible portal requests and let only the requester respond once per request, with an optional comment. The scoped report shows one response from two invitations by both the group and the assignee recorded at resolution.
 
-**Evidence.** `tests/ui/satisfaction-browser.mjs` exercises native close controls, requester-only feedback, duplicate refusal, and the persisted response, comment and denominator in the group and agent report.
-**Gap.** Survey invitations and responses are implemented for newly filed portal requests. Slack and other intake-channel delivery and responses remain open.
+**Evidence.** `tests/ui/satisfaction-browser.mjs` exercises requester-only feedback, duplicate refusal, and the group and agent denominator. `tests/adoption/satisfaction-cases.mjs` covers company isolation, audited reads, transfer history and erasure. `tests/platform/base-auth-transfer.mjs` checks native recovery of the survey row.
+**Gap.** Invitations cover newly filed normal portal requests outside HR. Earlier records lack a verified intake channel. Workspace transfers retain survey records as import history. Slack and other intake-channel delivery and responses remain open.
 
 #### DESK-010 — Custom fields, forms and statuses
 
