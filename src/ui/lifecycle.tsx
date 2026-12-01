@@ -17,6 +17,11 @@ import { Icon } from "./icons";
 import { PendingPeople } from "./pending-people";
 import { AccessPolicies } from "./access-policies";
 import { LifecycleTaskCard, LifecycleTemplates } from "./lifecycle-templates";
+
+function outstandingReturnsLabel(count: number) {
+  return count === 1 ? "1 device return outstanding" : `${count} device returns outstanding`;
+}
+
 export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
   const [reviewPersonId, setReviewPersonId] = useState('');
   const personName = usePeopleLabels();
@@ -28,6 +33,8 @@ export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
     ),
     { session } = useSession();
   const reviewedPerson = people.data?.items.find(p => p.id === reviewPersonId);
+  const outstandingReturns = detail.data?.obligations.filter(o =>
+    o.kind === "device.return" && o.state !== "verified" && o.state !== "cancelled").length ?? 0;
   const fields: Field[] = [
     {
       name: "personId",
@@ -95,9 +102,9 @@ export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
     { name: "removed", label: "Access to remove", type: "list" },
     {
       name: "deviceIds",
-      label: "Devices needing delivery or return",
+      label: "Additional devices needing delivery or return",
       type: "list",
-      hint: "Existing device identifiers, one per line.",
+      hint: "Leaving plans automatically include laptops in the person’s recorded custody. Add any other device identifiers one per line.",
     },
     {
       name: "baseline",
@@ -169,6 +176,7 @@ export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
               </>}
             </section>}
             <h2>Outstanding and completed responsibilities</h2>
+            {detail.data.lifecycle.kind === "leave" && <p>{outstandingReturnsLabel(outstandingReturns)}</p>}
             {detail.data.obligations.map((o) => (
               <section className="connection-record" key={text(o.id)}>
                 <div className="section-heading">
@@ -180,11 +188,11 @@ export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
                   entries={[
                     ["Accountable owner", personName(o.owner_id)],
                     ["Due", date(o.due_at)],
-                    ["Target", o.target],
+                    [o.kind === "device.return" ? "Device serial" : "Target", o.asset_serial ?? o.target],
                     ["What remains", o.last_error],
                   ]}
                 />}
-                {String(o.kind).startsWith("device.") && (
+                {String(o.kind).startsWith("device.") && o.state !== "verified" && o.state !== "cancelled" && (
                   <ActionForm
                     title="Record the physical handoff"
                     path={`/obligations/${text(o.id)}/physical`}
@@ -274,6 +282,9 @@ export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
                     <small>
                       {date(r.effective_at)} · {text(r.timezone)}
                     </small>
+                    {Number(r.outstanding_returns) > 0 && <small>
+                      {outstandingReturnsLabel(Number(r.outstanding_returns))}
+                    </small>}
                   </span>
                   <Icon name="arrow" />
                 </a>

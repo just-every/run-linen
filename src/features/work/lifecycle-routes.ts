@@ -3,7 +3,7 @@ import { registerAssetFinancialRoutes } from './asset-financials';
 import { registerAssetAuditRoutes } from './asset-audits';
 import { registerStockRoutes } from './stock';
 import { registerAssetContractRoutes } from "./asset-contracts";
-import { assetHistory } from "./assets";
+import { assetHistory, classifyAsset } from "./assets";
 import { lifecycleEvidencePack } from "./lifecycle-evidence";
 import { reviewPersonBinding } from './person-binding';
 import { currentWorkPrincipal } from "./identity";
@@ -77,6 +77,9 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
   app.get("/assets/:id/history", async (c) => c.json(await assetHistory(
     { env:c.env, principal:c.get("principal") }, c.req.param("id"),
   )));
+  app.post("/assets/:id/type", async (c) => c.json(await classifyAsset(
+    { env: c.env, principal: c.get("principal") }, c.req.param("id"), (await jsonBody(c)) as never,
+  )));
   app.get("/people", async (c) => {
     const ctx = { env: c.env, principal: c.get("principal") };
     permit(ctx, ["owner", "hr", "operator"]);
@@ -111,7 +114,10 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
     );
     const items = (
       await c.env.DB.prepare(
-        "SELECT * FROM work_lifecycle WHERE workspace_id=? ORDER BY effective_at",
+        `SELECT l.*, (SELECT COUNT(*) FROM work_obligations o
+          WHERE o.workspace_id=l.workspace_id AND o.work_id=l.work_id AND o.lifecycle_id=l.id
+          AND o.kind='device.return' AND o.state NOT IN ('verified','cancelled')) outstanding_returns
+          FROM work_lifecycle l WHERE l.workspace_id=? ORDER BY l.effective_at`,
       )
         .bind(w)
         .all<{ work_id: string }>()

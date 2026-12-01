@@ -11,6 +11,12 @@ import { date, text, humanize, type RecordValue } from "./api";
 import { useRemote } from "./state";
 import { ActionForm } from "./forms";
 import { Badge, Empty, ErrorNotice, Evidence, Facts, Hero, Loading, Notice } from "./primitives";
+
+const deviceTypeOptions = [
+  { value: "laptop", label: "Laptop" },
+  { value: "other", label: "Other device" },
+];
+
 export function AssetsSpace({selectedId}:{selectedId?:string}) {
   const [custody, setCustody] = useState<string | null>(null);
   const list = useRemote<{ items: RecordValue[] }>("/assets"),
@@ -50,10 +56,21 @@ export function AssetsSpace({selectedId}:{selectedId?:string}) {
                     ?.name ?? asset.person_id,
                 ],
                 ["Asset tag", asset.asset_tag],
+                ["Device type", asset.device_type ? humanize(asset.device_type) : "Unclassified"],
                 ["Location", asset.location],
                 ["Source", asset.source],
                 ["Last observed", date(asset.observed_at)],
               ]}
+            />
+            <ActionForm
+              title="Set device type"
+              path={`/assets/${text(asset.id)}/type`}
+              defaults={{ revision: asset.revision }}
+              fields={[{
+                name: "deviceType", label: "Device type", type: "select", required: true,
+                value: text(asset.device_type, ""), options: deviceTypeOptions,
+              }]}
+              onSaved={list.refresh}
             />
             <ActionForm
               title="Record a custody change"
@@ -123,6 +140,7 @@ export function AssetsSpace({selectedId}:{selectedId?:string}) {
         fields={[
           { name: "serial", label: "Unique serial number", required: true },
           { name: "assetTag", label: "Asset tag" },
+          { name: "deviceType", label: "Device type", type: "select", options: deviceTypeOptions },
           {
             name: "source",
             label: "Authoritative device source",

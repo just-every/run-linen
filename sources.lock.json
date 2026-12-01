@@ -1299,6 +1299,10 @@
       "sha256": "0fc6211dc6be3de27503c92bd1472a65d89d32f48d31139b70874544172d5c77",
       "executable": false
     },
+    "migrations/0921_asset_device_type.sql": {
+      "sha256": "f92a20ed3624f7c5c9dcd8607afd63558fef6e59133a2384d20d149574e1d7e3",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "bb2638772c83081938fe706542d4c7a884e8b928717abf3a371c52208e80d82c",
       "executable": false
@@ -2488,7 +2492,7 @@
       "executable": false
     },
     "src/features/history/registry.ts": {
-      "sha256": "b1173c09f0d2d7c85d0b1f4334efc47daa89ffecb67a470f7d207e2c122c433f",
+      "sha256": "f998d784bf4fe3d7b6133633fb06c70c855bde4fc04ad68c79c8bce2e1524aa9",
       "executable": false
     },
     "src/features/history/service-erasure.ts": {
@@ -3048,11 +3052,11 @@
       "executable": false
     },
     "src/features/work/asset-history.ts": {
-      "sha256": "fee5fc4e3fbfd5b4f3dc92a4f05f05e47c3fa562a41cd246fff5504e961a9b23",
+      "sha256": "3f7ff302170e7c755537549b4b24b8449851a4be026aaa4222bae2142a1db61b",
       "executable": false
     },
     "src/features/work/assets.ts": {
-      "sha256": "ddb6b3f4b0377aad1d675d7e4a9180acda96b8bb8094523572e9b713e5a039e2",
+      "sha256": "b3e88a44c01254cc6fdb072f9ff7949993f58ec64306929efae09774ee3e2b79",
       "executable": false
     },
     "src/features/work/attachments.ts": {
@@ -3428,7 +3432,7 @@
       "executable": false
     },
     "src/features/work/lifecycle-routes.ts": {
-      "sha256": "afb7cd15bebf812eac53124dddd89bf0818bd24c1b0b017066fd1e9fbb0248b5",
+      "sha256": "520458584685f66f69402253f6ac95fa04097a33fd7acf1406fe87d595972aaf",
       "executable": false
     },
     "src/features/work/lifecycle-task-privacy.ts": {
@@ -3448,7 +3452,7 @@
       "executable": false
     },
     "src/features/work/lifecycle.ts": {
-      "sha256": "f13fc5ba1fe0a97dbc77d3cf0134f16c4b59dbcc35103860bc8a70791cfa4816",
+      "sha256": "bbd5f92ed2684e0563f903baad8af2de5fa7e911cf3dc85273b5bb9f61664194",
       "executable": false
     },
     "src/features/work/mail-attachment.ts": {
@@ -3580,7 +3584,7 @@
       "executable": false
     },
     "src/features/work/requests.ts": {
-      "sha256": "0e240f003d8a95f9f42d074dd6a6d00c1e2c98f986fd9aee108288de3e4f86e1",
+      "sha256": "de2043037648ba239d906ba94e1d18d4bafe0dae3cbfe751cd053af11c8a6cc7",
       "executable": false
     },
     "src/features/work/resources.ts": {
@@ -5984,7 +5988,7 @@
       "executable": false
     },
     "src/ui/assets.tsx": {
-      "sha256": "294e47a864c2093c64801eae5e6618730ed7040c5d4ee8d78bb406b5e8bbd11e",
+      "sha256": "26cedc3b197bb0108a9d192487c4e203e50315ad1ba89aeab8b732920a140c0f",
       "executable": false
     },
     "src/ui/auth.tsx": {
@@ -6152,7 +6156,7 @@
       "executable": false
     },
     "src/ui/lifecycle.tsx": {
-      "sha256": "1be3dcb95cb03fe9dab6076619bf200080c37db087abda4a3adf90d75fefec40",
+      "sha256": "c61718a2ed293a06ff31a3d26b790952ab9c30501871bd5d23b980cf7592921e",
       "executable": false
     },
     "src/ui/local-time.tsx": {
@@ -7036,7 +7040,7 @@
       "executable": false
     },
     "tests/ui/custody-journey.mjs": {
-      "sha256": "9c84aa19a56a21431047ba4263e412a484611990d43ee00dc3de4f8ab60b23dc",
+      "sha256": "1c0e5e5a2364fea02757d9e3184e027984bbd2cf3fa3c102ae1ae343ca2c3eb9",
       "executable": false
     },
     "tests/ui/department-browser.mjs": {
@@ -7376,7 +7380,7 @@
       "executable": false
     },
     "tests/work/lifecycle-regressions.mjs": {
-      "sha256": "f91d799feae7250ad91f16b770f3e325dd719d1e84daea45b36a65e8ce802c58",
+      "sha256": "b0e1b5fcd14f5bf875a2901af679573f10b8941b886e3cb315a0b9d9581b83c6",
       "executable": false
     },
     "tests/work/lifecycle-template-cases.mjs": {
@@ -7440,7 +7444,7 @@
       "executable": false
     },
     "tests/work/runtime.mjs": {
-      "sha256": "06ba227b88c0e1d988fc1723d4ab77edc9be38e629d2755547c85f09c9a133a1",
+      "sha256": "52d498123d27f62368b6d6b1de030de72a9b59e75220f19183e46a64010eb1e9",
       "executable": false
     },
     "tests/work/search-cases.mjs": {

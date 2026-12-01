@@ -18,7 +18,7 @@ export interface LifecycleInput {
   retained: string[];
   added: string[];
   removed: string[];
-  deviceIds: string[];
+  deviceIds?: string[];
   expiresAt?: string;
   /** LIFE-006: required with an end date; re-attests or lets access expire. */
   sponsorId?: string;
@@ -106,11 +106,12 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
       "expiry_order",
       "Contractor expiry must follow effective time",
     );
+  const deviceIds = input.deviceIds === undefined ? [] : input.deviceIds;
   if (
     !Array.isArray(input.added) ||
     !Array.isArray(input.removed) ||
     !Array.isArray(input.retained) ||
-    !Array.isArray(input.deviceIds)
+    !Array.isArray(deviceIds)
   )
     throw new ApiError(
       422,
@@ -122,12 +123,12 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
       ...input.added,
       ...input.removed,
       ...input.retained,
-      ...input.deviceIds,
+      ...deviceIds,
     ].some((v) => typeof v !== "string" || !v || v.length > 500) ||
     input.added.length +
       input.removed.length +
       input.retained.length +
-      input.deviceIds.length >
+      deviceIds.length >
       500
   )
     throw new ApiError(
@@ -173,7 +174,7 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
     personId: input.personId, kind: input.kind, effectiveAt, timezone: input.timezone,
     source: input.source, sourceRevision: input.sourceRevision, ownerId: input.ownerId,
     retained: [...new Set(input.retained)].sort(), added: [...new Set(input.added)].sort(),
-    removed: [...new Set(input.removed)].sort(), deviceIds: [...new Set(input.deviceIds)].sort(),
+    removed: [...new Set(input.removed)].sort(), deviceIds: [...new Set(deviceIds)].sort(),
     expiresAt: expiry, urgent: Boolean(input.urgent), identityTarget: input.identityTarget || input.personId,
     ...(expiry ? { sponsorId: input.sponsorId } : {}),
   };
@@ -193,11 +194,18 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
   const sponsorId = expiry ? await assertSponsor(ctx, input.sponsorId, input.personId) : null;
   const computed = input.baseline === undefined ? null : await computeBaseline(ctx, input.kind, input.baseline),
     diff = computed?.diff ?? null, snapshot = computed?.snapshot ?? [];
+  // Inventory is sampled only for a new admission. A source replay keeps the original duties.
+  const laptopCustodySql = `SELECT id FROM work_assets WHERE workspace_id=? AND person_id=?
+    AND device_type='laptop' AND state IN ('assigned','received','loaned','repair','missing') ORDER BY id`;
+  const laptops = input.kind === "leave"
+    ? (await ctx.env.DB.prepare(laptopCustodySql).bind(ctx.principal.workspaceId, input.personId).all<{ id: string }>()).results.map(asset => asset.id)
+    : [];
+  const planned = { ...supplied, deviceIds: [...new Set([...supplied.deviceIds, ...laptops])].sort() };
   const material = diff ? {
-    ...supplied, retained: [...new Set([...supplied.retained, ...diff.retained])].sort(),
+    ...planned, retained: [...new Set([...supplied.retained, ...diff.retained])].sort(),
     added: [...new Set([...supplied.added, ...diff.added])].sort(), removed: [...new Set([...supplied.removed, ...diff.removed])].sort(),
     baseline: diff,
-  } : supplied;
+  } : planned;
   if (material.added.some((x) => material.removed.includes(x) || material.retained.includes(x)) || material.removed.some((x) => material.retained.includes(x)))
     throw new ApiError(422, "overlapping_access", "Retained, added and removed rights must be disjoint; the access policies and the supplied rights disagree");
   // LIFE-002: every active template whose named reviewed values match becomes dated team tasks, in the same write.
@@ -210,7 +218,7 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
   const obligations = [
     ...material.added.map((target) => ({ kind: "access.grant", target })),
     ...material.removed.map((target) => ({ kind: "access.revoke", target })),
-    ...input.deviceIds.map((target) => ({
+    ...material.deviceIds.map((target) => ({
       kind: input.kind === "leave" ? "device.return" : "device.deliver",
       target,
     })),
@@ -242,6 +250,9 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
     admittedLifecycleBeneficiary: input.personId,
     statements: (workId) => [
       ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN NOT EXISTS(SELECT 1 FROM work_lifecycle WHERE workspace_id=? AND source=? AND person_id=? AND source_revision>?) THEN 1 ELSE 0 END)`).bind(lifecycleId, ctx.principal.workspaceId, input.source, input.personId, input.sourceRevision),
+      ...(input.kind === "leave" ? [ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards
+        VALUES(?,CASE WHEN (SELECT json_group_array(id) FROM (${laptopCustodySql}))=? THEN 1 ELSE 0 END)`)
+        .bind(`${lifecycleId}:custody`, ctx.principal.workspaceId, input.personId, JSON.stringify(laptops))] : []),
       // Plain INSERT makes a concurrent source replay roll back the entire intake.
       ctx.env.DB.prepare(
         "INSERT INTO work_lifecycle(id,workspace_id,work_id,person_id,kind,effective_at,timezone,source,source_revision,source_hash,sponsor_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
@@ -265,15 +276,15 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
       ...taskStatements(ctx, workId, lifecycleId, input.personId, taskPlan.planned),
       ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN ${templateGuardSql} THEN 1 ELSE 0 END)`)
         .bind(`${lifecycleId}:templates`, ctx.principal.workspaceId, templateFingerprint(activeTemplates)),
-      ctx.env.DB.prepare("DELETE FROM work_fulfilment_link_guards WHERE id IN (?,?,?)").bind(lifecycleId, `${lifecycleId}:policies`, `${lifecycleId}:templates`),
+      ctx.env.DB.prepare("DELETE FROM work_fulfilment_link_guards WHERE id IN (?,?,?,?)").bind(lifecycleId, `${lifecycleId}:policies`, `${lifecycleId}:templates`, `${lifecycleId}:custody`),
     ],
   }); } catch (error) {
     if (String(error).includes("UNIQUE constraint failed: work_lifecycle"))
       throw new ApiError(409, "hr_revision_conflict", "The HR source revision was concurrently admitted; reload its existing record before replay");
     if (diff && /CHECK constraint failed/.test(String(error)))
-      throw new ApiError(409, "access_policy_changed", "An access policy, a lifecycle template or a newer HR revision changed while this was recorded; review the baseline again");
+      throw new ApiError(409, "access_policy_changed", "An access policy, a lifecycle template, custody or a newer HR revision changed while this was recorded; review the plan again");
     if (/CHECK constraint failed/.test(String(error)))
-      throw new ApiError(409, "lifecycle_template_changed", "A lifecycle template or a newer HR revision changed while this was recorded; review it again");
+      throw new ApiError(409, "lifecycle_template_changed", "A lifecycle template, custody or a newer HR revision changed while this was recorded; review the plan again");
     throw error;
   }
   if(input.kind==='leave')await notifyWorkEvent(ctx,{workId:work.id,event:'leaver.task',sourceId:'lifecycle:'+lifecycleId});

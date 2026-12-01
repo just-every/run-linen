@@ -252,7 +252,12 @@ export async function listObligations(ctx: WorkContext, workId: string) {
   await getWork(ctx, workId);
   return describeObligations(ctx, workId, (
     await ctx.env.DB.prepare(
-      "SELECT id,kind,target,beneficiary_id,due_at,state,owner_id,operation_id,last_error,revision,title,group_id,catalog_id,after_json,lifecycle_id,completed_by,completed_at,waived_by,waived_at,remind_at,reminded_at FROM work_obligations WHERE workspace_id=? AND work_id=? ORDER BY due_at,id",
+      `SELECT o.id,o.kind,o.target,o.beneficiary_id,o.due_at,o.state,o.owner_id,o.operation_id,
+        o.last_error,o.revision,o.title,o.group_id,o.catalog_id,o.after_json,o.lifecycle_id,
+        o.completed_by,o.completed_at,o.waived_by,o.waived_at,o.remind_at,o.reminded_at,a.serial asset_serial
+        FROM work_obligations o LEFT JOIN work_assets a ON o.kind='device.return' AND o.lifecycle_id IS NOT NULL
+          AND a.workspace_id=o.workspace_id AND a.id=o.target
+        WHERE o.workspace_id=? AND o.work_id=? ORDER BY o.due_at,o.id`,
     )
       .bind(ctx.principal.workspaceId, workId)
       .all()

@@ -1,5 +1,79 @@
 import assert from 'node:assert/strict';
 
+export async function laptopReturnChecks(api, db) {
+  const ok = (response, status = 200) => {
+    assert.equal(response.status, status, JSON.stringify(response));
+    return response.value;
+  };
+  const at = new Date().toISOString();
+  const person = async sourceId => ok(await api('/people', {
+    name: sourceId, source: 'return-check', sourceId, effectiveAt: at, observedAt: at,
+  }), 201).id;
+  const leaver = await person('Laptop leaver'), colleague = await person('Laptop colleague');
+  await db.batch([
+    db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind('return-hr', 'return-hr@test', 'Return HR', 'unused', at),
+    db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind('a', 'return-hr', '["hr"]'),
+    db.prepare('INSERT INTO work_assets(id,workspace_id,serial,state,person_id,source,observed_at,device_type) VALUES(?,?,?,?,?,?,?,?)')
+      .bind('foreign-return-laptop', 'other', 'FOREIGN-RETURN', 'assigned', leaver, 'foreign inventory', at, 'laptop'),
+  ]);
+  const hr = { 'x-user': 'return-hr', 'x-roles': '["hr"]' };
+  async function asset(serial, deviceType) {
+    const { id } = ok(await api('/assets', { serial, deviceType, source: 'Return stocktake' }), 201);
+    let revision = 1;
+    return {
+      id,
+      async move(command, personId) {
+        const result = ok(await api(`/assets/${id}/commands`, { revision, command, personId, evidence: `Recorded ${command}` }));
+        revision = result.revision;
+        return result.custodyEventId;
+      },
+      async classify(type) {
+        const result = ok(await api(`/assets/${id}/type`, { revision, deviceType: type }));
+        revision = result.revision;
+      },
+    };
+  }
+  const daily = await asset('RETURN-DAILY', 'laptop'), loan = await asset('RETURN-LOAN');
+  const reserved = await asset('RETURN-RESERVED', 'laptop'), monitor = await asset('RETURN-MONITOR', 'other');
+  await daily.move('assign', leaver);
+  const delivery = await daily.move('receive', leaver);
+  await loan.move('loan', leaver);
+  await loan.classify('laptop');
+  await loan.move('repair', leaver);
+  await reserved.move('reserve', leaver);
+  await monitor.move('assign', leaver);
+  const monitorReturn = await monitor.move('return', leaver);
+  const input = { personId: leaver, kind: 'leave', effectiveAt: '2030-01-01T09:00:00Z',
+    timezone: 'UTC', source: 'return-check', sourceRevision: 1, retained: [], added: [], removed: [], ownerId: 'owner' };
+  const plan = ok(await api('/lifecycle', input, hr), 201);
+  const path = `/lifecycle/${plan.lifecycleId}`;
+  const duties = async () => ok(await api(path, undefined, hr)).obligations.filter(duty => duty.kind === 'device.return');
+  const before = await duties();
+  assert.deepEqual(before.map(duty => duty.target).sort(), [daily.id, loan.id].sort(),
+    'LIFE-005 discovers only the leaver’s laptops in this workspace’s current physical custody');
+  const dailyDuty = before.find(duty => duty.target === daily.id);
+  const attest = custodyEventId => api(`/obligations/${dailyDuty.id}/physical`, { revision: dailyDuty.revision, custodyEventId });
+  for (const mismatched of [delivery, monitorReturn]) {
+    assert.equal((await attest(mismatched)).status, 422);
+    assert.deepEqual(await duties(), before);
+  }
+  const loanReturn = await loan.move('return', leaver);
+  assert.equal((await attest(loanReturn)).status, 422, 'A return for a different laptop cannot clear this duty');
+  const dailyReturn = await daily.move('return', leaver);
+  await daily.move('assign', colleague);
+  const colleagueReturn = await daily.move('return', colleague);
+  assert.equal((await attest(colleagueReturn)).status, 422, 'A return by another person cannot clear this duty');
+  assert.equal(ok(await attest(dailyReturn)).state, 'verified');
+  const after = await duties();
+  assert.deepEqual(after.map(duty => [duty.id, duty.state]),
+    before.map(duty => [duty.id, duty.id === dailyDuty.id ? 'verified' : 'pending']));
+  assert.equal(ok(await api('/lifecycle', input, hr), 201).lifecycleId, plan.lifecycleId);
+  assert.equal(ok(await api('/lifecycle', { ...input, deviceIds: [] }, hr), 201).lifecycleId, plan.lifecycleId);
+  assert.deepEqual(await duties(), after, 'A replay keeps the admitted duties and their states after custody changes');
+  assert.equal(ok(await api('/lifecycle', undefined, hr)).items.find(item => item.id === plan.lifecycleId).outstanding_returns, 1);
+  console.log('PASS LIFE-005 scoped laptop discovery, source replay, and matching physical returns');
+}
+
 export async function lifecycleReplayChecks(api, input, lifecycleId) {
   const before = (await api(`/lifecycle/${lifecycleId}`)).value;
   const mutations = {

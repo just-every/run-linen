@@ -3,24 +3,27 @@ import { currentWorkPrincipal } from "./identity";
 import { ApiError, id, now } from "../../platform/http";
 import { permit, type WorkContext } from "./core";
 
+type DeviceType = "laptop" | "other";
+
 export async function acquireAsset(ctx: WorkContext, input: {
-  serial: string; source: string; location?: string; procured?: boolean; assetTag?: string;
+  serial: string; source: string; location?: string; procured?: boolean; assetTag?: string; deviceType?: DeviceType;
 }) {
   await currentWorkPrincipal(ctx);
   permit(ctx, ["owner", "operator", "integration"]);
   if (!input || ![input.serial, input.source].every(v => typeof v === "string" && v.trim().length > 0 && v.length < 1000)
     || (input.procured !== undefined && typeof input.procured !== "boolean")
-    || (input.assetTag !== undefined && (typeof input.assetTag !== "string" || input.assetTag.length > 200)))
-    throw new ApiError(422, "asset_input", "Serial and observation or procurement source required");
+    || (input.assetTag !== undefined && (typeof input.assetTag !== "string" || input.assetTag.length > 200))
+    || (input.deviceType !== undefined && input.deviceType !== "laptop" && input.deviceType !== "other"))
+    throw new ApiError(422, "asset_input", "Serial, observation or procurement source and a valid device type if supplied required");
   const assetId = id(), eventId = id(), at = now(), w = ctx.principal.workspaceId;
   try {
     await ctx.env.DB.batch([
-      ctx.env.DB.prepare(`INSERT INTO work_assets(id,workspace_id,serial,state,location,source,observed_at,latest_event_id,asset_tag)
-        VALUES(?,?,?,?,?,?,?,?,?)`).bind(assetId,w,input.serial.trim(),input.procured ? "procured" : "stock",input.location || null,input.source,at,eventId,input.assetTag?.trim() || null),
+      ctx.env.DB.prepare(`INSERT INTO work_assets(id,workspace_id,serial,state,location,source,observed_at,latest_event_id,asset_tag,device_type)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(assetId,w,input.serial.trim(),input.procured ? "procured" : "stock",input.location || null,input.source,at,eventId,input.assetTag?.trim() || null,input.deviceType ?? null),
       ctx.env.DB.prepare(`INSERT INTO work_custody(id,workspace_id,asset_id,actor_id,kind,person_id,evidence,created_at)
         VALUES(?,?,?,?,?,NULL,?,?)`).bind(eventId,w,assetId,ctx.principal.userId,input.procured ? "procure" : "record",input.source,at),
       assetEvent(ctx,assetId,'work.asset_recorded',{}, {serial:input.serial.trim(),assetTag:input.assetTag?.trim() || null,
-        state:input.procured ? 'procured' : 'stock',personId:null,location:input.location || null,source:input.source,observedAt:at,evidence:input.source},at,[],eventId),
+        state:input.procured ? 'procured' : 'stock',deviceType:input.deviceType ?? null,personId:null,location:input.location || null,source:input.source,observedAt:at,evidence:input.source},at,[],eventId),
     ]);
   } catch (error) {
     if (String(error).includes("UNIQUE constraint failed: work_assets"))
@@ -28,6 +31,24 @@ export async function acquireAsset(ctx: WorkContext, input: {
     throw error;
   }
   return { id:assetId };
+}
+
+export async function classifyAsset(ctx: WorkContext, assetId: string, input: { revision: number; deviceType: DeviceType }) {
+  await currentWorkPrincipal(ctx);
+  permit(ctx, ["owner", "operator"]);
+  if (!Number.isInteger(input.revision) || (input.deviceType !== "laptop" && input.deviceType !== "other"))
+    throw new ApiError(422, "asset_input", "Revision and a valid device type required");
+  const db = ctx.env.DB, workspace = ctx.principal.workspaceId;
+  const asset = await db.prepare("SELECT device_type FROM work_assets WHERE workspace_id=? AND id=?")
+    .bind(workspace, assetId).first<{ device_type: DeviceType | null }>();
+  if (!asset) throw new ApiError(404, "not_found", "Asset not found");
+  const [updated] = await db.batch([
+    db.prepare("UPDATE work_assets SET device_type=?,revision=revision+1 WHERE workspace_id=? AND id=? AND revision=?")
+      .bind(input.deviceType, workspace, assetId, input.revision),
+    assetEvent(ctx, assetId, "work.asset_type_changed", { deviceType: asset.device_type }, { deviceType: input.deviceType }, now()),
+  ]);
+  if (!updated.meta.changes) throw new ApiError(409, "revision_conflict", "Device record changed");
+  return { id: assetId, revision: input.revision + 1, deviceType: input.deviceType };
 }
 
 type Command = "reserve" | "assign" | "loan" | "receive" | "return" | "repair" | "retire" | "dispose" | "missing";

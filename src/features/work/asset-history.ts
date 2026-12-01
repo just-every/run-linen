@@ -13,7 +13,7 @@ export function assetEvent(ctx: WorkContext, assetId: string, action: string,
 }
 export async function assetEvents(ctx: WorkContext, assetId: string) {
   const rows=(await ctx.env.DB.prepare(`SELECT id,actor_id,action,detail_json,created_at FROM audit_events
-    WHERE workspace_id=? AND target=? AND action IN ('work.asset_recorded','work.asset_custody_changed',
+    WHERE workspace_id=? AND target=? AND action IN ('work.asset_recorded','work.asset_custody_changed','work.asset_type_changed',
     'work.asset_linked','work.asset_financials_recorded','work.asset_contract_recorded','work.asset_repair_linked','work.asset_audit_observed')
     ORDER BY created_at,rowid`).bind(ctx.principal.workspaceId,assetId)
     .all<{id:string;actor_id:string;action:string;detail_json:string;created_at:string}>()).results;
