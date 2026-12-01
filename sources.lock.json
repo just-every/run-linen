@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "653e584280e16e932056a738e004f13f06b63428ffb29b524eb09589ead52bb6",
+      "sha256": "df2155ab6356644f762b9cb7ca3694374025e485dbe64a20b55a19e6147e18aa",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b58621a4ee329b531c7e502523bea7cb3ba3b3cfe3c45a7a6426df9f0ac09988",
+      "sha256": "c1d9c2ce6e937882bd95b0dd30ba49df1ead72c4235c55b4da941a0f5c1e94f9",
       "executable": false
     },
     "DEMO.md": {
@@ -3168,7 +3168,7 @@
       "executable": false
     },
     "src/features/work/classification.ts": {
-      "sha256": "05dbb69f35951abdf0f8991d195e64505b8ec74238b4479c666d4a5c891a2d16",
+      "sha256": "07ec4553b110e6104a5d040c0a9bbe11bb47f56f44662535c61e22cdcb21b3b8",
       "executable": false
     },
     "src/features/work/collaboration-privacy.ts": {
@@ -3280,7 +3280,7 @@
       "executable": false
     },
     "src/features/work/desk-routing.ts": {
-      "sha256": "54c214f4c12750c682c6376918619e5e51fe7a991024e19e8f778c48d27df3bc",
+      "sha256": "5f9f14b21c6dc1944df24c04490a15199450bb415ac53728a4744d32ee51b880",
       "executable": false
     },
     "src/features/work/desk-scenario-plans.ts": {
@@ -7212,7 +7212,7 @@
       "executable": false
     },
     "tests/ui/ticket-workflow-browser.mjs": {
-      "sha256": "fc16cd07854f13c7e16dd359c70e05297078a46c425c1076f77e5e7a4d9391a0",
+      "sha256": "b6e0364b17527a8764d5345030c2b08a701e549d6fdc79e1c309e24cb57a8335",
       "executable": false
     },
     "tests/ui/time-journey.mjs": {

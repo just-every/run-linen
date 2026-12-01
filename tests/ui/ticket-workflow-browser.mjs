@@ -72,7 +72,9 @@ try {
   await owner.getByRole('heading', { name: 'No workflow published', exact: true }).waitFor();
   await owner.getByText('Add a support group and designate a lead below to start.', { exact: true }).waitFor();
   const hardware = await action(owner, 'Add support group', { name: 'Hardware Support' }, '/work-groups', 'Create group', 201);
+  await api(`/work-groups/${hardware.id}/members`, { userId: casey.id, lead: false });
   await action(owner, 'Designate a lead for Hardware Support', { userId: jordan.id }, `/work-groups/${hardware.id}/members`, 'Save group lead');
+  await api(`/work-groups/${hardware.id}/assignment`, { mode: 'round_robin', maxOpen: 1 });
   const escalation = await action(owner, 'Add support group', { name: 'Emergency Support' }, '/work-groups', 'Create group', 201);
   await action(owner, 'Designate a lead for Emergency Support', { userId: casey.id }, `/work-groups/${escalation.id}/members`, 'Save group lead');
   assert.equal(await requestStatus(jordan.page, '/ticket-workflow'), 403);
@@ -152,7 +154,9 @@ try {
   }), 409);
   const firstWork = await work(first.id), firstHistory = await assignments(first.id), firstNotices = await notices(jordan);
   assert.equal(firstWork.group_id, hardware.id);
-  assert.deepEqual(firstHistory.map(row => [row.actorId, row.to.groupId]), [['ticket-workflow:1', hardware.id]]);
+  assert.equal(firstWork.assignee_id, casey.id);
+  assert.deepEqual(firstHistory.map(row => [row.actorId, row.to.groupId, row.to.assigneeId, row.method]),
+    [['ticket-workflow:1', hardware.id, casey.id, 'round_robin']]);
   assert.deepEqual(firstNotices.map(row => row.workId), [first.id]);
   assert.deepEqual(await notices(casey), []);
 

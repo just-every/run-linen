@@ -3,7 +3,6 @@ import {readHistoryEvent} from '../history/event';
 import { workDepartmentStaff, workPrivateReadable } from './scope';
 import { departmentWorkBatch } from './department-spaces';
 import { prepareClassificationRouting, routeUnplaced } from './desk-routing';
-import { latestWorkflowVersionSql } from './ticket-workflow';
 import { bindSlaPolicy } from './sla-policies';
 import { ApiError, id, now, requiredString } from '../../platform/http';
 import { callModel, objectSchema, textSchema } from '../intelligence/models';
@@ -44,10 +43,10 @@ async function apply(ctx: WorkContext, work: WorkRecord, expected: number, after
       AND EXISTS(SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1 ${proposal ? '' : "AND (EXISTS(SELECT 1 FROM json_each(roles_json) WHERE value IN ('owner','operator')))"})
       AND COALESCE((SELECT revision FROM work_classifications WHERE workspace_id=? AND work_id=?),0)=?
       ${token ? "AND EXISTS(SELECT 1 FROM work_classifications WHERE workspace_id=? AND work_id=? AND proposal_token=? AND proposal_until>?) AND (SELECT COUNT(*) FROM work_messages WHERE workspace_id=? AND work_id=? AND visibility='public')=?" : ''}
-      ${workflow ? `AND (${latestWorkflowVersionSql})=?` : ''}`)
+      ${workflow ? `AND ${workflow.fence.sql}` : ''}`)
       .bind(after.type === 'service_request' ? 'request' : after.type, after.impact, t, p.workspaceId, work.id, work.revision,
         p.workspaceId, p.userId, p.workspaceId, work.id, expected, ...(token ? [p.workspaceId, work.id, token, t, p.workspaceId, work.id, messageCount!] : []),
-        ...(workflow ? [p.workspaceId, workflow.version] : [])),
+        ...(workflow?.fence.values ?? [])),
     db.prepare(`INSERT INTO work_classifications(workspace_id,work_id,revision,state,current_json,proposal_json,reason,updated_at)
       SELECT ?,?,1,?,?,?,?,? WHERE changes()=1 ON CONFLICT(workspace_id,work_id) DO UPDATE SET revision=revision+1,state=excluded.state,current_json=excluded.current_json,proposal_json=COALESCE(excluded.proposal_json,proposal_json),reason=excluded.reason,error=NULL,proposal_token=NULL,proposal_until=NULL,updated_at=excluded.updated_at`)
       .bind(p.workspaceId, work.id, proposal ? 'proposed' : 'overridden', JSON.stringify(after), proposal ? JSON.stringify(proposal) : null, reason, t),
