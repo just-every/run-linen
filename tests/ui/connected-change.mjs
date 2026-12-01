@@ -119,7 +119,7 @@ export async function postImplementationReview(env) {
   const { api, base, browser, fixture, out } = env;
   const owner = (await api('/session')).principal.userId;
   const email = 'review-operator@example.test';
-  await api('/members', { name: 'Change review operator', email, password: 'synthetic-Connected-browser-2026', roles: ['operator'] });
+  const reviewer = await api('/members', { name: 'Change review operator', email, password: 'synthetic-Connected-browser-2026', roles: ['operator'] });
   const service = await api('/services', {
     name: 'Production sign-in', description: 'Employee sign-in', businessImpact: 'Employees need new sessions',
     source: 'Fixture service register', observedAt: later(0),
@@ -133,7 +133,7 @@ export async function postImplementationReview(env) {
   const externalMonitorId = 'synthetic-linen-pir-check';
   const check = await api('/monitors', {
     name: 'Production HTTPS sign-in', source: 'uptime', externalMonitorId, priority: 'P1',
-    serviceId: service.id, connectionId: connection.id, freshnessMs: 60000, cohorts: [owner],
+    serviceId: service.id, connectionId: connection.id, freshnessMs: 60000, cohorts: [reviewer.id],
   });
   await api('/oncall-rotations', {
     serviceId: service.id, startsAt: later(-60000), endsAt: later(3600000), recipientIds: [owner],
@@ -159,7 +159,8 @@ export async function postImplementationReview(env) {
   try {
     const operator = await context.newPage();
     await signIn(operator, base, email);
-    const draft = await newChange({ ...env, serviceId: service.id }, 'Replace the sign-in bridge', owner);
+    // Use a separate beneficiary because the earlier failed rollback still fences its own resource.
+    const draft = await newChange({ ...env, serviceId: service.id }, 'Replace the sign-in bridge', reviewer.id);
     const path = `/changes/${draft.id}`;
     await operator.goto(base + '/app#' + path);
     const edited = await action(operator, 'Edit watching checks', {
