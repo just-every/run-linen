@@ -17,7 +17,7 @@ import { problemDetectionJourney } from './problem-detection-journey.mjs';
 import { dependencyJourney } from './dependency-journey.mjs';
 import { recurrenceJourney } from './recurrence-journey.mjs';
 import { assetFinancialJourney } from './asset-financial-journey.mjs';
-import { assetAuditJourney, stockJourney } from './asset-audit-journey.mjs';
+import { assetAuditJourney, purseStockJourney, stockJourney } from './asset-audit-journey.mjs';
 import { sharingJourney } from './sharing-journey.mjs';
 import { deskFieldJourney } from './desk-field-journey.mjs';
 import { problemJourney } from "./problem-journey.mjs";
@@ -618,6 +618,7 @@ try {
     await journey('assetFinancialJourney', () => assetFinancialJourney({page,api,base,out}));
     await journey('assetAuditJourney', () => assetAuditJourney({page,api,base,out}));
     await journey('stockJourney', () => stockJourney({page,api,base,out}));
+    await journey('purseStockJourney', () => purseStockJourney({page,api,base}));
     await journey('sharingJourney', () => sharingJourney({browser,api,base,out,errors}));
     await journey('deskFieldJourney', () => deskFieldJourney({page,api,base,out}));
     checks.push("DESK-010 console field, Awaiting parts status, close refused without a resolution code, resolution on the record and counted by code");

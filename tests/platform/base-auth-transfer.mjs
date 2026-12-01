@@ -196,6 +196,18 @@ try{
  await env.DB.prepare("INSERT INTO configuration_masked_records(id,sandbox_id,workspace_id,masked_json) VALUES('synthetic-linen-608','synthetic-linen-430','workspace','{\"title\":\"[masked]\"}')").run();
  await seedReportingNotifications(env,stamp);
  await seedSoftwareLicensing(env,stamp);
+ await env.DB.batch([
+  env.DB.prepare("INSERT INTO work_stock_purse_connection VALUES('workspace','purse-generation','https://purse.example.test','{}','synthetic-encrypted-value')"),
+  env.DB.prepare(`INSERT INTO work_stock_lines(id,workspace_id,location,location_key,item,item_key,kind,on_hand,threshold,reorder_quantity,unit_cents,buyer,created_by,created_at)
+    VALUES('purse-line','workspace','Denver','denver','Monitor','monitor','accessory',1,1,10,24999,'Purse','owner',?)`).bind(stamp),
+  env.DB.prepare(`INSERT INTO work_stock_movements(id,workspace_id,line_id,kind,quantity,evidence,actor_id,created_at)
+    VALUES('purse-allocation','workspace','purse-line','allocate',1,'Desk handoff','owner',?)`).bind(stamp),
+  env.DB.prepare(`INSERT INTO work_stock_purchases(id,workspace_id,line_id,quantity,unit_cents,estimate_cents,buyer,raised_by_movement_id,raised_at,
+    purse_generation,purse_body,purse_reference,purse_attempts)
+    VALUES('purse-reorder','workspace','purse-line',10,24999,249990,'Purse','purse-allocation',?,'purse-generation',?,'purse-draft-reference',2)`)
+    .bind(stamp, JSON.stringify({ currency: 'USD', lines: [{ description: 'Monitor', quantity: '10', unitMinor: 24999 }] })),
+ ]);
+ const originalPursePurchase = await env.DB.prepare("SELECT * FROM work_stock_purchases WHERE id='purse-reorder'").first();
  const surveyWork = 'synthetic-linen-survey-archive';
  const survey = { workspace_id: 'workspace', work_id: surveyWork, group_id: 'hardware', agent_id: 'owner',
   invited_at: stamp, rating: 'satisfied', comment: 'The monitor is working again.', responded_at: stamp };
@@ -218,6 +230,7 @@ try{
   break;
  }
  const restRows=[],mcpRows=[],roleRows=[],roleMemberRows=[],surveyRows=[],workflowRows=[],portalPreferences=[],reviewRows={};
+ const pursePurchases=[];
  let sandboxRows=0,maskedRows=0;
  for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'){
   if(item.table==='configuration_sandboxes')sandboxRows++;
@@ -230,6 +243,8 @@ try{
   if(item.table==='work_satisfaction_surveys')surveyRows.push(item.row);
   if(item.table==='work_ticket_workflow_versions')workflowRows.push(item.row);
   if(item.table.startsWith('work_access_review'))reviewRows[item.table]=item.row;
+  assert.ok(item.table!=='work_stock_purse_connection','Actual rer export excludes the Purse connection');
+  if(item.table==='work_stock_purchases')pursePurchases.push(item.row);
  }
  for await(const record of fileRecords(archive))if(record.kind==='manifest'){
   assert.ok(record.excludedTables.includes('work_ticket_workflow_notices'),'The native archive reports its exclusion of local inbox receipts');
@@ -238,6 +253,7 @@ try{
  assert.deepEqual(workflowRows,[workflow],'The native archive keeps the rule and intended lead with no publishing authority');
  assert.deepEqual(surveyRows,[survey],'DESK-009 native export carries every survey field');
  assert.deepEqual(portalPreferences,[preference],'The full installation archive includes the scoped portal preference');
+ assert.deepEqual(pursePurchases,[originalPursePurchase],'Actual rer export retains every purchase and dispatch field');
  assert.equal(maskedRows,0,'Actual rer export excludes every masked ticket copy');
  assert.equal(sandboxRows,0,'Sandbox drafts and approvals are not portable execution authority');
  assert.deepEqual(roleRows,[{...retainedRole,active:0}],'ROLE-001 actual rer export retains scoped permissions and revision without active role authority');
@@ -278,6 +294,10 @@ try{
  assert.deepEqual(await env.DB.prepare("SELECT id,name,size,created_at FROM work_knowledge_attachments WHERE workspace_id='workspace' AND article_id='retained-article'").first(),retainedKnowledge);
  assert.equal(await (await env.ATTACHMENTS.get('workspace/knowledge/retained-article/retained-article-file')).text(),'Reviewed network guide');
  assert.equal(JSON.parse((await env.DB.prepare('SELECT settings_json FROM workspace_settings WHERE workspace_id="workspace"').first()).settings_json).executionHeld,true)
+ assert.deepEqual(await env.DB.prepare("SELECT * FROM work_stock_purchases WHERE id='purse-reorder'").first(),originalPursePurchase,
+  'Actual rer import retains every exported purchase field');
+ assert.equal((await env.DB.prepare('SELECT count(*) n FROM work_stock_purse_connection').first()).n,0,
+  'Actual rer import requires the owner to reconnect Purse');
  assert.equal((await env.DB.prepare('SELECT password_hash FROM users WHERE id="owner"').first()).password_hash,'!restored-email-link')
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_masked_records').first()).n,0,'Actual rer restore never revives masked copies');
  assert.equal((await env.DB.prepare('SELECT count(*) n FROM configuration_sandboxes').first()).n,0,'Restoring an installation cannot revive sandbox approval');

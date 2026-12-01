@@ -1691,18 +1691,19 @@ Core · target · **partial**
 
 Core · target · **partial**
 
-**Requirement.** Stock locations hold counted devices and accessories with reorder thresholds; reaching a threshold raises a purchase request to Purse or the buyer's vendor (CDW, Apple Business, Dell) (RL-13). A raised request is sent to Purse through its requester intake door (Purse INTAKE-004, an owner-created integration token), under the egress rule for the owner-entered Purse origin; CDW, Apple Business and Dell connectors inherit transmission.
+**Requirement.** Stock locations hold counted devices and accessories with reorder thresholds; reaching a threshold raises a purchase request to Purse or the buyer's vendor (CDW, Apple Business, Dell) (RL-13). A raised request is sent to Purse through its purchase-request integration door (Purse INTAKE-007, an owner-created requester token), under the egress rule for the owner-entered Purse origin. CDW, Apple Business and Dell connectors inherit transmission.
 
 **Acceptance.**
 1. Allocate the last two spare monitors in Denver; the threshold raises a purchase request with quantity and USD estimate.
 2. An owner or operator keeps one stock line per item per location (both matched ignoring case and repeated spaces): a device or accessory, the counted on-hand quantity, a reorder threshold, a reorder quantity, a unit estimate in whole USD cents and the buyer (Purse, CDW, Apple Business or Dell).
 3. Allocating stock to an active, bound person on the current revision lowers the count atomically and never below zero; when the count falls to or below the threshold (inclusive) and the line has no open request, the same write raises one purchase request for the reorder quantity with the estimate quantity × unit cents, addressed to the buyer.
 4. A line has at most one open (raised or ordered) request.
-5. A request not yet sent to its buyer is labelled "raised in Linen, not sent".
+5. A request not yet sent to its buyer is labelled "raised in Linen, not sent". A Purse attempt without a confirmed outcome shows that confirmation is pending.
 6. The owner or operator records the order placed with the buyer and its reference, cancels it with a reason, or receives the ordered quantity, which adds it to the count; every movement is kept with its evidence.
+7. With Purse configured, reaching the threshold automatically sends a draft with the reorder quantity and USD estimate. Lose Purse's response after it creates the draft, retry the same purchase request, and reopen the stock page to see the original Purse draft reference. Verify that Purse created just one draft. While delivery is in progress, another send or manual decision cannot take over the request.
 
-**Evidence.** `src/features/work/stock.ts`, `src/features/work/stock-purchases.ts`, `tests/work/asset-custody-cases.mjs`, `tests/ui/asset-audit-journey.mjs`
-**Gap.** Allocating the last two spare monitors raises one CDW request labelled not sent, with the inclusive threshold, one open request per line, order reference, cancel and receipt into stock proved through public routes at 1440 and 390. Gap: purchase requests are not sent to Purse through its intake door, and CDW, Apple Business and Dell transmission is unbuilt.
+**Evidence.** `src/features/work/stock.ts`, `src/features/work/stock-purchases.ts`, `src/features/work/stock-purse.ts`, `tests/work/asset-custody-cases.mjs`, `tests/work/stock-purse-cases.mjs`, `tests/ui/asset-audit-journey.mjs`
+**Gap.** The public routes and stock page cover the existing CDW flow and automatic Purse draft delivery with quantity, USD estimate, identical replay after a lost response, and the returned draft reference. Purse coverage uses a local HTTP fixture and can run against a disposable Purse installation. Live local Purse execution remains unverified. CDW, Apple Business and Dell transmission is unbuilt.
 
 #### ASSET-006 — Software license management and compliance
 

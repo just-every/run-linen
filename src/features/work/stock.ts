@@ -3,11 +3,12 @@ import type { AppEnv } from "../../platform/types";
 import { ApiError, id, jsonBody, now, requiredString } from "../../platform/http";
 import { currentWorkPrincipal } from "./identity";
 import { permit, type WorkContext } from "./core";
-import { cancelStockPurchase, orderStockPurchase, receiveStockPurchase } from "./stock-purchases";
+import { cancelStockPurchase, orderStockPurchase, receiveStockPurchase, sendStockPurchase } from "./stock-purchases";
+import { disconnectPurse, readPurseConnection, savePurseConnection } from "./stock-purse";
 
 /** ASSET-005: stock rooms. A stock line counts one item at one location. Allocating to an active person decrements
  * the count atomically; when the count falls to or below the line's threshold and the line has no open purchase
- * request, the same write raises one for the reorder quantity, addressed to the line's buyer and not sent anywhere. */
+ * request, the same write raises one for the reorder quantity, addressed to the line's buyer. */
 export const stockBuyers = ["Purse", "CDW", "Apple Business", "Dell"] as const;
 export const stockKinds = ["device", "accessory"] as const;
 export const openPurchase = "state IN ('raised','ordered')";
@@ -73,7 +74,16 @@ export async function allocateStock(ctx: WorkContext, lineId: string, input: Rec
       .bind(id(), w, me, "work.stock_purchase_raised", purchaseId, JSON.stringify({ lineId, movementId, sent: false }), at, w, purchaseId),
   ]);
   if (!results[0].meta.changes) throw new ApiError(409, "revision_conflict", "Stock changed; reload before allocating");
-  return { movementId, purchaseRaised: results[2].meta.changes ? purchaseId : null, line: await readStockLine(ctx, lineId) };
+  const purchaseRaised = results[2].meta.changes ? purchaseId : null;
+  if (purchaseRaised && line.buyer === "Purse") {
+    try {
+      await sendStockPurchase(ctx, purchaseRaised, true);
+    } catch (error) {
+      // Delivery can be retried on the purchase. The allocation is already committed.
+      if (!(error instanceof ApiError)) console.error("Purse delivery did not finish after a stock allocation");
+    }
+  }
+  return { movementId, purchaseRaised, line: await readStockLine(ctx, lineId) };
 }
 
 interface Line { id: string; location: string; item: string; kind: string; on_hand: number; threshold: number; reorder_quantity: number; unit_cents: number; buyer: string; revision: number }
@@ -86,13 +96,14 @@ export async function readStockLine(ctx: WorkContext, lineId: string) {
     .bind(w, lineId).first<Line>();
   if (!line) throw new ApiError(404, "not_found", "Stock line not found");
   const [purchases, movements] = await Promise.all([
-    ctx.env.DB.prepare("SELECT id,quantity,unit_cents,estimate_cents,buyer,state,raised_at,order_reference,decided_by,decided_at,reason,received_at FROM work_stock_purchases WHERE workspace_id=? AND line_id=? ORDER BY raised_at DESC,rowid DESC LIMIT 10")
-      .bind(w, lineId).all<{ state: string }>(),
+    ctx.env.DB.prepare(`SELECT id,quantity,unit_cents,estimate_cents,buyer,state,raised_at,order_reference,decided_by,decided_at,reason,received_at,
+      purse_reference,purse_rejected,purse_body IS NOT NULL AND purse_reference IS NULL AS purse_unconfirmed
+      FROM work_stock_purchases WHERE workspace_id=? AND line_id=? ORDER BY raised_at DESC,rowid DESC LIMIT 10`)
+      .bind(w, lineId).all<{ state: string; purse_reference: string | null; purse_unconfirmed: number; purse_rejected: number }>(),
     ctx.env.DB.prepare("SELECT id,kind,quantity,person_id,purchase_id,evidence,actor_id,created_at FROM work_stock_movements WHERE workspace_id=? AND line_id=? ORDER BY created_at DESC,rowid DESC LIMIT 20")
       .bind(w, lineId).all(),
   ]);
-  // Linen records the request; no Purse or vendor connector transmits it yet (ASSET-005 Gap), so every request says so.
-  const items = purchases.results.map((p) => ({ ...p, sent: false }));
+  const items = purchases.results.map((p) => ({ ...p, sent: p.purse_reference !== null, purse_unconfirmed: Boolean(p.purse_unconfirmed), purse_rejected: Boolean(p.purse_rejected) }));
   return { ...line, belowThreshold: line.on_hand <= line.threshold, openPurchase: items.find((p) => p.state === "raised" || p.state === "ordered") ?? null, purchases: items, movements: movements.results };
 }
 
@@ -110,6 +121,13 @@ export function registerStockRoutes(app: Hono<AppEnv>) {
   app.post("/stock-lines", async (c) => c.json(await createStockLine(ctx(c), await jsonBody(c)), 201));
   app.get("/stock-lines/:id", async (c) => c.json(await readStockLine(ctx(c), c.req.param("id"))));
   app.post("/stock-lines/:id/allocate", async (c) => c.json(await allocateStock(ctx(c), c.req.param("id"), await jsonBody(c))));
+  app.get("/stock-purchases/purse", async (c) => c.json(await readPurseConnection(ctx(c))));
+  app.put("/stock-purchases/purse", async (c) => c.json(await savePurseConnection(ctx(c), await jsonBody(c))));
+  app.delete("/stock-purchases/purse", async (c) => c.json(await disconnectPurse(ctx(c))));
+  app.post("/stock-purchases/:id/send", async (c) => {
+    const context = ctx(c);
+    return c.json(await readStockLine(context, await sendStockPurchase(context, c.req.param("id"))));
+  });
   app.post("/stock-purchases/:id/order", async (c) => c.json(await orderStockPurchase(ctx(c), c.req.param("id"), await jsonBody(c))));
   app.post("/stock-purchases/:id/cancel", async (c) => c.json(await cancelStockPurchase(ctx(c), c.req.param("id"), await jsonBody(c))));
   app.post("/stock-purchases/:id/receive", async (c) => c.json(await receiveStockPurchase(ctx(c), c.req.param("id"), await jsonBody(c))));

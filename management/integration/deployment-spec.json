@@ -823,6 +823,12 @@
     },
     {
       "binding": "DB",
+      "name": "0921_stock_purse.sql",
+      "sha256": "419c7e9ac39ac56146447407709cac14370e37af391b35afb52a2e9026908cc5",
+      "sql": "CREATE TABLE work_stock_purse_connection (\n  workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id),\n  generation TEXT NOT NULL,\n  origin TEXT NOT NULL,\n  config_json TEXT NOT NULL,\n  secret_ciphertext TEXT NOT NULL\n);\n\nALTER TABLE work_stock_purchases ADD COLUMN purse_generation TEXT;\nALTER TABLE work_stock_purchases ADD COLUMN purse_body TEXT;\nALTER TABLE work_stock_purchases ADD COLUMN purse_reference TEXT;\nALTER TABLE work_stock_purchases ADD COLUMN purse_attempts INTEGER NOT NULL DEFAULT 0;\nALTER TABLE work_stock_purchases ADD COLUMN purse_rejected INTEGER NOT NULL DEFAULT 0;\n"
+    },
+    {
+      "binding": "DB",
       "name": "0921_ticket_workflows.sql",
       "sha256": "74026cdc8a12b643e0a2f544bc07ed6d9dcff23b2222e9e7bb5d0a39839f8825",
       "sql": "CREATE TABLE work_ticket_workflow_versions (\n  workspace_id TEXT NOT NULL,\n  version INTEGER NOT NULL CHECK(version > 0),\n  category TEXT NOT NULL,\n  priority TEXT NOT NULL CHECK(priority IN ('P1','P2','P3','P4')),\n  group_id TEXT NOT NULL,\n  lead_id TEXT,\n  published_by TEXT,\n  published_at TEXT NOT NULL,\n  PRIMARY KEY(workspace_id,version)\n);\n\n-- A notice is also the receipt for the committed placement.\nCREATE TABLE work_ticket_workflow_notices (\n  id TEXT PRIMARY KEY,\n  workspace_id TEXT NOT NULL,\n  work_id TEXT NOT NULL,\n  version INTEGER NOT NULL,\n  recipient_id TEXT NOT NULL,\n  created_at TEXT NOT NULL,\n  UNIQUE(workspace_id,work_id)\n);\nCREATE INDEX work_ticket_workflow_inbox ON work_ticket_workflow_notices(workspace_id,recipient_id,created_at);\n\nCREATE TRIGGER work_ticket_workflow_work_deleted AFTER DELETE ON work_records BEGIN\n  DELETE FROM work_ticket_workflow_notices WHERE workspace_id=OLD.workspace_id AND work_id=OLD.id;\nEND;\nCREATE TRIGGER work_ticket_workflow_identity_erased AFTER INSERT ON work_erasure BEGIN\n  UPDATE work_ticket_workflow_versions SET lead_id=NULL\n    WHERE workspace_id=NEW.workspace_id AND lead_id=NEW.person_id;\n  UPDATE work_ticket_workflow_versions SET published_by=NULL\n    WHERE workspace_id=NEW.workspace_id AND published_by=NEW.person_id;\n  DELETE FROM work_ticket_workflow_notices WHERE workspace_id=NEW.workspace_id\n    AND (recipient_id=NEW.person_id OR work_id IN (\n      SELECT id FROM work_records WHERE workspace_id=NEW.workspace_id\n        AND (requester_id=NEW.person_id OR beneficiary_id=NEW.person_id)\n    ));\nEND;\n"
@@ -844,6 +850,12 @@
       "name": "0922_satisfaction_erasure.sql",
       "sha256": "7a56024bbc25421ef8705d7f1dbf637053aa339e79f8d5dd73864618d1ce0430",
       "sql": "-- Pending beneficiaries can also be the subject of feedback.\nDELETE FROM work_satisfaction_surveys AS s WHERE EXISTS(\n SELECT 1 FROM work_records w JOIN work_erasure e ON e.workspace_id=w.workspace_id AND e.person_id=w.pending_person_id\n WHERE w.workspace_id=s.workspace_id AND w.id=s.work_id\n);\n\nDROP TRIGGER work_satisfaction_erasure;\n-- Clear comments that can identify an erased agent. Keep the rating and denominator.\nCREATE TRIGGER work_satisfaction_erasure AFTER INSERT ON work_erasure BEGIN\n DELETE FROM work_satisfaction_surveys WHERE workspace_id=NEW.workspace_id AND work_id IN(\n  SELECT id FROM work_records WHERE workspace_id=NEW.workspace_id\n   AND NEW.person_id IN (requester_id,beneficiary_id,pending_person_id)\n );\n UPDATE work_satisfaction_surveys SET agent_id=NULL,comment=NULL WHERE workspace_id=NEW.workspace_id AND agent_id=NEW.person_id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0922_stock_purse_dispatch.sql",
+      "sha256": "a6f72ef41a75f97710cdbb8c690344f0f7dd72affb2a2879211769fa5c27c7f0",
+      "sql": "ALTER TABLE work_stock_purchases ADD COLUMN purse_dispatch_until TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

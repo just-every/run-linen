@@ -166,7 +166,7 @@ export const excludedTables: Record<string,string> = {
 
  workspaces:'projected as workspace', users:'private identity projection without credentials',
  memberships:'live membership authority', sessions:'session credentials', bootstrap_lock:'installation lock',
- connections:'provider credentials and configuration require reconnection', workspace_settings:'local execution and configuration policy', login_limits:'local login limiter',
+ connections:'provider credentials and configuration require reconnection', work_stock_purse_connection:'Purse credentials and configuration require reconnection', workspace_settings:'local execution and configuration policy', login_limits:'local login limiter',
  platform_scheduler_leases:'runtime lease', platform_scheduler_runs:'local scheduler diagnostics',
  work_restore_records:'derived materialization index', work_erasure_guards:'transient erasure guard', work_blob_erasure:'local blob deletion queue; tombstones retained', work_fulfilment_link_guards:'transient link guard',
  execution_secrets:'private execution credentials', execution_erasure_permits:'local immutable-history erasure permit', intelligence_restore_records:'derived materialization index',

@@ -51,7 +51,10 @@ installation, for example `'alex@example.com'`. Keep the quotes, not the angle b
 - **Sign in again.** Sessions are not part of a backup. Open the link from `rer dev`, or use
   `rer outbox` (see [Get started](/docs/getting-started#sign-in-later)).
 - **Re-enter connections.** Stored credentials are not part of a backup; open **Connections &
-  setup** and enter each one again.
+  setup** and enter each one again. To reconnect Purse, use **Devices → Stock rooms** and
+  enter the origin, purchasing defaults and a requester integration token. The archive retains
+  the purchase requests and confirmed draft references. For a request awaiting confirmation,
+  look for the original draft in Purse before placing a separate order.
 - **Release held work.** Anything that was in flight when you exported is restored as held. In
   **Existing desk & backups**, under **Work on hold**, check each one against what really
   happened (**Confirm what really happened**), then **Release this work**. Linen never
