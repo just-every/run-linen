@@ -732,7 +732,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "864753da4a3898444e0c457d307e6376b48ed52d2aa63ef928c5428762a7eb18",
+      "sha256": "274159c9a189120937fb5deddabb301bb83dc5dc0daf1d6d3f048b2c87576380",
       "executable": false
     },
     "docs/people.md": {
@@ -1944,7 +1944,7 @@
       "executable": false
     },
     "src/features/adoption/API.md": {
-      "sha256": "789f1f244ffa656893b5a05db158b1d5fc1c9d0fee9e2192ceddd586c9cc5626",
+      "sha256": "260042a476835b4f034ed754d8f3d0e9d22a7aab9ce3cedf5c4eb3b675936c76",
       "executable": false
     },
     "src/features/adoption/archive-content/application.ts": {
@@ -2100,7 +2100,7 @@
       "executable": false
     },
     "src/features/adoption/freshservice-import/privacy.ts": {
-      "sha256": "64db97dd590b5dafd2c4c379405fc6e97b2f26788ee1c6a11f4ed3be8ef0178b",
+      "sha256": "111c5347873ced27e3aabdb02000ac7ffb708bd361c79034f64c65c61acfe710",
       "executable": false
     },
     "src/features/adoption/freshservice-import/targets.ts": {
@@ -2140,7 +2140,7 @@
       "executable": false
     },
     "src/features/adoption/lightweight-import/servicedesk-plus.ts": {
-      "sha256": "a2364385481069334352fdb2cd215458f401f70af635e2c578db7f7dffaf5f8f",
+      "sha256": "cd14399cab1916f4bd90eb5285e7db036b4866f537158ea515f2f8c40aadf4fc",
       "executable": false
     },
     "src/features/adoption/lightweight-import/tickets.ts": {
@@ -2172,7 +2172,7 @@
       "executable": false
     },
     "src/features/adoption/saved-ticket-import.ts": {
-      "sha256": "c02d5f14890cba853e994b1696b4055ef929ce4d632e32424294b673a5bbe9dd",
+      "sha256": "46c4153769800105c5894de77d4330205fd8e43ae79bb505779831af0666b946",
       "executable": false
     },
     "src/features/adoption/schema.ts": {
@@ -6616,7 +6616,7 @@
       "executable": false
     },
     "tests/adoption/servicedesk-plus-import.mjs": {
-      "sha256": "5489b9da51e1174e4424dead784dd2ae3549aad414e5dc468ab60232b9e99281",
+      "sha256": "f4ea9d217f582596669bebed4935fb11929f35466ac746ee1648a540a353dc00",
       "executable": false
     },
     "tests/adoption/servicenow-import-cases.mjs": {

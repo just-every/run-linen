@@ -34,8 +34,8 @@ async function signIn(path, credentials, status) {
   return { Cookie, 'X-Linen-CSRF': session.csrfToken };
 }
 
-async function complete(id, auth) {
-  for (let i = 0; i < 13; i++) {
+async function complete(id, auth, maxRequests = 13) {
+  for (let i = 0; i < maxRequests; i++) {
     const result = await ok(`${base}/${id}/resume`, 'POST', {}, auth);
     if (result.state === 'completed') return;
   }
@@ -53,8 +53,9 @@ try {
     return { id, login: () => signIn('/login', { email, password }, 200) };
   };
   const employee = await (await member('María Núñez', 'maria@example.test', 'employee')).login();
+  const operator = await (await member('Operator', 'operator@example.test', 'operator')).login();
   const otherOwner = await member('Other owner', 'other@example.test', 'owner');
-  const db = await harness.db();
+  let db = await harness.db();
   const otherWorkspace = crypto.randomUUID();
   await db.batch([
     db.prepare('INSERT INTO workspaces VALUES(?,?,?)').bind(otherWorkspace, 'Other company', new Date().toISOString()),
@@ -73,6 +74,7 @@ try {
   assert.equal(await count('ik_jobs'), 0);
   assert.ok(review.diagnostics.some(d => d.code === 'DUPLICATE_SOURCE' && d.sourceId === 'IT-5102' && d.location.row === 14));
   assert.ok(review.records.find(row => row.sourceId === 'IT-5102').omissions.some(o => o.field === 'Last Updated Time'));
+  assert.ok(review.records[0].omissions.some(o => o.field === 'Priority'));
   assert.equal((await request(dryRun, 'POST', { input }, employee)).status, 403);
 
   const changedFile = text => ({
@@ -81,12 +83,19 @@ try {
   const alternateHeaders = changedFile(file.replace(/^ID,/, 'Request ID,').replace(',Created Time,', ',Created Date,'));
   const alternateReview = await ok(dryRun, 'POST', { input: alternateHeaders }, owner);
   assert.deepEqual(alternateReview.records.map(r => r.targets), review.records.map(r => r.targets));
+  const minimal = 'ID,Request ID,Subject,Status,Created Time,Created Date\r\n'
+    + ',5101,VPN issue,Resolved,,"Nov 2, 2026 12:05 AM"\r\n';
+  const minimalReview = await ok(dryRun, 'POST', { input: changedFile('\uFEFF' + minimal) }, owner);
+  assert.equal(minimalReview.records[0].sourceId, '5101');
+  assert.ok(minimalReview.records[0].omissions.some(o => o.field === 'Description'));
   const unusualRequester = changedFile(file.replace('María Núñez,Samir', 'constructor,Samir'));
   assert.equal((await ok(dryRun, 'POST', { input: unusualRequester }, owner)).counts.effects, 12);
   for (const [badFile, message] of [
     [file.replace('Nov 2, 2026 12:05 AM', 'Feb 30, 2026 12:05 AM'), /CSV record 2: Invalid Created Time calendar date/],
     [file.replace('Nov 2, 2026 12:15 PM', 'Nov 1, 2026 12:15 PM'), /CSV record 2: Last Updated Time precedes/],
     [file.replace('5103,Replace damaged USB-C dock', '5103,'), /CSV record 4: Subject/],
+    [minimal.replace(',5101,', '5102,5101,'), /CSV record 2: ID and Request ID disagree/],
+    [minimal.replace('Resolved,,', 'Resolved,"Nov 3, 2026 12:05 AM",'), /CSV record 2: Created Time and Created Date disagree/],
   ]) {
     const response = await request(dryRun, 'POST', { input: changedFile(badFile) }, owner);
     assert.equal(response.status, 422);
@@ -105,6 +114,12 @@ try {
   assert.equal((await request(base, 'POST', { ...body, acceptOmissions: false }, owner)).status, 422);
   assert.equal((await request(base, 'POST', body, other)).status, 409, 'A foreign owner cannot use this review');
   const job = await ok(base, 'POST', body, owner, 201);
+  const partial = await ok(`${base}/${job.id}/resume`, 'POST', {}, owner);
+  assert.equal(partial.state, 'applying');
+  assert.equal(partial.checkpoint, 1);
+  await harness.stop();
+  await harness.start();
+  db = await harness.db();
   await complete(job.id, owner);
   assert.equal((await ok(base, 'POST', body, owner, 201)).id, job.id);
 
@@ -134,7 +149,7 @@ try {
 
   const original = `${base}/${job.id}/artifacts/0`;
   assert.equal(await (await request(original, 'GET', undefined, owner)).text(), file);
-  for (const auth of [employee, other]) {
+  for (const auth of [employee, operator, other]) {
     assert.equal((await request('/work/' + incidentId, 'GET', undefined, auth)).status, 404);
     assert.equal((await request(original, 'GET', undefined, auth)).status, 404);
     assert.equal((await request(`${base}/${job.id}/resume`, 'POST', {}, auth)).status, 404);
@@ -143,6 +158,10 @@ try {
   await complete(repeat.id, owner);
   assert.equal(await count('work_records'), 12, 'A new operation cannot duplicate the same source rows');
   assert.deepEqual(await ok('/work/' + incidentId, 'GET', undefined, owner), incident);
+  const overlapping = changedFile(file.replace(/IT-5102,Provision access.*\n$/, ''));
+  const overlap = await request(dryRun, 'POST', { input: overlapping }, owner);
+  assert.equal(overlap.status, 409);
+  assert.equal((await overlap.json()).error.code, 'servicedesk_plus_batch_overlap');
   const otherReview = await ok(dryRun, 'POST', { input }, other);
   assert.notEqual(otherReview.records[0].targets[0].id, review.records[0].targets[0].id);
   const otherJob = await ok(base, 'POST', { ...body, reviewedFingerprint: otherReview.fingerprint }, other, 201);
@@ -153,7 +172,39 @@ try {
     assert.equal((await request(target, 'GET', undefined, owner)).status, 404);
     assert.equal((await request(target, 'GET', undefined, other)).status, 200);
   }
-  console.log('PASS ServiceDesk Plus Requests CSV review, quoted text and dates, duplicate handling, inert work and tenant isolation');
+
+  const privateCsv = 'ID,Subject,Status,Created Time,Description\n'
+    + '6001,Account follow-up,Resolved,"Nov 1, 2026 12:00 PM",Contact former.user@example.test.\n';
+  const privateInput = changedFile(privateCsv);
+  const privateReview = await ok(dryRun, 'POST', { input: privateInput }, owner);
+  const privateJob = await ok(base, 'POST', {
+    ...body, input: privateInput, reviewedFingerprint: privateReview.fingerprint, operationKey: 'sdp-erasure',
+  }, owner, 201);
+  await complete(privateJob.id, owner);
+  const erasure = await ok('/adoption/erase', 'POST', { identity: 'former.user@example.test' }, owner);
+  assert.ok(!erasure.pendingDomains.includes('freshservice-import'), JSON.stringify(erasure));
+  assert.equal((await request(`${base}/${privateJob.id}/artifacts/0`, 'GET', undefined, owner)).status, 410);
+  const privateWork = await ok('/work/' + privateReview.records[0].targets[0].id, 'GET', undefined, owner);
+  assert.ok(!JSON.stringify(privateWork).includes('former.user@example.test'));
+  const replay = { ...changedFile(privateCsv.replace('former.user', 'FORMER.USER')), account: 'another-desk' };
+  const erased = await request(dryRun, 'POST', { input: replay }, owner);
+  assert.equal(erased.status, 409);
+  assert.equal((await erased.json()).error.code, 'identity_erased');
+  assert.equal((await ok(dryRun, 'POST', { input: replay }, other)).counts.effects, 1);
+  const largeBatch = 'ID,Subject,Status,Created Time\n' + Array.from({ length: 100 }, (_, index) =>
+    `${7000 + index},Batch request ${index},Open,"Nov 1, 2026 12:00 PM"\n`).join('');
+  const largeInput = changedFile(largeBatch);
+  const largeReview = await ok(dryRun, 'POST', { input: largeInput }, other);
+  assert.equal(largeReview.counts.effects, 100);
+  const oversized = changedFile(largeBatch + '7100,Too many rows,Open,"Nov 1, 2026 12:00 PM"\n');
+  assert.equal((await request(dryRun, 'POST', { input: oversized }, other)).status, 422);
+  const largeJob = await ok(base, 'POST', {
+    ...body, input: largeInput, reviewedFingerprint: largeReview.fingerprint, operationKey: 'sdp-max-batch',
+  }, other, 201);
+  await complete(largeJob.id, other, 100);
+  assert.equal((await ok(`${base}/${largeJob.id}`, 'GET', undefined, other)).checkpoint, 100);
+  assert.equal(await count('work_records'), 125);
+  console.log('PASS ServiceDesk Plus Requests CSV review, quoted text and dates, duplicate handling, restart, inert work, tenant isolation and erased-content replay refusal');
 } finally {
   await harness.close();
 }
