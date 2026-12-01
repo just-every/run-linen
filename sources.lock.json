@@ -668,7 +668,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "4178f61391cbfbe75e180704236fb1cf0784b7a8416658ba2f38addbe3c876b7",
+      "sha256": "8be273b58ea26ab448638f928b981c90d2718cc8c41a33aa3323a6bc3b52019a",
       "executable": false
     },
     "docs/ci-shards.md": {
@@ -1301,6 +1301,10 @@
     },
     "migrations/0921_stock_purse.sql": {
       "sha256": "419c7e9ac39ac56146447407709cac14370e37af391b35afb52a2e9026908cc5",
+      "executable": false
+    },
+    "migrations/0922_stock_purse_dispatch.sql": {
+      "sha256": "a6f72ef41a75f97710cdbb8c690344f0f7dd72affb2a2879211769fa5c27c7f0",
       "executable": false
     },
     "ONBOARDING.md": {
