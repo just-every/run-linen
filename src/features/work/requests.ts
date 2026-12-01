@@ -81,6 +81,7 @@ export async function evaluateFulfilment(ctx: WorkContext, work: Pick<WorkRecord
       requires_manager: number;
       approvals_json: string;manager_approval_json:string|null;
       capacity: number | null;
+      desk_pickup_swap: number;
     }>();
   if (!catalog) throw new ApiError(404, "not_found", "Catalog item not found");
   const previous = fresh ? null : await ctx.env.DB.prepare(
@@ -106,7 +107,7 @@ export async function evaluateFulfilment(ctx: WorkContext, work: Pick<WorkRecord
   const person = await personForMember(ctx, input.beneficiaryId);
   let blocked: string | null = null;
   const decisionOwner = await resolveManager(ctx, person?.manager_id || null);
-  if (catalog.requires_manager && !decisionOwner)
+  if ((catalog.desk_pickup_swap || catalog.requires_manager) && !decisionOwner)
     blocked = "Missing authoritative manager; owner must resolve authority";
   if (catalog.capacity === 0)
     blocked =
@@ -124,12 +125,12 @@ export async function evaluateFulfilment(ctx: WorkContext, work: Pick<WorkRecord
       "fulfilment_changed",
       "Material beneficiary, purpose or expiry edit requires revised work and renewed authority",
     );
-  if (previous || catalog.requires_manager || stagesOf(catalog).length) {
+  if (previous || catalog.desk_pickup_swap || catalog.requires_manager || stagesOf(catalog).length) {
     const approval = await fulfilmentManagerApproval(ctx,{id:workId,revision:work.revision} as WorkRecord,{...catalog,id:input.catalogId,revision:catalog.revision},
       previous || {beneficiary_id:input.beneficiaryId,purpose:input.purpose,expires_at:input.expiresAt||null});
     if(!approval.allowed) blocked = approval.rejected ? "Approval was rejected; the request needs a fresh submission"
-      : catalog.requires_manager && !approval.holderId ? "Missing authoritative manager; owner must resolve authority"
-      : approval.pendingStage && !catalog.requires_manager ? `Approval stage "${approval.pendingStage}" is waiting for its decision`
+      : (catalog.desk_pickup_swap || catalog.requires_manager) && !approval.holderId ? "Missing authoritative manager; owner must resolve authority"
+      : approval.pendingStage && !catalog.requires_manager && !catalog.desk_pickup_swap ? `Approval stage "${approval.pendingStage}" is waiting for its decision`
       : approval.holderId ? "Current scoped manager approval required; manager identity alone does not approve this request"
       : "Approval stages are waiting for their decisions";
   }
@@ -142,7 +143,9 @@ export function fulfilmentStatements(ctx: WorkContext, e: Evaluation, workId: st
   const w=ctx.principal.workspaceId,admissionGuard=id(),roles=JSON.stringify(ctx.principal.roles);
   const dueAt=now(),fid = id(), catalogGuard = id(), automatedId = id(), quote = catalogSnapshot.quote as {id:string;sha256:string}|null|undefined;
   const manual = manualKinds.includes(catalog.kind);
-  const kind = catalog.kind === "device" ? "device.deliver" : "access.grant";
+  const pickup = Boolean(catalog.desk_pickup_swap);
+  const kind = pickup ? 'device.pickup' : catalog.kind === 'device' ? 'device.deliver' : 'access.grant';
+  const target = pickup ? catalog.id : catalog.target;
   return [
     ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN
       EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=? AND m.user_id=? AND m.active=1
@@ -198,25 +201,27 @@ export function fulfilmentStatements(ctx: WorkContext, e: Evaluation, workId: st
       "INSERT OR IGNORE INTO work_obligations(id,workspace_id,work_id,kind,target,beneficiary_id,due_at,state,owner_id,last_error,title,catalog_id) VALUES(?,?,?,'task.manual',?,?,?,?,?,?,?,?)",
     ).bind(automatedId,w,workId,catalog.target,input.beneficiaryId,dueAt,blocked?'blocked':'pending',catalog.owner_id,blocked,catalog.name,catalog.id)
     : ctx.env.DB.prepare(
-      "INSERT OR IGNORE INTO work_obligations(id,workspace_id,work_id,kind,target,beneficiary_id,due_at,state,owner_id,last_error) VALUES(?,?,?,?,?,?,?,?,?,?)",
+      "INSERT OR IGNORE INTO work_obligations(id,workspace_id,work_id,kind,target,beneficiary_id,due_at,state,owner_id,last_error,title,catalog_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
     ).bind(
       automatedId,
       w,
       workId,
       kind,
-      catalog.target,
+      target,
       input.beneficiaryId,
       dueAt,
       blocked ? "blocked" : "pending",
       catalog.owner_id,
       blocked,
+      pickup ? 'Pick up replacement laptop' : null,
+      pickup ? catalog.id : null,
     ),
     obligationHistory(ctx,{id:automatedId,work_id:workId,beneficiary_id:input.beneficiaryId,owner_id:catalog.owner_id},'work.task_created',null,{dueAt,state:blocked?'blocked':'pending',kind:manual?'task.manual':kind,owner:catalog.owner_id,...(manual?{title:catalog.name}:{})},now()),
     ...taskStatements(ctx, workId, {...catalog, id: input.catalogId}, input.beneficiaryId, automatedId),
     ...(catalog.capacity!==null ? [ctx.env.DB.prepare(`UPDATE work_obligations SET state='blocked',last_error=?
       WHERE workspace_id=? AND work_id=? AND kind=? AND target=? AND id=? AND state='pending'
       AND NOT EXISTS(SELECT 1 FROM work_catalog_reservations WHERE workspace_id=? AND catalog_id=? AND work_id=? AND released_at IS NULL)`)
-      .bind(catalog.kind==='device'?'No stock; acquisition owner required':'No license capacity; license owner required',w,workId,manual?'task.manual':kind,catalog.target,automatedId,w,input.catalogId,workId),obligationHistory(ctx,{id:automatedId,work_id:workId,beneficiary_id:input.beneficiaryId,owner_id:catalog.owner_id},'work.obligation_changed',{state:'pending'},{state:'blocked'},now())] : []),
+      .bind(catalog.kind==='device'?'No stock; acquisition owner required':'No license capacity; license owner required',w,workId,manual?'task.manual':kind,target,automatedId,w,input.catalogId,workId),obligationHistory(ctx,{id:automatedId,work_id:workId,beneficiary_id:input.beneficiaryId,owner_id:catalog.owner_id},'work.obligation_changed',{state:'pending'},{state:'blocked'},now())] : []),
     // A newly recorded responsibility is a change to the request: its queue row and "Last changed" move.
     ...(previous ? [] : [ctx.env.DB.prepare("UPDATE work_records SET updated_at=? WHERE workspace_id=? AND id=?").bind(now(), w, workId)]),
     ctx.env.DB.prepare("DELETE FROM work_fulfilment_link_guards WHERE id IN (?,?)").bind(catalogGuard,admissionGuard),
@@ -252,7 +257,13 @@ export async function listObligations(ctx: WorkContext, workId: string) {
   await getWork(ctx, workId);
   return describeObligations(ctx, workId, (
     await ctx.env.DB.prepare(
-      "SELECT id,kind,target,beneficiary_id,due_at,state,owner_id,operation_id,last_error,revision,title,group_id,catalog_id,after_json,lifecycle_id,completed_by,completed_at,waived_by,waived_at,remind_at,reminded_at FROM work_obligations WHERE workspace_id=? AND work_id=? ORDER BY due_at,id",
+      `SELECT o.id,o.kind,o.target,o.beneficiary_id,o.due_at,o.state,o.owner_id,o.operation_id,o.last_error,o.revision,o.title,
+        o.group_id,o.catalog_id,o.after_json,o.lifecycle_id,o.completed_by,o.completed_at,o.waived_by,o.waived_at,o.remind_at,o.reminded_at,
+        CASE o.kind WHEN 'device.pickup' THEN c.name WHEN 'device.swap_return' THEN a.serial END target_label
+      FROM work_obligations o
+      LEFT JOIN work_catalog c ON o.kind='device.pickup' AND c.workspace_id=o.workspace_id AND c.id=o.catalog_id
+      LEFT JOIN work_assets a ON o.kind='device.swap_return' AND a.workspace_id=o.workspace_id AND a.id=o.target
+      WHERE o.workspace_id=? AND o.work_id=? ORDER BY o.due_at,o.id`,
     )
       .bind(ctx.principal.workspaceId, workId)
       .all()

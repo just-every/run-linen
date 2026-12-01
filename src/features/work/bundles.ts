@@ -13,7 +13,7 @@ import { prepareFulfilmentApproval, type FulfilmentApprovalInput } from './fulfi
 
 interface BundleItem { catalogId: string; revision: number; name: string; kind: string; requiresManager: boolean }
 interface BundleRow { id: string; name: string; items_json: string; owner_id: string; revision: number }
-const deliveryKinds = ['device.deliver', 'access.grant'];
+const deliveryKinds = ['device.deliver', 'device.pickup', 'access.grant'];
 
 async function bundleRow(ctx: WorkContext, bundleId: string) {
   const row = await ctx.env.DB.prepare('SELECT * FROM work_catalog_bundles WHERE workspace_id=? AND id=?').bind(ctx.principal.workspaceId, bundleId).first<BundleRow>();
@@ -139,7 +139,8 @@ export async function bundleStatus(ctx: WorkContext, workId: string) {
   await currentWorkPrincipal(ctx);
   const request = await bundleRequest(ctx, workId), w = ctx.principal.workspaceId;
   const obligations = (await ctx.env.DB.prepare(`SELECT o.id,o.kind,o.state,o.target,o.revision,f.catalog_id FROM work_obligations o JOIN work_fulfilments f ON f.workspace_id=o.workspace_id AND f.work_id=o.work_id
-    JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id AND c.target=o.target WHERE o.workspace_id=? AND o.work_id=? AND o.kind IN ('device.deliver','access.grant')`)
+    JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id AND ((o.kind='device.pickup' AND c.id=o.catalog_id) OR (o.kind<>'device.pickup' AND c.target=o.target))
+    WHERE o.workspace_id=? AND o.work_id=? AND o.kind IN ('device.deliver','device.pickup','access.grant')`)
     .bind(w, workId).all<{ id: string; kind: string; state: string; target: string; revision: number; catalog_id: string }>()).results;
   const approved = new Set((await ctx.env.DB.prepare('SELECT f.catalog_id FROM work_fulfilment_approvals a JOIN work_fulfilments f ON f.workspace_id=a.workspace_id AND f.id=a.fulfilment_id WHERE a.workspace_id=? AND a.work_id=?')
     .bind(w, workId).all<{ catalog_id: string }>()).results.map(r => r.catalog_id));

@@ -30,6 +30,34 @@ export async function acquireAsset(ctx: WorkContext, input: {
   return { id:assetId };
 }
 
+export const openSwapReturn = (workspace: string, assetId: string) => `EXISTS(
+  SELECT 1 FROM work_obligations o WHERE o.workspace_id=${workspace} AND o.target=${assetId}
+  AND o.kind='device.swap_return' AND o.state IN ('pending','blocked'))`;
+
+export type CustodyAsset = { id:string; state:string; person_id:string|null; location:string|null; revision:number };
+
+/** Use the same serial-level custody and typed history for ordinary and swap handoffs. */
+export function custodyChangeStatements(ctx: WorkContext, asset: CustodyAsset, change: {
+  command:string; state:string; person:string|null; evidence:string; at:string; eventId:string;
+  location?:string; certificate?:ReturnType<typeof disposalCertificate>; keepOpenSwap?:boolean;
+}) {
+  const w=ctx.principal.workspaceId, db=ctx.env.DB;
+  const {command,state,person,evidence,at,eventId,location,certificate,keepOpenSwap}=change;
+  const receiptPerson = ['return','write_off'].includes(command) ? asset.person_id : person;
+  return [
+    db.prepare(`UPDATE work_assets SET state=?,person_id=?,location=COALESCE(?,location),revision=revision+1,
+      latest_event_id=? WHERE workspace_id=? AND id=? AND revision=? AND (?=1 OR NOT ${openSwapReturn('work_assets.workspace_id','work_assets.id')})`)
+      .bind(state,person,location || null,eventId,w,asset.id,asset.revision,Number(Boolean(keepOpenSwap))),
+    db.prepare(`INSERT INTO work_custody(id,workspace_id,asset_id,actor_id,kind,person_id,evidence,created_at,certificate_json)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM work_assets WHERE workspace_id=? AND id=? AND latest_event_id=?)`)
+      .bind(eventId,w,asset.id,ctx.principal.userId,command,receiptPerson,evidence,at,certificate ? JSON.stringify(certificate) : null,w,asset.id,eventId),
+    assetEvent(ctx,asset.id,'work.asset_custody_changed',
+      {state:asset.state,personId:asset.person_id,location:asset.location},
+      {state,personId:person,custodyPersonId:receiptPerson,location:location || asset.location,evidence,certificate:certificate??null},
+      at,[asset.person_id,person].filter((value): value is string=>!!value),eventId),
+  ];
+}
+
 type Command = "reserve" | "assign" | "loan" | "receive" | "return" | "repair" | "retire" | "dispose" | "missing";
 type CustodyInput = {
   revision:number; command:Command; personId?:string; evidence:string; location?:string;
@@ -52,7 +80,7 @@ export async function moveAsset(ctx: WorkContext, assetId: string, input: Custod
   permit(ctx,["owner","operator"]);
   const w=ctx.principal.workspaceId, db=ctx.env.DB;
   const asset=await db.prepare("SELECT * FROM work_assets WHERE workspace_id=? AND id=?")
-    .bind(w,assetId).first<{state:string;person_id:string|null;location:string|null}>();
+    .bind(w,assetId).first<CustodyAsset>();
   if (!asset) throw new ApiError(404,"not_found","Asset not found");
   const allowed:Record<Command,string[]> = {
     reserve:["stock","returned"], assign:["stock","reserved","returned"], loan:["stock","returned"],
@@ -76,6 +104,9 @@ export async function moveAsset(ctx: WorkContext, assetId: string, input: Custod
   } else if (input.personId && input.personId !== asset.person_id) {
     throw new ApiError(422,"custody_person_conflict","Custody changes must match the assigned person");
   }
+  const keepOpenSwap = input.command === 'return' || input.command === 'missing';
+  if (!keepOpenSwap && await db.prepare(`SELECT 1 WHERE ${openSwapReturn('?','?')}`).bind(w,assetId).first())
+    throw new ApiError(409, 'swap_return_open', 'This laptop has an open swap return. Record its return or refer it to the workspace owner for write-off.');
   const certificate=disposalCertificate(input);
   const state:Record<Command,string> = {
     reserve:"reserved",assign:"assigned",loan:"loaned",receive:asset.person_id ? "received" : "stock",
@@ -84,19 +115,11 @@ export async function moveAsset(ctx: WorkContext, assetId: string, input: Custod
   const person=["return","retire","dispose"].includes(input.command) ? null
     : ["reserve","assign","loan"].includes(input.command) ? input.personId! : asset.person_id;
   const eventId=id(),at=now();
-  const results=await db.batch([
-    db.prepare(`UPDATE work_assets SET state=?,person_id=?,location=COALESCE(?,location),revision=revision+1,
-      latest_event_id=? WHERE workspace_id=? AND id=? AND revision=?`)
-      .bind(state[input.command],person,input.location || null,eventId,w,assetId,input.revision),
-    db.prepare(`INSERT INTO work_custody(id,workspace_id,asset_id,actor_id,kind,person_id,evidence,created_at,certificate_json)
-      SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM work_assets WHERE workspace_id=? AND id=? AND latest_event_id=?)`)
-      .bind(eventId,w,assetId,ctx.principal.userId,input.command,input.command === "return" ? asset.person_id : person,
-        input.evidence,at,certificate ? JSON.stringify(certificate) : null,w,assetId,eventId),
-    assetEvent(ctx,assetId,'work.asset_custody_changed',
-      {state:asset.state,personId:asset.person_id,location:asset.location},
-      {state:state[input.command],personId:person,custodyPersonId:input.command==='return' ? asset.person_id : person,location:input.location || asset.location,evidence:input.evidence,certificate},
-      at,[asset.person_id,person].filter((value): value is string=>!!value),eventId),
-  ]);
+  if (asset.revision !== input.revision) throw new ApiError(409,"revision_conflict","Custody changed");
+  const results=await db.batch(custodyChangeStatements(ctx,asset,{
+    command:input.command,state:state[input.command],person,evidence:input.evidence,at,eventId,
+    location:input.location,certificate,keepOpenSwap,
+  }));
   if (!results[0].meta.changes) throw new ApiError(409,"revision_conflict","Custody changed");
   return {id:assetId,state:state[input.command],revision:input.revision+1,custodyEventId:eventId};
 }

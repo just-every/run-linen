@@ -57,6 +57,9 @@ export async function projectWork(table: string, row: Row, subjects: ContentSubj
         case 'work_recurring_tasks':
             return await subjects.people(row.owner_id, row.completed_by) || await subjects.work(row.work_id)
                 ? columns(row, { title: '[erased]' }) : row;
+        case 'work_custody':
+            return ['desk_pickup', 'write_off'].includes(String(row.kind)) && await subjects.people(row.person_id, row.actor_id)
+                ? columns(row, { evidence: '[erased]' }) : row;
         case 'work_obligations':
             return row.template_json != null && await subjects.person(row.beneficiary_id)
                 ? columns(row, { title: '[erased]', last_error: null }) : row;

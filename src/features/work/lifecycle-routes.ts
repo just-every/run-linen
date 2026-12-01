@@ -1,3 +1,4 @@
+import { listAssetSwaps, recordSwapPickup, writeOffSwapLaptop } from './asset-swaps';
 import { reassignSponsor, reattestAccess, sponsoredAccess } from "./contractor-sponsor";
 import { registerAssetFinancialRoutes } from './asset-financials';
 import { registerAssetAuditRoutes } from './asset-audits';
@@ -61,6 +62,11 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
       201,
     ),
   );
+  app.get('/asset-swaps', async c => c.json(await listAssetSwaps({env:c.env,principal:c.get('principal')})));
+  app.post('/asset-swaps/:id/pickup', async c => c.json(await recordSwapPickup(
+    {env:c.env,principal:c.get('principal')},c.req.param('id'),await jsonBody(c) as Record<string,unknown>)));
+  app.post('/asset-swaps/:id/write-off', async c => c.json(await writeOffSwapLaptop(
+    {env:c.env,principal:c.get('principal')},c.req.param('id'),await jsonBody(c) as Record<string,unknown>)));
   app.get("/assets", async (c) => {
     const ctx = { env: c.env, principal: c.get("principal") };
     permit(ctx, ["owner", "operator"]);
