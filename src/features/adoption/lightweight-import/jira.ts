@@ -1,4 +1,4 @@
-import { canonicalJson, sha256 } from '../../../modules/import-kit/src/d1/index';
+import { canonicalJson, sha256, type ImportMapping } from '../../../modules/import-kit/src/d1/index';
 import { ApiError } from '../../../platform/http';
 import { readCsvRows } from '../csv';
 import type { ParsedExport, Ticket } from '../freshservice-import/format';
@@ -20,12 +20,15 @@ function offsetMinutes(value: unknown): number {
 }
 
 function timestamp(value: string, offset: number, field: string): string {
-  const parts = /^(\d{1,2})\/([A-Za-z]{3})\/(\d{2}) (\d{1,2}):([0-5]\d) (AM|PM)$/i.exec(value);
-  requireInput(parts, field + ' must use Jira’s English dd/MMM/yy h:mm a format');
+  const parts = /^(\d{1,2})\/([A-Za-z]{3})\/(\d{2}) (\d{1,2}):([0-5]\d)(?: (AM|PM))?$/i.exec(value);
+  requireInput(parts, field + ' must use Jira’s English dd/MMM/yy h:mm a or dd/MMM/yy HH:mm format');
   const day = Number(parts[1]), month = months.indexOf(parts[2].toLowerCase()), year = 2000 + Number(parts[3]);
   const hour = Number(parts[4]), minute = Number(parts[5]);
-  const local = new Date(Date.UTC(year, month, day, hour % 12 + (parts[6].toUpperCase() === 'PM' ? 12 : 0), minute));
-  requireInput(month >= 0 && local.getUTCMonth() === month && hour >= 1 && hour <= 12, field + ' is not a valid calendar time');
+  const meridiem = parts[6]?.toUpperCase();
+  const localHour = meridiem ? hour % 12 + (meridiem === 'PM' ? 12 : 0) : hour;
+  const local = new Date(Date.UTC(year, month, day, localHour, minute));
+  requireInput(month >= 0 && local.getUTCMonth() === month && (meridiem ? hour >= 1 && hour <= 12 : hour <= 23),
+    field + ' is not a valid calendar time');
   return new Date(local.getTime() - offset * 60_000).toISOString();
 }
 
@@ -71,6 +74,7 @@ function parseJira(input: unknown, destination: string): ParsedExport {
   const createdColumn = column(headers, ['created']);
   const updatedColumn = column(headers, ['updated']);
   const reporterColumn = column(headers, ['reporter id'], false);
+  const mappedColumns = new Set([idColumn, keyColumn, typeColumn, titleColumn, descriptionColumn, statusColumn, createdColumn, updatedColumn, reporterColumn]);
   const rows = csv.filter(({ values }) => values.length > 1 || values[0] !== '');
   requireInput(rows.length > 0 && rows.length <= 100, 'Supply 1–100 Jira CSV data rows per reviewed job');
 
@@ -105,7 +109,17 @@ function parseJira(input: unknown, destination: string): ParsedExport {
     };
     issueIdsByKey.set(key, id);
     if (!tickets.has(id)) tickets.set(id, ticket);
-    const payload = { ticket: raw, requester, created, updated, sourceIdentities: [requester], sourceArtifacts: [file.hash] };
+    const compoundAuthors = headers.flatMap((header, index) => {
+      if (!/^(comment|attachment)$/i.test(header.trim())) return [];
+      const author = values[index].split(';', 3)[1]?.trim();
+      return author ? [author] : [];
+    });
+    const sourceIdentities = [...new Set([requester, ...compoundAuthors])];
+    // Artifact lineage lives on the record so slicing or reordering the CSV
+    // does not change the identity of an otherwise unchanged issue.
+    const payload = { ticket: raw, requester, created, updated, sourceIdentities };
+    const omittedFields = new Set(headers.filter((_header, index) => values[index] && !mappedColumns.has(index)));
+    ticket.sourceOmissions = [...omittedFields].map(field => ({ field, reason: omissionReason(field) }));
     source.records.push({
       namespace, kind: 'ticket', sourceId: id, payload, payloadHash: sha256(canonicalJson(payload)),
       artifactHash: file.hash, location: { artifact: file.name, row: line },
@@ -114,14 +128,19 @@ function parseJira(input: unknown, destination: string): ParsedExport {
   return { source, tickets, identities: {} };
 }
 
+function omissionReason(field: string): string {
+  switch (field.trim().toLowerCase()) {
+    case 'comment': return 'The CSV does not establish comment visibility. Comments remain in the owner-only original.';
+    case 'attachment': return 'Attachment entries remain in the owner-only original. Linen does not download attachment bytes.';
+    default: return 'Retained in the owner-only original without a native field or authority.';
+  }
+}
+
 export const jiraImporter = {
   base: '/adoption/jira-imports',
   namespacePrefix: 'jira',
   mappingVersion,
   parse: parseJira,
-  map: (parsed: ParsedExport, destination: string, namespace: string) =>
-    mapping(parsed, destination, namespace, 'jira', mappingVersion, [
-      { field: 'Comment', reason: 'The CSV does not establish comment visibility. Comments remain in owner-only source custody.' },
-      { reason: 'Attachments, assignment, priority, request types, approvals, custom fields and links are retained as supplied source values only. Linen does not download attachment bytes.' },
-    ]),
+  map: (parsed: ParsedExport, destination: string, namespace: string): ImportMapping =>
+    mapping(parsed, destination, namespace, 'jira', mappingVersion),
 };

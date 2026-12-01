@@ -7,7 +7,7 @@ import { readCsv } from '../csv';
 export const requireInput: (ok: unknown, message: string) => asserts ok = (ok, message) => { if (!ok) throw new ApiError(422, 'freshservice_input', message); };
 export interface SavedFile { name: string; format: 'tickets-csv' | 'ticket-json' | 'conversations-json'; base64: string; ticketId?: string }
 export interface ImportInput { account: string; files: SavedFile[]; identities?: Record<string, string> }
-export interface Ticket { id: string; title: string; description: string | null; status: string; kind: string; requester: string; created: string; updated: string; raw: Json; conversations: any[]; sourceHistory?: { sourceKey: string; sourceType: string } }
+export interface Ticket { id: string; title: string; description: string | null; status: string; kind: string; requester: string; created: string; updated: string; raw: Json; conversations: any[]; sourceHistory?: { sourceKey: string; sourceType: string }; sourceOmissions?: { field: string; reason: string }[] }
 export interface ParsedExport { source: SourceBundle; tickets: Map<string, Ticket>; identities: Record<string, string> }
 export const stableId = (...parts: string[]) => 'fs_' + sha256(canonicalJson(parts)).slice(0, 40);
 

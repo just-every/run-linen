@@ -3,21 +3,21 @@ import { stableId, type ParsedExport } from './format';
 import { emptyRelated } from './targets';
 
 export const MAPPING_VERSION = 'linen-freshservice-files-v1';
-export function mapping(parsed: ParsedExport, destination: string, namespace: string, system='freshservice', version=MAPPING_VERSION, sourceOmissions?: { field?: string; reason: string }[]): ImportMapping {
+export function mapping(parsed: ParsedExport, destination: string, namespace: string, system='freshservice', version=MAPPING_VERSION): ImportMapping {
   return { version, map(record) {
     const t = parsed.tickets.get(record.sourceId)!;
     const workId = stableId(destination,namespace,t.id), requester = parsed.identities[t.requester] ?? stableId(namespace,t.requester);
     const kind = t.kind === 'Incident' ? 'incident' : t.kind === 'Service Request' ? 'request' : null;
     const unmapped = [
       { reason: 'Imported work is paused historical data. Incumbent status is retained; no verified completion, approval, execution, notification or SLA is imported.' },
-      ...(sourceOmissions ?? [
+      ...(t.sourceOmissions ?? [
         { reason: 'Conversation completeness and pagination cannot be proven from saved files. CSV omits complete history; only supplied separate conversation pages are included.' },
         { reason: 'Attachment bytes, embedded files, service-request item fields, assets, problems, changes, approvals, workflows and custom relationships are not mapped. Original supplied files are retained for owner review.' },
       ]),
       ...(!parsed.identities[t.requester] ? [{field:'requester',reason:'Unresolved historical requester; no account created and record remains owner-only.'}] : []),
     ];
     const raw = t.raw as any;
-    if (!sourceOmissions) for (const key of Object.keys(raw)) if (!['Ticket Id','Subject','Description','Status','Requester Email','Created Time','Last Updated Time','Type','id','subject','description','requester','created_at','updated_at','comments','description_text','status','type','requester_id','created_at','updated_at'].includes(key)) unmapped.push({field:key,reason:'Retained in original/source history only; no native semantics or authority assigned.'});
+    if (!t.sourceOmissions) for (const key of Object.keys(raw)) if (!['Ticket Id','Subject','Description','Status','Requester Email','Created Time','Last Updated Time','Type','id','subject','description','requester','created_at','updated_at','comments','description_text','status','type','requester_id','created_at','updated_at'].includes(key)) unmapped.push({field:key,reason:'Retained in original/source history only; no native semantics or authority assigned.'});
     if (!kind) return {effects:[],unmapped,rejection:'Unsupported ticket type; retained source only'};
     const description = t.description === null ? [] : [{ id: stableId(workId,'description'), workspace_id:destination, work_id:workId, author_id:requester, visibility:'public',body:t.description,source_key:system+':description',created_at:t.created }];
     const messages = [...description, ...t.conversations.map(c => ({id:stableId(workId,'conversation',String(c.id)),workspace_id:destination,work_id:workId,author_id:parsed.identities[`user:${c.user_id}`] ?? stableId(namespace,`user:${c.user_id}`),visibility:c.private ? 'private' : 'public',body:c.body_text,source_key:`${system}:conversation:${c.id}`,created_at:new Date(c.created_at).toISOString()}))].sort((a,b)=>a.id.localeCompare(b.id));

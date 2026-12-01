@@ -21,6 +21,28 @@ export async function lightweightImportJourney({page,api,base,out}) {
   const assetInput={file:csv('assets.csv','Asset Tag,Serial,Location,Status\nDEN-204,synthetic-linen-204,Denver stockroom,Ready to Deploy\n')};
   const assetReview=await api('/adoption/csv-imports/assets/dry-run',assetInput);
   const asset=await api('/adoption/csv-imports/assets',{...assetInput,reviewedFingerprint:assetReview.fingerprint,acceptOmissions:true});
+  const jiraBytes = await readFile('tests/adoption/fixtures/jira/Jira.csv');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + '/app#/imports');
+  const jira = page.getByRole('region', { name: 'Jira Service Management import' });
+  await jira.getByLabel('Jira site slug').fill('northwind-browser');
+  await jira.getByLabel('Jira CSV').setInputFiles({ name: 'Jira.csv', mimeType: 'text/csv', buffer: jiraBytes });
+  await jira.getByRole('button', { name: 'Review Jira CSV' }).click();
+  await jira.getByText('13 tickets from 14 rows. Duplicate rows in this file: 1.').waitFor();
+  await jira.getByText('What stays out of Linen’s ticket fields').click();
+  await jira.getByText('The CSV does not establish comment visibility.', { exact: false }).waitFor();
+  await fit('jira-review', 390);
+  await jira.getByRole('checkbox', { name: 'I accept the listed omissions' }).check();
+  await jira.getByRole('button', { name: 'Save reviewed import' }).click();
+  await page.waitForURL('**/app#/imports?jiraJob=*');
+  await page.reload();
+  await jira.getByRole('button', { name: 'Import reviewed tickets' }).click();
+  await jira.getByText('Jira import complete.', { exact: false }).waitFor({ timeout: 90_000 });
+  const download = page.waitForEvent('download');
+  await jira.getByRole('link', { name: 'Download original Jira CSV' }).click();
+  assert.deepEqual(await readFile(await (await download).path()), jiraBytes);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await fit('jira-completed', 1440);
   for(const width of [1440]) {
     await page.setViewportSize({width,height:width===1440?1000:844});
     for(const item of imported){
@@ -43,5 +65,6 @@ export async function lightweightImportJourney({page,api,base,out}) {
     await captureJourney(page,{path:`${out}/MIGRATE-004-${name}-${width}.png`,fullPage:true});
     process.env.LINEN_CAPTURE && await page.screenshot({path:`${out}/MIGRATE-004-${name}-${width}-viewport.png`});
   }
+  console.log('PASS Jira CSV browser upload, review, resume after reload and exact original download at 390 and 1440');
   console.log('PASS MIGRATE-004 native CSV/Zendesk historical tickets, imported unbound person, stock and custody at 1440');
 }

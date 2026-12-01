@@ -1,11 +1,13 @@
 import { AdoptionChoices } from "./adoption-choices";
 import { ImportFiles } from "./import-files";
+import { JiraImport } from "./jira-import";
 import { useState } from "react";
-import { useMutation, useRemote } from "./state";
+import { useMutation, useRemote, useSession } from "./state";
 import { ActionForm } from "./forms";
 import { date, text, type RecordValue } from "./api";
 import { Hero, ErrorNotice, Evidence, Notice, Badge, Empty } from "./primitives";
-export function AdoptionSpace({ selectedId }: { selectedId?: string }) {
+export function AdoptionSpace({ selectedId, jiraJobId }: { selectedId?: string; jiraJobId?: string }) {
+  const { session } = useSession();
   const action = useMutation(),
     [exportId, setExportId] = useState(""),
     [exportResult, setExportResult] = useState<RecordValue | null>(null),
@@ -47,6 +49,7 @@ export function AdoptionSpace({ selectedId }: { selectedId?: string }) {
         </p>
       </Hero>
       <ErrorNotice error={action.error ?? record.error} />
+      {!selectedId && session.principal.roles.includes('owner') && <JiraImport key={jiraJobId ?? 'new'} jobId={jiraJobId} />}
       {selectedId ? (
         <>
           <Evidence title="Import progress and report" value={record.data} />

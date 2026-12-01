@@ -28,8 +28,11 @@ export async function importContext(ctx: AdoptionContext, namespace: string, ses
       params:[destination,workspaceId,workspaceId,userId,...privacy.bindings,action,workspaceId,revision,...(sessionHash?[sessionHash,userId,workspaceId]:[])]};
   }}};
 }
-export async function requestContext(c: Context<AppEnv>, namespace: string) {
+export function requireSavedImportOwner(c: Context<AppEnv>) {
   if (!c.get('principal').roles.includes('owner')) throw new ApiError(403,'owner_required','Saved-file migration requires a current owner');
+}
+export async function requestContext(c: Context<AppEnv>, namespace: string) {
+  requireSavedImportOwner(c);
   return importContext({env:c.env,principal:c.get('principal')},namespace,await hashToken(getCookie(c,'linen_session') ?? ''));
 }
 export async function jobContext(c: Context<AppEnv>, id: string, prefix='freshservice') {

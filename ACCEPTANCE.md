@@ -2725,7 +2725,7 @@ Core · target · **partial** · Rules D-6
 7. A breached SLA cycle shows as breached.
 8. A linked Confluence KB space's articles arrive with attachments and a group-restricted article stays restricted.
 
-**Evidence.** `tests/adoption/jira-import-cases.mjs` through `tests/adoption/freshservice-import.mjs` exercises the Jira Cloud all-fields CSV owner API with synthetic export data and local D1: reviewed resumable native ticket import, quoted Unicode, duplicate replay and workspace isolation.
+**Evidence.** `tests/adoption/jira-import-cases.mjs` through `tests/adoption/freshservice-import.mjs` exercises the Jira Cloud all-fields CSV owner API using synthetic export data and local D1: reviewed, resumable, paused and restricted native tickets, populated-field omissions, exact source custody, unchanged rows in separate files, changed-row refusal, comment-author erasure and workspace isolation.
 **Gap.** Saved CSV imports support up to 100 issue rows per job. Full REST migration, comment visibility, attachment bytes, request type fields, changelog, Assets, SLA and Confluence mapping, and real-site acceptance remain owed.
 
 #### MIGRATE-006 — Jira Service Management scale and delta passes
