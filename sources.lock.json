@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "12edcfcd8627c1092d870fafa54ca316cf9d1e7872aaf25a16af2c3d52af392e",
+      "sha256": "d5cbce0b641bfe8425210a6ea02da8c255fc8a1647123a243e92b746772f8e10",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "519a0a5e61a32dd85039ae7c2a1c4bbfef357142d1000ed99af1770ca4f7a8bc",
+      "sha256": "aa435ba4d80dd4d295bcf9f2ec8b1ef15c6595b56dfcb26a14441b4f0235d184",
       "executable": false
     },
     "DEMO.md": {
@@ -732,7 +732,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "615bb8d93fee142610a3b22efae13688d1ee718155cf295231e7745bb19a7f09",
+      "sha256": "1946c34db730b7a94a558182b220645010462d519d0999be00b72fafd50543ea",
       "executable": false
     },
     "docs/people.md": {
@@ -1572,7 +1572,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "6620afca2cadb0ccaa9b8160597515609f0bc2f595b53aa9f5adf190e7afaec4",
+      "sha256": "4fd3702446ae61d06581a486b7fdc504e6e243de3d513392c3bcb1efe3530a56",
       "executable": false
     },
     "release-history/0.1.0.json": {

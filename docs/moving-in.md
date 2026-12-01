@@ -1,6 +1,6 @@
 You can try Linen beside the desk you have. Connect Freshservice, review what comes across, and
 keep your current desk running while you decide. Nothing in Freshservice changes because Linen
-reads it.
+reads it. If you have a Jira export, go to [Move in from Jira Service Management Cloud](#move-in-from-jira-service-management-cloud).
 
 ## 1. Connect your existing desk
 
