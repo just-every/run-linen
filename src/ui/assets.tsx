@@ -31,9 +31,9 @@ export function AssetsSpace({selectedId}:{selectedId?:string}) {
           receipt or return identity for the matching lifecycle duty.
         </Notice>
       )}
-      {!selectedId && <AssetSwaps assets={list.data?.items ?? []} swaps={swaps} onChanged={refreshCustody} />}
       {!selectedId && <AssetAudits onChanged={list.refresh} />}
       {!selectedId && <StockRooms people={people.data?.items ?? []} onChanged={list.refresh} />}
+      {!selectedId && <AssetSwaps assets={list.data?.items ?? []} swaps={swaps} onChanged={refreshCustody} />}
       {list.loading ? (
         <Loading />
       ) : list.error ? (

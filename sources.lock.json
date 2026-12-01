@@ -5980,7 +5980,7 @@
       "executable": false
     },
     "src/ui/asset-audits.tsx": {
-      "sha256": "547f1b65c4944832673d95263e80f60bb26f112b792a660b581d1a74fb46f8d8",
+      "sha256": "4bb9bb8a258dcb87de97fe9ae8ad0c6471db696dd20bbbcb7dff5f3f143de54f",
       "executable": false
     },
     "src/ui/asset-contracts.tsx": {
@@ -5992,7 +5992,7 @@
       "executable": false
     },
     "src/ui/assets.tsx": {
-      "sha256": "1175c0bed6735b0dcd213538ecb13ba0661afa37846bef2d18850bd5b08cefec",
+      "sha256": "608b340cc6fef841d20ae541201dcf21f220f8a486b80c9a828381ffaa787b28",
       "executable": false
     },
     "src/ui/auth.tsx": {
