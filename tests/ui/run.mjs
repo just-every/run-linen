@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, mkdir, open, cp, writeFile, readFile } from "node:fs/promises";
-import { tmpdir, userInfo } from "node:os";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
@@ -90,6 +90,9 @@ try {
   const driver = process.argv[2] || "tests/ui/browser.mjs";
   if (driver === "tests/ui/asset-tag-browser.mjs") {
     if (!worker) throw Error("Asset tag acceptance needs the isolated Worker to seed a second workspace");
+    if (process.platform === "linux" && homedir() !== userInfo().homedir) {
+      process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(process.env.XDG_CACHE_HOME || join(userInfo().homedir, ".cache"), "ms-playwright");
+    }
     const { assetTagBrowser } = await import("./asset-tag-browser.mjs");
     await assetTagBrowser(url, await worker.getD1Database("DB", "linen"));
   } else await new Promise((yes, no) => {

@@ -6952,7 +6952,7 @@
       "executable": false
     },
     "tests/ui/asset-tag-browser.mjs": {
-      "sha256": "227514ccb0ec54f4e0607ca7bf67237ebc8672c03d5d11efbbf4bd268a191450",
+      "sha256": "75d2b070083289a9407e5237e3dc709e92d18bbb232c88b48dc9227570fde0b5",
       "executable": false
     },
     "tests/ui/bi-destination-journey.mjs": {
@@ -7168,7 +7168,7 @@
       "executable": false
     },
     "tests/ui/run.mjs": {
-      "sha256": "12933a50ed5698c5b070846323180279f386d91fd07df83fd5da7fbd24122fa9",
+      "sha256": "f7f125791ab27428cca3ca96e2578e1ddd8557875160fb07f7467935d2fed4f3",
       "executable": false
     },
     "tests/ui/sandbox-journey.mjs": {

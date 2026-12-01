@@ -79,7 +79,7 @@ export async function assetTagBrowser(base, db) {
       await page.getByRole("heading", { name: "SCAN-LAPTOP-42", exact: true }).waitFor();
       assert.equal(await page.getByRole("heading", { name: "DUPLICATE-1", exact: true }).count(), 0);
       const history = page.locator("details").filter({ has: page.getByText("Serial-level custody history", { exact: true }) });
-      await history.locator(":scope > summary").click();
+      if (!await history.evaluate(details => details.open)) await history.locator(":scope > summary").click();
       await history.getByText("Stock receipt 42", { exact: true }).first().waitFor();
       await page.getByRole("link", { name: "All devices", exact: true }).click();
       await scanButton.waitFor();
