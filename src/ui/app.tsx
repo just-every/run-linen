@@ -35,7 +35,7 @@ export function LinenApp() {
     );
   if (!auth.data?.authenticated) return <SignIn onSignedIn={auth.refresh} />;
   return (
-    <SessionProvider session={{...auth.data.session, principal:{...auth.data.session.principal, departmentRoles:roleAccess.data!.items}}} refreshSession={auth.refresh}>
+    <SessionProvider key={JSON.stringify([auth.data.session.workspace.id, auth.data.session.user.id])} session={{...auth.data.session, principal:{...auth.data.session.principal, departmentRoles:roleAccess.data!.items}}} refreshSession={auth.refresh}>
       <Workspace />
     </SessionProvider>
   );

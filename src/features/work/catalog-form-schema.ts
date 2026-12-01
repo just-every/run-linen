@@ -3,6 +3,8 @@ import { ApiError } from '../../platform/http'
 export type CatalogField = {
   id: string
   label: string
+  labelEsUS?: string
+  optionLabelsEsUS?: Record<string, string>
   type: 'text' | 'textarea' | 'number' | 'checkbox' | 'select' | 'date'
   required: boolean
   options?: string[]
@@ -83,7 +85,7 @@ export function normalizeCatalogForm(value: unknown): CatalogForm {
   const byId = new Map<string, CatalogField>()
   for (const raw of rawFields) {
     const item = object(raw, 'Catalog field', invalidForm)
-    knownKeys(item, ['id', 'label', 'type', 'required', 'options', 'when'], 'Catalog field', invalidForm)
+    knownKeys(item, ['id', 'label', 'labelEsUS', 'type', 'required', 'options', 'optionLabelsEsUS', 'when'], 'Catalog field', invalidForm)
     if (typeof item.id !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(item.id)) {
       return invalidForm('Field id must start with a lowercase letter and contain at most 40 lowercase letters, digits or underscores')
     }
@@ -92,6 +94,7 @@ export function normalizeCatalogForm(value: unknown): CatalogForm {
     if (typeof item.type !== 'string' || !fieldTypes.has(item.type)) return invalidForm(`Unsupported field type for ${item.id}`)
     if (item.required !== undefined && typeof item.required !== 'boolean') return invalidForm(`Required for ${item.id} must be a boolean`)
     const field: CatalogField = { id: item.id, label, type: item.type as CatalogField['type'], required: item.required === true }
+    if (owns(item, 'labelEsUS')) field.labelEsUS = nonemptyString(item.labelEsUS, 120, `Spanish label for ${field.id}`)
     if (field.type === 'select') {
       if (!Array.isArray(item.options) || item.options.length < 1 || item.options.length > 30) {
         return invalidForm(`Select field ${field.id} must have 1 to 30 options`)
@@ -99,7 +102,13 @@ export function normalizeCatalogForm(value: unknown): CatalogForm {
       const options = Array.from(item.options, option => nonemptyString(option, 120, `Option for ${field.id}`))
       if (new Set(options).size !== options.length) return invalidForm(`Select field ${field.id} has duplicate options`)
       field.options = options
-    } else if (owns(item, 'options')) {
+      if (owns(item, 'optionLabelsEsUS')) {
+        const labels = object(item.optionLabelsEsUS, `Spanish choices for ${field.id}`, invalidForm)
+        knownKeys(labels, options, `Spanish choices for ${field.id}`, invalidForm)
+        field.optionLabelsEsUS = Object.fromEntries(Object.entries(labels).map(([option, label]) =>
+          [option, nonemptyString(label, 120, `Spanish choice for ${field.id}`)]))
+      }
+    } else if (owns(item, 'options') || owns(item, 'optionLabelsEsUS')) {
       return invalidForm(`Only select fields may have options: ${field.id}`)
     }
     if (owns(item, 'when')) {

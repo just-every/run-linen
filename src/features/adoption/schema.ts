@@ -86,6 +86,7 @@ export const excludedTables: Record<string,string> = {
  notification_templates:'notification configuration retained in full-installation archives',
  notification_rules:'outbound consent authority; retained disabled in full-installation archives',
  notification_preferences:'personal preferences retained in full-installation archives',
+ work_portal_preferences:'personal preferences retained in full-installation archives',
  notification_branding:'verified sender authority; reconnect after full-installation restore',
  notification_deliveries:'notification custody retained inert in full-installation archives',
  work_ticket_workflow_notices:'local portal inbox receipts; placements remain in ticket history',

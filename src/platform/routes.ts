@@ -10,6 +10,7 @@ import { registerAuditRoutes } from './audit'
 import { accessLogin } from './sso'
 import { limitLogin } from './limits'
 import { sessionStatus } from './session-status'
+import { savePortalLocale } from './portal-preferences'
 export function platformApp(){
  const app=new Hono<AppEnv>()
  app.get('/session-status',sessionStatus)
@@ -31,6 +32,7 @@ export function platformApp(){
  app.post('/sso',async c=>{checkOrigin(c);return accessLogin(c)})
  app.use('*',authenticated)
  app.get('/session',async c=>{c.header('Cache-Control','private, no-store');const {sessionId,...publicSession}=await session(c);return c.json(publicSession)})
+ app.post('/portal-preferences',savePortalLocale)
  app.post('/logout',logout)
  app.post('/password',async c=>{
   const actor=await session(c),p=actor.principal,b=await jsonBody(c)

@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth,harness) {
   const tenant=await ok('/fixtures/tenant','POST',{},sourceAuth);
   const source=await auth(await request('/login','POST',{email:tenant.email,password:'destination secure password'}));
+  await ok('/portal-preferences','POST',{locale:'es-US'},source);
   const member=await ok('/members','POST',{email:'kb004-archive-person@test.invalid',name:'Knowledge Archive Person',password:'knowledge archive employee password',roles:['employee']},source,201);
   const model=await ok('/connections','POST',{provider:'openai',name:'Native knowledge model',secret:JSON.stringify({apiKey:'synthetic-native-knowledge-provider'}),config:{model:'native-knowledge-model',inputUsdPerMillion:1,cachedInputUsdPerMillion:0,outputUsdPerMillion:1,maxOutputTokens:1000,maxAttemptUsd:1,contextCharacters:24000}},source,201);
   const configured=(await ok('/connections','GET',undefined,source)).find(c=>c.id===model.id);
@@ -28,7 +29,8 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth,har
   published=await ok(`/knowledge-drafts/${published.id}/publish`,'POST',{revision:published.revision,review:true,scope:'operators',expiresAt:new Date(Date.now()+86400000).toISOString()},source);
   assert.ok(published.modelAttemptId);
   const firstArticle=(await ok('/knowledge?q=Network','GET',undefined,source)).items.find(a=>a.id===published.articleId),generatedBody=firstArticle.body;
-  await ok('/knowledge','POST',{id:firstArticle.id,revision:firstArticle.revision,title:firstArticle.title,body:firstArticle.body+'\nReviewer follow-up: record whether access returned.',scope:firstArticle.scope,expiresAt:firstArticle.expires_at,review:true},source,201);
+  const translation={title:'Recuperar el acceso',body:'Inicia una sesión nueva y comprueba que se haya restaurado el acceso.'};
+  await ok('/knowledge','POST',{id:firstArticle.id,revision:firstArticle.revision,title:firstArticle.title,body:firstArticle.body+'\nReviewer follow-up: record whether access returned.',scope:firstArticle.scope,expiresAt:firstArticle.expires_at,review:true,titleEsUS:translation.title,bodyEsUS:translation.body},source,201);
   const publishedBody=(await ok('/knowledge?q=Network','GET',undefined,source)).items.find(a=>a.id===published.articleId).body;
   assert.ok((await ok('/fixtures/records','GET',undefined,source)).articleVersions.filter(v=>v.article_id===published.articleId).some(v=>JSON.parse(v.content_json).body===generatedBody),'KB-004 a superseded article version exists before erasure');
   const name = 'Reviewed network guide.pdf';
@@ -53,6 +55,7 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth,har
   for(let i=0;i<30;i++){const next=await ok(`/exports/${exp.id}/advance`,'POST',{},source);if(next.state==='ready'){manifest=next;break;}}
   assert.ok(manifest);
   assert.equal(manifest.tables.work_knowledge_attachments, 1);
+  assert.ok(manifest.excluded.some(entry=>entry.startsWith('work_portal_preferences:')),'A workspace archive reports that membership preferences require a full installation archive');
   const destination=await ok('/fixtures/tenant','POST',{},sourceAuth);
   const dest=await auth(await request('/login','POST',{email:destination.email,password:'destination secure password'}));
   assert.equal((await request(sourcePath, 'GET', undefined, dest)).status, 404, 'Another workspace cannot use the source URL');
@@ -88,6 +91,12 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth,har
     .bind(restoredArticle.id, restoredAttachment.id).first(), original);
   assert.equal((await request(restoredPath, 'GET', undefined, source)).status, 404, 'The source cannot use the destination URL');
   assert.equal(restoredArticle.body,publishedBody);assert.equal(restoredArticle.sources.length,3);
+  const restoredSpanish=(await ok('/knowledge?locale=es-US&q=Recuperar','GET',undefined,dest)).items.find(a=>a.id===portablePublished.articleId);
+  assert.deepEqual(restoredSpanish?.translation,translation,'Workspace restore retains searchable Spanish content');
+  const versions=(await ok('/fixtures/records','GET',undefined,dest)).articleVersions.filter(v=>v.article_id===portablePublished.articleId);
+  const restoredVersion=JSON.parse(versions.find(v=>v.revision===restoredSpanish.revision).content_json);
+  assert.equal(restoredVersion.titleEsUS,translation.title);
+  assert.equal(restoredVersion.bodyEsUS,translation.body);
   assert.ok(restoredArticle.sources.every(s=>!publishedTickets.some(t=>s.href.includes(t.id))),'KB-004 published source links remap to destination records');
   assert.equal((await ok('/connections','GET',undefined,dest)).some(c=>c.provider==='openai'),false,'KB-004 restore does not recreate model connection authority');
   const scanned=(await ok('/knowledge-drafts/detect','POST',{},dest)).items;
@@ -108,6 +117,8 @@ export async function knowledgeDraftArchiveChecks(ok,request,auth,sourceAuth,har
   const derived=[...custody.knowledge.filter(r=>r.id===published.articleId),...custody.articleVersions.filter(r=>r.article_id===published.articleId),...custody.knowledgeDrafts.filter(r=>r.id===published.id)];
   assert.equal(JSON.stringify(derived).includes(publishedBody),false,'KB-004 public erasure removes published prose and every historical article version');
   assert.equal(JSON.stringify(derived).includes(generatedBody),false,'KB-004 public erasure also removes the superseded generated version');
+  assert.equal(JSON.stringify(derived).includes(translation.title),false,'Public erasure clears the translated article and versions');
+  assert.equal(JSON.stringify(derived).includes(translation.body),false);
   assert.equal(JSON.stringify(derived).includes('Knowledge Archive Person'),false,'KB-004 erasure removes retained source snapshots');
   const suppressed=custody.knowledgeDrafts.find(r=>r.id===published.id);assert.equal(suppressed.state,'erased');assert.ok(suppressed.semantic_key);
   console.log('PASS KB-004 native archive: generated rejection and reviewed article restore, remapped source links, no model authority, and erased text/snapshots/article versions after public erasure in real D1 custody');

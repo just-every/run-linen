@@ -11,26 +11,26 @@ import { assertKnowledgeArticleSources } from './knowledge-draft-sources';
 import { ApiError, id, now } from "../../platform/http";
 import { createWork, permit, type WorkContext } from "./core";
 interface KnowledgeArticle extends ArticleScope {
-  title: string; body: string; reviewed_at: string; expires_at: string;
+  title: string; body: string; title_es_us: string | null; body_es_us: string | null; reviewed_at: string; expires_at: string;
 }
-export async function searchKnowledge(ctx: WorkContext, query: string, limit: number | null = 50, departmentId?:string|null, includeAttachments = false) {
+export async function searchKnowledge(ctx: WorkContext, query: string, limit: number | null = 50, departmentId?:string|null, includeAttachments = false, spanish = false) {
   await currentWorkPrincipal(ctx);
+  const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
   const attachments = includeAttachments ? `,(
     SELECT json_group_array(json_object('id', id, 'name', name) ORDER BY created_at, id)
     FROM work_knowledge_attachments a WHERE a.workspace_id=work_knowledge.workspace_id AND a.article_id=work_knowledge.id
   ) AS attachment_json` : "";
   const candidates = (
     await ctx.env.DB.prepare(
-      `SELECT id,title,body,revision,scope,reviewed_at,expires_at,department_id,
+      `SELECT id,title,body,title_es_us,body_es_us,revision,scope,reviewed_at,expires_at,department_id,
         (SELECT name FROM work_departments d WHERE d.workspace_id=work_knowledge.workspace_id AND d.id=work_knowledge.department_id) department_name
         ${attachments} FROM work_knowledge WHERE ${readableKnowledgeSql}
-        AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\') AND (?=0 OR department_id IS ?)
+        AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\' OR (?=1 AND (title_es_us LIKE ? ESCAPE '\\' OR body_es_us LIKE ? ESCAPE '\\'))) AND (?=0 OR department_id IS ?)
         ORDER BY updated_at DESC ${limit === null ? "" : "LIMIT 50"}`,
     )
       .bind(
         ...readableKnowledgeBindings(ctx),
-        `%${query.replace(/[\\%_]/g, "\\$&")}%`,
-        `%${query.replace(/[\\%_]/g, "\\$&")}%`,
+        pattern, pattern, Number(spanish), pattern, pattern,
         Number(departmentId!==undefined),departmentId??null,
       )
       .all<KnowledgeArticle & { attachment_json?: string }>()
@@ -39,10 +39,12 @@ export async function searchKnowledge(ctx: WorkContext, query: string, limit: nu
   for (const { attachment_json, ...article } of candidates) {
     if(departmentId!==undefined && article.department_id!==departmentId)continue;
     if(article.scope!=='employees' && !await departmentStaff(ctx,article.department_id))continue;
+    const {title_es_us, body_es_us, ...original} = article;
+    const translation = spanish && title_es_us && body_es_us ? {title: title_es_us, body: body_es_us} : undefined;
     try {
       const sources = await assertKnowledgeArticleSources(ctx, article.id);
       visible.push({
-        ...article, departmentId: article.department_id, sources,
+        ...original, ...(translation ? { translation } : {}), departmentId: article.department_id, sources,
         ...(attachment_json === undefined ? {} : {
           attachments: JSON.parse(attachment_json) as { id: string; name: string }[],
           canAttach: canEditArticle(ctx, article),
@@ -62,14 +64,16 @@ export async function saveArticle(
     t = now();
   if (input.id) {
     await assertKnowledgeArticleSources(ctx, input.id);
-    const result = await ctx.env.DB.prepare(
-      `UPDATE work_knowledge SET title=?,body=?,scope=?,expires_at=?,department_id=?,revision=revision+1,reviewer_id=?,reviewed_at=?,updated_at=? WHERE workspace_id=? AND id=? AND revision=? AND (scope<>? OR ?=1) AND EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=work_knowledge.workspace_id AND m.user_id=? AND m.active=1 AND ${departmentStaffSql('work_knowledge','m')} AND EXISTS(SELECT 1 FROM json_each(m.roles_json) WHERE value IN (${input.scope==='hr'?"'owner','hr'":"'owner','operator'"})))`,
+    const update = ctx.env.DB.prepare(
+      `UPDATE work_knowledge SET title=?,body=?,title_es_us=?,body_es_us=?,scope=?,expires_at=?,department_id=?,revision=revision+1,reviewer_id=?,reviewed_at=?,updated_at=? WHERE workspace_id=? AND id=? AND revision=? AND (scope<>? OR ?=1) AND EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=work_knowledge.workspace_id AND m.user_id=? AND m.active=1 AND ${departmentStaffSql('work_knowledge','m')} AND EXISTS(SELECT 1 FROM json_each(m.roles_json) WHERE value IN (${input.scope==='hr'?"'owner','hr'":"'owner','operator'"})))`,
     )
       .bind(
         input.title,
         input.body,
+        input.titleEsUS??null,
+        input.bodyEsUS??null,
         input.scope,
-        input.expiresAt,
+        new Date(input.expiresAt).toISOString(),
         input.departmentId??null,
         input.review ? ctx.principal.userId : null,
         input.review ? t : null,
@@ -80,8 +84,10 @@ export async function saveArticle(
         "hr",
         Number(ctx.principal.roles.some((r) => ["hr", "owner"].includes(r))),
         ctx.principal.userId,
-      )
-      .run();
+      );
+    const version = ctx.env.DB.prepare("INSERT INTO work_article_versions SELECT ?,?,?,?,? WHERE changes()=1")
+      .bind(ctx.principal.workspaceId, articleId, (input.revision || 0) + 1, JSON.stringify(input), t);
+    const [result] = await ctx.env.DB.batch([update, version]);
     if (!result.meta.changes)
       throw new ApiError(
         409,
@@ -93,17 +99,6 @@ export async function saveArticle(
     if(!saved[0].meta.changes)throw new ApiError(409,'article_authority_changed','Current article configuration authority changed; reload');
     return { id: articleId, revision: 1 };
   }
-  await ctx.env.DB.prepare(
-    "INSERT INTO work_article_versions VALUES(?,?,?,?,?)",
-  )
-    .bind(
-      ctx.principal.workspaceId,
-      articleId,
-      (input.revision || 0) + 1,
-      JSON.stringify(input),
-      t,
-    )
-    .run();
   return { id: articleId, revision: (input.revision || 0) + 1 };
 }
 export async function escalateKnowledge(

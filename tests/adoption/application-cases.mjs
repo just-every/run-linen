@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 export const archivedQuote='%PDF-1.7 synthetic-linen-archive-quote\n%%EOF\n';
+const spanishPurchaseName='Compra de servicio';
+const purchaseField={id:'size',label:'Monitor size',labelEsUS:'Tamaño del monitor',type:'select',required:true,options:['24 inches'],optionLabelsEsUS:{'24 inches':'24 pulgadas'}};
 export async function attachArchiveApplications(ok,auth,raw) {
   const session=await ok('/session','GET',undefined,auth);
   const app=await ok('/applications','POST',{name:'Portable Salesforce',ownerId:session.user.id,approverIds:[session.user.id],connector:'Salesforce not connected',sensitivity:'confidential',entitlements:[{name:'Portable administrator',target:'archive-salesforce-admin',costCents:16500,billingPeriod:'month'}]},auth,201);
@@ -8,13 +10,13 @@ export async function attachArchiveApplications(ok,auth,raw) {
   assert.ok(work);
   await ok(`/work/${work.id}/fulfilment`,'POST',{catalogId:catalog.id,beneficiaryId:session.user.id,purpose:'Configure Salesforce'},auth,201);
   // CATALOG-001: a submitted vendor quote travels in the owner's native archive with its bytes.
-  const item=await ok('/catalog','POST',{name:'Portable service purchase',kind:'service',target:'archive-quote-service',ownerId:session.user.id,form:{quoteRequired:true}},auth,201);
+  const item=await ok('/catalog','POST',{name:'Portable service purchase',nameEsUS:spanishPurchaseName,kind:'service',target:'archive-quote-service',ownerId:session.user.id,form:{quoteRequired:true,fields:[purchaseField]}},auth,201);
   const approver=await ok('/members','POST',{email:'synthetic-linen-210@example.test',name:'synthetic-linen-210',password:'synthetic-linen-211-passphrase',roles:['employee']},auth,201);
   const calendar=(await ok('/approval-calendars','GET',undefined,auth)).items[0];
   await ok(`/catalog/${item.id}/approvals`,'POST',{revision:1,calendarId:calendar.id,approvals:[{key:'synthetic_linen_212',name:'synthetic-linen-212',mode:'any',approvers:[{type:'member',userId:approver.id}],remindHours:8,slaHours:24}]},auth);
   const upload=await raw(`/work/${work.id}/catalog-quote`,{method:'POST',headers:{'Content-Type':'application/pdf','X-Filename':'synthetic-linen-archive-quote.pdf','X-Catalog-Id':item.id,'X-Linen-CSRF':auth.csrf,Cookie:auth.cookie},body:archivedQuote});
   assert.equal(upload.status,201);
-  await ok(`/work/${work.id}/fulfilment`,'POST',{catalogId:item.id,catalogRevision:2,beneficiaryId:session.user.id,purpose:'Vendor purchase'},auth,201);
+  await ok(`/work/${work.id}/fulfilment`,'POST',{catalogId:item.id,catalogRevision:2,beneficiaryId:session.user.id,purpose:'Vendor purchase',answers:{size:'24 inches'}},auth,201);
   const login=await raw('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'synthetic-linen-210@example.test',password:'synthetic-linen-211-passphrase'})});
   assert.equal(login.status,200);
   const approverAuth={cookie:login.headers.get('set-cookie').split(';')[0]};
@@ -50,6 +52,12 @@ export async function checkArchiveApplications(ok,request,auth) {
   assert.equal(file.status,200,'CATALOG-001 the destination owner reads the restored quote');
   assert.equal(await file.text(),archivedQuote,'CATALOG-001 native restore returns the exact quote bytes');
   const gated=(await ok('/catalog','GET',undefined,auth)).items.find(c=>c.name==='Portable service purchase');
+  assert.equal(gated.nameEsUS,spanishPurchaseName);
+  assert.deepEqual(gated.form.fields,[purchaseField]);
+  const retainedForm=(await ok(`/work/${work.id}/catalog-requests`,'GET',undefined,auth)).items.find(item=>item.catalogSnapshot.catalogId===gated.id)?.catalogSnapshot;
+  assert.equal(retainedForm?.nameEsUS,spanishPurchaseName);
+  assert.deepEqual(retainedForm.form.fields,[purchaseField]);
+  assert.deepEqual(retainedForm.answers,{size:'24 inches'});
   const chain=await ok(`/work/${work.id}/approvals/${gated.id}`,'GET',undefined,auth);
   assert.equal(chain.satisfied,false,'CATALOG-002 archived approval cannot satisfy a restored request');
   assert.equal(chain.stages[0].state,'pending');assert.equal(chain.stages[0].activeAt,null);assert.equal(chain.stages[0].slaAt,null);

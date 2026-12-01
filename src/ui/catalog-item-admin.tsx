@@ -60,6 +60,7 @@ export function CatalogItemCreate({ members, onSaved }: { members: { id: string;
     explanation="Choose what kind of item this is. Access, software and hardware are provisioned through their reviewed targets; accounts and general services become a task their owner completes."
     fields={[
       { name: 'name', label: 'Item name', required: true },
+      { name: 'nameEsUS', label: 'Name in Spanish (optional)' },
       departmentField(departments.data?.items??[]),
       { name: 'kind', label: 'Item kind', type: 'select', required: true, options: [['access', 'Access'], ['software', 'Software'], ['device', 'Hardware'], ['account', 'Account'], ['service', 'General service']].map(([value, label]) => ({ value, label })) },
       { name: 'target', label: 'Reviewed target or service name', required: true, hint: 'The exact access, license, device model or service this item delivers.' },

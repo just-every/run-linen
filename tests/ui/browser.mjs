@@ -1,3 +1,4 @@
+import { portalLocalizationJourney } from './portal-localization-journey.mjs';
 import {deskQueueJourney,deskScenarioJourney,mcpCommentJourney} from './desk-console-journeys.mjs';
 import { pendingPersonJourney } from './pending-person-journey.mjs';
 import { catalogTaskJourney } from './catalog-task-journey.mjs';
@@ -47,7 +48,7 @@ page.on("pageerror", (e) => errors.push(String(e)));
 const checks = [];
 // The installed suite runs every group; CI schedules these same groups once each.
 const group = process.env.LINEN_BROWSER_GROUP || 'all';
-if (!['all', 'core', 'configuration', 'operations'].includes(group)) {
+if (!['all', 'core', 'configuration', 'operations', 'localization'].includes(group)) {
   await browser.close();
   throw Error('Unknown LINEN_BROWSER_GROUP: ' + group);
 }
@@ -576,6 +577,10 @@ try {
     await journey('timeJourney', () => timeJourney({page,base,api,workId,out}));
     checks.push("DESK-012 manual and measured active effort reaches the role-scoped report at desktop width");
     console.log(`verify progress: finished core browser group in ${Date.now() - started}ms`);
+  }
+  if (group === 'all' || group === 'core' || group === 'localization') {
+    await journey('portalLocalizationJourney', () => portalLocalizationJourney({browser,page,api,base}));
+    checks.push('An employee saves US Spanish, submits the same catalog item and reads reviewed knowledge with an English fallback');
   }
   if (group === 'all' || group === 'configuration') {
     const started = Date.now();

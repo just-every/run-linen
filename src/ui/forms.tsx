@@ -145,6 +145,7 @@ export function ActionForm({
   defaults = {},
   method = "POST",
   submit = "Save",
+  savingLabel = "Saving…",
   explanation,
   onSaved,
   onOpen,
@@ -158,6 +159,7 @@ export function ActionForm({
   defaults?: RecordValue;
   method?: string;
   submit?: string;
+  savingLabel?: string;
   explanation?: string;
   onSaved?: (result: RecordValue) => void;
   onOpen?: () => void;
@@ -215,7 +217,7 @@ export function ActionForm({
           </Notice>
         )}
         <button className="action primary" disabled={action.pending}>
-          {action.pending ? "Saving…" : submit}
+          {action.pending ? savingLabel : submit}
         </button>
       </form>
     </details>

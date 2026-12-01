@@ -1,3 +1,5 @@
+import type { PortalLocale } from '../platform/portal-preferences';
+
 /** Native session API. Errors and missing configuration remain visible to the caller. */
 export class ApiFailure extends Error {
   constructor(
@@ -14,6 +16,7 @@ export interface Session {
   user: { id: string; email: string; name: string };
   workspace: { id: string; name: string };
   csrfToken: string;
+  portalLocale?: PortalLocale;
 }
 export type RecordValue = Record<string, unknown>;
 /** Fired on the window after any write the service accepted, so counts elsewhere on screen can read again. */
@@ -101,11 +104,11 @@ export function humanize(value: unknown) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 /** A short local date and time in US form ("Oct 13, 9:12 AM"); the year only when it is not this year. */
-export function date(value: unknown) {
-  if (!value) return "Not scheduled";
+export function date(value: unknown, locale: PortalLocale = "en-US") {
+  if (!value) return locale === "es-US" ? "Sin fecha programada" : "Not scheduled";
   const parsed = new Date(String(value));
   if (Number.isNaN(parsed.getTime())) return String(value);
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     ...(parsed.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
