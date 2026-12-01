@@ -58,6 +58,13 @@ site's `/docs`, beside its homepage and the Run page (`src/site/`, declared in
 
 ## Operate and extend
 
+Use the [adaptation guide](docs/adapting-linen.md) to brand a workspace, carry a
+custom intake field into search and reports, and configure service levels before
+changing source. The [Northwind Freight example](examples/northwind-freight/README.md)
+applies all three to a local installation. The
+[backup and restore guide](docs/backup-and-restore.md) covers preserving and
+rehearsing an upgrade of an adapted installation.
+
 ### Deploy a fresh installation
 
 Follow the [Linen deployment guide](docs/deploy.md) to plan and set up a Cloudflare

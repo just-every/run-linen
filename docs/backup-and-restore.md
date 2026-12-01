@@ -2,8 +2,8 @@ For a local installation, `rer export` makes a native recovery archive and `rer 
 restores it. Keep the archive and the exact adapted source revision together. A report
 download is for analysis and cannot be imported as an installation backup.
 
-The CLI archive commands target local storage. For a hosted installation, follow the
-provider backup responsibilities in [the deployment guide](/docs/deploy).
+The CLI archive commands target local storage. For a hosted installation, use the
+provider's D1 and private R2 backup procedures and preserve its recovery configuration.
 
 ## Make a backup
 
@@ -20,8 +20,8 @@ other place inside the folder, so an archive can never end up on a page.
 The archive holds your workspace, people, requests, conversations, attachments, history
 and persisted configuration, including portal branding, ticket field definitions and
 values, and SLA calendars and policies. It has an integrity check. Retain source changes
-in Git and keep separately protected recovery settings, signed-in sessions and provider
-credentials out of the archive. Keep the archive as private as the data in it.
+in Git and protect recovery settings and provider credentials separately. Sign in again
+after restore. Keep the archive as private as the data in it.
 
 ## Restore
 
@@ -38,8 +38,19 @@ rer reset --yes
 rer import --input exports/linen-2026-10-14.rer --yes
 ```
 
-To restore on another computer, clone the repository at the same commit, then run the same
-`rer import` with the archive's path.
+To rehearse a restore, use a separate clean checkout of the same commit. Run
+`rer install` there, then run `rer import` with the absolute archive path before
+setting up an owner. For the worktree on your current computer, from the source checkout:
+
+```sh
+git worktree add --detach ../linen-restore "$(git rev-parse HEAD)"
+cd ../linen-restore
+rer install
+rer import --input /absolute/private/path/linen-2026-10-14.rer --yes
+```
+
+Use a new filename for each export. Write down the commit at export time and use
+that commit in the worktree command if your source has moved.
 
 ## After a restore
 

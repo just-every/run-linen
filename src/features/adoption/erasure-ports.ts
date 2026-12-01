@@ -5,6 +5,8 @@ import { eraseServicePerson } from '../services/privacy';
 import { eraseExecutionPerson } from '../execution/erasure';
 import { eraseIntelligenceIdentity } from '../intelligence/erasure';
 import { check, queueDelete, type AdoptionContext } from './core';
+import { freshserviceErasurePort } from './freshservice-import/privacy';
+import { servicenowErasurePort } from './servicenow-import/privacy';
 export const builtinErasurePorts = [
     { name: 'intelligence', async erase(ctx: AdoptionContext, identity: string) { await eraseIntelligenceIdentity(ctx, identity); } },
     { name: 'work', async erase(ctx: AdoptionContext, identity: string) {
@@ -49,5 +51,7 @@ export const builtinErasurePorts = [
             return;
         } const affected = await ctx.env.DB.prepare('SELECT 1 FROM svc_records WHERE workspace_id=? AND (owner_id=? OR instr(participants_json,?)>0 OR instr(data_json,?)>0) UNION ALL SELECT 1 FROM svc_events WHERE workspace_id=? AND (actor_id=? OR instr(data_json,?)>0) UNION ALL SELECT 1 FROM svc_outbox WHERE workspace_id=? AND recipient_id=? LIMIT 1').bind(ctx.principal.workspaceId, identity, identity, identity,ctx.principal.workspaceId,identity,identity,ctx.principal.workspaceId,identity).first(); if(affected)await eraseServicePerson(ctx,{userId:identity,reason:'Authorized historical identity erasure'}); } },
     { name: 'platform', async erase(ctx: AdoptionContext, identity: string) { await erasePlatformIdentity(ctx, identity); } },
-    { name: 'execution', async erase(ctx: AdoptionContext, identity: string) { await eraseExecutionPerson(ctx, identity); } }
+    { name: 'execution', async erase(ctx: AdoptionContext, identity: string) { await eraseExecutionPerson(ctx, identity); } },
+    freshserviceErasurePort,
+    servicenowErasurePort,
 ];

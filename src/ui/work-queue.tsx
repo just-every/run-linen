@@ -130,6 +130,7 @@ export function Queue({ selectedId }: { selectedId?: string }) {
                 </span>
                 <span role="cell" className="q-subject" title={item.title}>
                   <strong>{item.title}</strong>
+                  {item.intakeValues?.map(field => <small key={field.id}>{field.name}: {field.value}</small>)}
                 </span>
                 <span role="cell" className={`q-time ${attention ? "late" : ""}`}>
                   <Icon name="clock" size={15} />

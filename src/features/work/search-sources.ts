@@ -4,6 +4,7 @@ import { getService } from '../services/store';
 import { operator, type WorkContext, type WorkRecord } from './core';
 import { workReadable, workPrivateReadable } from './scope';
 import { searchKnowledge } from './knowledge';
+import { intakeValuesByWork } from './desk-intake';
 
 export const searchTypes = ['ticket','person','asset','ci','change','problem','catalog','article'] as const;
 export type SearchType = typeof searchTypes[number];
@@ -35,7 +36,9 @@ export async function searchDocuments(ctx: WorkContext): Promise<SearchDocument[
   const devices=new Map(deviceRows.map(a=>[a.id,a]));
   const messagesByWork=group(messages.results,m=>m.work_id),repairsByWork=group(repairs.results,r=>r.work_id),
     dutiesByWork=group(duties.results,d=>d.work_id),devicesByPerson=group(deviceRows,a=>a.person_id||'');
-  for (const row of work.results.filter(r=>workReadable(p,r))) {
+  const readableWork = work.results.filter(r => workReadable(p, r));
+  const intake = await intakeValuesByWork(ctx, readableWork.map(row => row.id));
+  for (const row of readableWork) {
     const privateAllowed=workPrivateReadable(p,row);
     const content=(messagesByWork.get(row.id)||[]).filter(m=>m.visibility==='public'||privateAllowed).map(m=>m.body);
     const context=JSON.parse(row.context_json || '{}');
@@ -46,7 +49,8 @@ export async function searchDocuments(ctx: WorkContext): Promise<SearchDocument[
     ]);
     const related=[...linkedIds].flatMap(id=>{const a=devices.get(id);return a?strings(a.serial,a.asset_tag):[];});
     out.push({id:row.id,type:'ticket',title:row.title,summary:`${row.state} · ${row.requester_name || 'Requester unavailable'}`,
-      href:`#/work/${encodeURIComponent(row.id)}`,fields:strings(row.id,row.title,row.requester_name,...content,...related)});
+      href:`#/work/${encodeURIComponent(row.id)}`,fields:strings(row.id,row.title,row.requester_name,...content,...related,
+        ...(intake.get(row.id) ?? []).map(field => field.value))});
   }
   if(!p.roles.some(r=>['owner','operator','hr'].includes(r)))return out;
   for (const a of deviceRows) out.push({id:a.id,type:'asset',title:a.serial,summary:strings(a.asset_tag,a.state,a.location).join(' · '),

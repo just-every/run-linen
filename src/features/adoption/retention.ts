@@ -12,8 +12,10 @@ export interface ErasurePort {
     name: string;
     erase(ctx: AdoptionContext, identity: string): Promise<void>;
 }
-const erasers = new Map<string, ErasurePort>(builtinErasurePorts.map(p => [p.name, p]));
+// The registry and its built-ins share a module lifetime across development reloads.
+const erasers = new Map<string, ErasurePort>();
 export function registerAdoptionErasurePort(port: ErasurePort) { check(!erasers.has(port.name), 'duplicate_erasure_port'); erasers.set(port.name, port); }
+for (const port of builtinErasurePorts) registerAdoptionErasurePort(port);
 export async function configureRetention(ctx: AdoptionContext, days: number, revision: number) { await owner(ctx); check(Number.isInteger(days) && days >= 1 && days <= 3650, 'invalid_retention'); const row = await ctx.env.DB.prepare('SELECT revision FROM adoption_retention WHERE workspace_id=?').bind(ctx.principal.workspaceId).first<any>(); check((row?.revision || 0) === revision, 'retention_revision_conflict', 409); const update = row ? ctx.env.DB.prepare('UPDATE adoption_retention SET archive_days=?,revision=revision+1,updated_at=? WHERE workspace_id=? AND revision=?').bind(days, now(), ctx.principal.workspaceId, revision) : ctx.env.DB.prepare('INSERT INTO adoption_retention VALUES(?,?,1,?)').bind(ctx.principal.workspaceId, days, now()); await ctx.env.DB.batch([update, statement(ctx, 'adoption.retention.configure', ctx.principal.workspaceId, { days })]); return { archiveDays: days, revision: revision + 1 }; }
 export async function invalidateArchive(ctx: AdoptionContext, runId: string, kind: 'exports' | 'imports') {
     const chunks = (await ctx.env.DB.prepare('SELECT object_key FROM adoption_chunks WHERE workspace_id=? AND run_id=?').bind(ctx.principal.workspaceId, runId).all<{

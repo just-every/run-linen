@@ -5,6 +5,7 @@ import { currentWorkPrincipal } from './identity';
 import { getWork, permit, transitionWork, type WorkContext } from './core';
 import { runScenario } from './desk-scenarios';
 import { deskSettings, readWorkDesk, saveCustomField, saveCustomStatus, saveResolutionCodes, setWorkField } from './desk-fields';
+import { readIntakeFields } from './desk-intake';
 
 /** DESK-010 (bulk door shared with DESK-001): one command applied to each chosen ticket at its current revision,
  * through the same transition rules, so each ticket is changed or refused on its own. */
@@ -39,6 +40,7 @@ async function bulkCommand(ctx: WorkContext, b: Record<string, unknown>) {
 export function registerDeskFieldRoutes(app: Hono<AppEnv>) {
   const ctx = (c: Context<AppEnv>) => ({ env: c.env, principal: c.get('principal') });
   app.get('/desk-settings', async c => c.json(await deskSettings(ctx(c))));
+  app.get('/desk-intake', async c => c.json({ fields: await readIntakeFields(ctx(c)) }));
   app.post('/desk-fields', async c => c.json(await saveCustomField(ctx(c), await jsonBody(c)), 201));
   app.post('/desk-statuses', async c => c.json(await saveCustomStatus(ctx(c), await jsonBody(c)), 201));
   app.post('/resolution-codes', async c => c.json(await saveResolutionCodes(ctx(c), await jsonBody(c))));

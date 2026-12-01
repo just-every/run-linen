@@ -4,6 +4,7 @@ import { currentWorkPrincipal } from './identity';
 import { departmentReportScope } from './department-report-scope';
 import { departmentNotHrSql } from './department-spaces';
 import { dto, readable, type RecordRow } from '../services/store';
+import { intakeFields, visibleIntakeValue } from './desk-intake';
 
 export const reportSources = {
   tickets: ['id','title','kind','state','priority','location','departmentId','assigneeId','revision','createdAt','updatedAt','closedAt'],
@@ -19,9 +20,20 @@ export async function reportReader(ctx: WorkContext) {
   await currentWorkPrincipal(ctx);
   permit(ctx, ['owner','operator','auditor']);
 }
-export function reportDefinition(input: unknown): ReportDefinition {
+const customPrefix = 'custom:';
+const intakeColumnLabels = async (ctx: WorkContext) => Object.fromEntries(
+  (await intakeFields(ctx)).map(field => [customPrefix + field.id, field.name]),
+);
+export async function reportSchema(ctx: WorkContext) {
+  await reportReader(ctx);
+  const columnLabels = await intakeColumnLabels(ctx);
+  return { sources: { ...reportSources, tickets: [...reportSources.tickets, ...Object.keys(columnLabels)] }, columnLabels };
+}
+function reportDefinition(input: unknown, intakeColumns: string[]): ReportDefinition {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ApiError(422,'report_definition','Report definition required');
-  const q = input as ReportDefinition, fields = Object.hasOwn(reportSources,q.source) ? reportSources[q.source] as readonly string[] : null;
+  const q = input as ReportDefinition;
+  const fields = q.source === 'tickets' ? [...reportSources.tickets, ...intakeColumns]
+    : Object.hasOwn(reportSources,q.source) ? reportSources[q.source] as readonly string[] : null;
   if (!fields || !Array.isArray(q.columns) || !q.columns.length || q.columns.length > fields.length || q.columns.some(c=>typeof c!=='string'||!fields.includes(c)) || new Set(q.columns).size!==q.columns.length)
     throw new ApiError(422,'report_columns','Choose a source and distinct supported columns');
   if(q.groupBy!==undefined && (typeof q.groupBy!=='string'||!fields.includes(q.groupBy))) throw new ApiError(422,'report_group','Choose a supported grouping field');
@@ -30,19 +42,28 @@ export function reportDefinition(input: unknown): ReportDefinition {
   return {source:q.source,columns:q.columns,filters:q.filters??{},...(q.groupBy?{groupBy:q.groupBy}:{})};
 }
 /** Report population is separate from capped conversational lists and never projects private context. */
-export async function reportRows(ctx: WorkContext, source: ReportSource): Promise<ReportRow[]> {
+export async function reportRows(ctx: WorkContext, source: ReportSource, intakeColumns: string[] = []): Promise<ReportRow[]> {
   await reportReader(ctx);
   const db=ctx.env.DB,w=ctx.principal.workspaceId;
   let rows: ReportRow[];
   if(source==='tickets') {
     const scope=departmentReportScope(ctx);
+    const fieldIds = intakeColumns.map(column => column.slice(customPrefix.length));
+    const customProjection = fieldIds.length ? `, (SELECT json_group_object('custom:'||f.id,v.value)
+      FROM work_field_values v JOIN work_custom_fields f ON f.workspace_id=v.workspace_id AND f.id=v.field_id
+      WHERE v.workspace_id=w.workspace_id AND v.work_id=w.id AND f.id IN (SELECT value FROM json_each(?))
+      AND ${visibleIntakeValue('f', 'v', 'w')}) intake_json` : '';
     const result=await db.prepare(`SELECT w.id,w.title,w.kind,w.state,
       (SELECT json_extract(c.current_json,'$.priority') FROM work_classifications c WHERE c.workspace_id=w.workspace_id AND c.work_id=w.id) priority,
       CASE WHEN json_type(w.context_json,'$.location')='text' THEN json_extract(w.context_json,'$.location') ELSE NULL END location,
-      w.department_id departmentId,w.assignee_id assigneeId,w.revision,w.created_at createdAt,MAX(w.updated_at,COALESCE((SELECT MAX(m.created_at) FROM work_messages m WHERE m.workspace_id=w.workspace_id AND m.work_id=w.id AND m.visibility='public'),w.updated_at)) updatedAt,w.closed_at closedAt
+      w.department_id departmentId,w.assignee_id assigneeId,w.revision,w.created_at createdAt,MAX(w.updated_at,COALESCE((SELECT MAX(m.created_at) FROM work_messages m WHERE m.workspace_id=w.workspace_id AND m.work_id=w.id AND m.visibility='public'),w.updated_at)) updatedAt,w.closed_at closedAt${customProjection}
       FROM work_records w WHERE w.workspace_id=? AND w.sensitivity='normal' AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=w.workspace_id AND e.person_id IN(w.requester_id,w.beneficiary_id)) AND ${departmentNotHrSql('w')} AND ${scope.sql} ORDER BY w.id LIMIT 10001`)
-      .bind(w,...scope.bindings).all<ReportRow>();
-    rows=result.results;
+      .bind(...(fieldIds.length ? [JSON.stringify(fieldIds)] : []), w, ...scope.bindings).all<ReportRow & {intake_json?: string}>();
+    rows=result.results.map(({ intake_json, ...row }) => {
+      if (!intake_json) return row;
+      const intake = JSON.parse(intake_json) as ReportRow;
+      return { ...row, ...Object.fromEntries(intakeColumns.map(column => [column, intake[column] ?? null])) };
+    });
   } else if(source==='assets') {
     permit(ctx,['owner','operator']);
     rows=(await db.prepare('SELECT id,serial,state,location,person_id personId,source,revision,observed_at observedAt FROM work_assets WHERE workspace_id=? ORDER BY id LIMIT 10001').bind(w).all<ReportRow>()).results;
@@ -58,8 +79,12 @@ export async function reportRows(ctx: WorkContext, source: ReportSource): Promis
   return rows;
 }
 export async function buildReport(ctx: WorkContext, input: unknown) {
-  const definition=reportDefinition(input);
-  const source=await reportRows(ctx,definition.source);
+  await reportReader(ctx);
+  const labels = (input as Partial<ReportDefinition> | null)?.source === 'tickets' ? await intakeColumnLabels(ctx) : {};
+  const definition=reportDefinition(input, Object.keys(labels));
+  const selected = new Set([...definition.columns, ...Object.keys(definition.filters ?? {}), definition.groupBy]);
+  const columnLabels = Object.fromEntries(Object.entries(labels).filter(([key]) => selected.has(key)));
+  const source=await reportRows(ctx,definition.source,Object.keys(columnLabels));
   const matching=source.filter(row=>Object.entries(definition.filters??{}).every(([k,v])=>row[k]===v));
   let columns=definition.columns, rows:ReportRow[];
   if(definition.groupBy) {
@@ -67,5 +92,6 @@ export async function buildReport(ctx: WorkContext, input: unknown) {
     for(const row of matching)groups.set(row[key],(groups.get(row[key])??0)+1);
     columns=[key,'count'];rows=[...groups].sort(([a],[b])=>String(a).localeCompare(String(b))).map(([value,count])=>({[key]:value,count}));
   } else rows=matching.map(row=>Object.fromEntries(columns.map(c=>[c,row[c]])));
-  return {source:definition.source,columns,rows,total:matching.length,scope:'Current reader source permissions; tickets exclude restricted, HR and retained HR. No private messages, quotes or arbitrary context.',definition};
+  return {source:definition.source,columns,rows,total:matching.length,scope:'Current reader source permissions; tickets exclude restricted, HR and retained HR. No private messages, quotes or arbitrary context.',definition,
+    ...(Object.keys(columnLabels).length ? { columnLabels } : {})};
 }

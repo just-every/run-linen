@@ -37,6 +37,7 @@ export interface WorkRecord {
   progress?: RequestProgress[];
   /** Catalog services recorded on the request. */
   services?: { name: string; kind: string }[];
+  intakeValues?: { id: string; name: string; value: string }[];
   attention?: RequestProgress[];
   /** DESK-001: the accountable group and the classified priority, listed for agents only. */
   group_id?: string | null;

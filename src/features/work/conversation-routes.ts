@@ -112,6 +112,7 @@ export function registerConversationRoutes(app: Hono<AppEnv>) {
         beneficiaryId: typeof b.beneficiaryId === "string" ? b.beneficiaryId : undefined,
         sensitivity: typeof b.sensitivity === "string" ? b.sensitivity : undefined,
         context: b.context,
+        fieldValues: b.fieldValues,
         departmentId: b.departmentId as string | null | undefined,
         pendingPersonId: typeof b.pendingPersonId === 'string' ? b.pendingPersonId : undefined,
         catalogIds: b.catalogIds as string[] | undefined,

@@ -54,6 +54,10 @@ export function Composer({
     catalog = useRemote<{items: RecordValue[]}>(pendingId ? "/catalog" : null);
   const [savedDraftKey, setSavedDraftKey] = useState<string | null>(null);
   const [departmentId,setDepartmentId]=useState(''),departments=useRemote<{items:Department[]}>(!workId?'/departments':null);
+  const intake = useRemote<{fields: {id:string; name:string; options:string[]; kinds:string[]}[]}>(!workId ? '/desk-intake' : null);
+  const [fieldValues, setFieldValues] = useState<Record<string,string>>({});
+  const kind = !template || template.kind === 'request' ? 'service_request' : template.kind;
+  const intakeFields = (intake.data?.fields ?? []).filter(field => field.kinds.includes(kind));
   const [draftError, setDraftError] = useState(false);
   useEffect(() => {
     let active = true;
@@ -64,6 +68,7 @@ export function Composer({
     setFile(null);
     setAttachmentName("");
     setDepartmentId('');
+    setFieldValues({});
     draftKey(session, workId).then(storageKey => {
       if (!active) return;
       try {
@@ -72,21 +77,24 @@ export function Composer({
         setVisibility(draft.visibility);
         setAttachmentName(draft.attachmentName ?? "");
         setDepartmentId(draft.departmentId??'');
+        setFieldValues(draft.fieldValues ?? {});
         key.current = draft.messageId ?? crypto.randomUUID();
       } catch { setDraftError(true); }
       setSavedDraftKey(storageKey);
     }).catch(() => { if (active) setDraftError(true); });
     return () => { active = false; };
   }, [session.csrfToken, session.principal.userId, session.principal.workspaceId, privateAllowed, workId]);
-  function updateDraft(nextBody: string, nextVisibility: string, nextAttachmentName = attachmentName,nextDepartmentId=departmentId) {
+  function updateDraft(nextBody: string, nextVisibility: string, nextAttachmentName = attachmentName,nextDepartmentId=departmentId, nextFields=fieldValues) {
     if (nextBody !== offer?.body) setOffer(null);
     if (nextBody !== noticeOffer?.body) setNoticeOffer(null);
     setSolvedTitle("");
     setBody(nextBody);
     setVisibility(nextVisibility);
     setAttachmentName(nextAttachmentName);
+    setFieldValues(nextFields);
     if (savedDraftKey) {
-      try { writeDraft(sessionStorage, savedDraftKey, { body: nextBody, visibility: nextVisibility, messageId: key.current, attachmentName: nextAttachmentName,departmentId:nextDepartmentId }); }
+      try { writeDraft(sessionStorage, savedDraftKey, { body: nextBody, visibility: nextVisibility, messageId: key.current, attachmentName: nextAttachmentName,departmentId:nextDepartmentId,
+        ...(Object.keys(nextFields).length ? { fieldValues: nextFields } : {}) }); }
       catch { setDraftError(true); }
     }
   }
@@ -119,8 +127,10 @@ export function Composer({
     await send(!workId && !forId && offer?.body === body ? offer.value?.id ?? null : null);
   }
   async function send(suggestionId: string | null) {
-    if(!workId&&(departments.loading||departments.error))return;
+    if(!workId&&(departments.loading||departments.error||intake.loading||intake.error))return;
     if(!workId&&departmentId&&!departments.data?.items.some(d=>d.id===departmentId&&d.active)) {setUploadError(new Error('The selected service workspace is unavailable. Choose a current team before sending.'));return;}
+    const selections = Object.fromEntries(intakeFields.filter(field => field.options.includes(fieldValues[field.id]))
+      .map(field => [field.id, fieldValues[field.id]]));
     const result = await mutation.mutate<RecordValue>(
       workId ? `/work/${workId}/messages` : "/work",
       workId
@@ -130,6 +140,7 @@ export function Composer({
             body,
             deduplicationKey: key.current,
             ...(departmentId?{departmentId}:{}),
+            ...(Object.keys(selections).length ? { fieldValues: selections } : {}),
             ...(template ? { kind: template.kind, context: template.context } : {}),
             ...(pendingId ? { pendingPersonId: pendingId, catalogIds } : forId ? { beneficiaryId: forId } : {}),
             ...(suggestionId ? { suggestionId } : {}),
@@ -169,7 +180,7 @@ export function Composer({
         setUploading(false);
       }
     }
-    updateDraft("", visibility, "",'');
+    updateDraft("", visibility, "",'',{});
     setDepartmentId('');
     setTemplate(null);
     setOffer(null);
@@ -209,6 +220,18 @@ export function Composer({
         required
         maxLength={50000}
       />
+      {intakeFields.map(({id,name,options}) => <label key={id}>{name} (optional)
+        <select aria-label={`${name} (optional)`} value={options.includes(fieldValues[id]) ? fieldValues[id] : ''} onChange={event => {
+          const next = { ...fieldValues };
+          if (event.target.value) next[id] = event.target.value;
+          else delete next[id];
+          updateDraft(body, visibility, attachmentName, departmentId, next);
+        }}>
+          <option value="">Choose if known</option>
+          {options.map(option => <option key={option}>{option}</option>)}
+        </select>
+      </label>)}
+      <ErrorNotice error={intake.error} retry={intake.refresh}/>
       {!workId&&Boolean(departments.data?.items.length||departmentId)&&<label>Service workspace (optional)<select aria-label="Service workspace (optional)" value={departmentId} onChange={e=>{setDepartmentId(e.target.value);updateDraft(body,visibility,attachmentName,e.target.value);}}><option value="">Let the shared service desk route this</option>{departmentId&&!departments.data?.items.some(d=>d.id===departmentId&&d.active)&&<option value={departmentId} disabled>Previously selected workspace is unavailable</option>}{departments.data?.items.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
       <ErrorNotice error={departments.error} retry={departments.refresh}/>
       <div className="composer-tools">
@@ -272,7 +295,7 @@ export function Composer({
         <button
           className="send"
           type="submit"
-          disabled={mutation.pending || uploading || !body.trim() || Boolean(attachmentName && !file)||(!workId&&(departments.loading||Boolean(departments.error)))}
+          disabled={mutation.pending || uploading || !body.trim() || Boolean(attachmentName && !file)||(!workId&&(departments.loading||Boolean(departments.error)||intake.loading||Boolean(intake.error)))}
           aria-label={mutation.pending ? "Sending message" : "Send message"}
         >
           <span>{mutation.pending || uploading ? "Sending…" : "Send"}</span>
@@ -311,7 +334,7 @@ export function Composer({
           sending={mutation.pending || uploading}
           onSendAnyway={() => send(offer.value!.id)}
           onSolved={(title) => {
-            updateDraft("", visibility, "");
+            updateDraft("", visibility, "", departmentId, {});
             setOffer(null);
             if (fileInput.current) fileInput.current.value = "";
             setFile(null);
