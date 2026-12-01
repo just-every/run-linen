@@ -304,6 +304,12 @@ export async function jiraImportChecks({ ok, request, owner, foreign, employee, 
   const postErasure = await request(`${base}/dry-run`, 'POST', { input: withCsv(extraCsv.replace('HELP-301,10801', 'HELP-302,10802')) }, owner);
   assert.equal(postErasure.status, 409);
   assert.equal((await postErasure.json()).error.code, 'identity_erased');
+  const proseOnlyInput = withCsv('Summary,Issue key,Issue id,Issue Type,Status,Created,Updated,Description\n'
+    + `Historic request,HELP-303,10803,Service Request,Done,04/Nov/26 08:00,04/Nov/26 14:00,Contact ${author} about the request.\n`);
+  const proseOnly = await request(base + '/dry-run', 'POST', { input: proseOnlyInput }, owner);
+  assert.equal(proseOnly.status, 409);
+  assert.equal((await proseOnly.json()).error.code, 'identity_erased');
+  assert.equal((await dryRun(foreign, proseOnlyInput)).counts.effects, 1);
   console.log('PASS Jira Cloud CSV: omissions, native mapping, duplicate and sliced replay, conflict refusal, restricted originals, erasure and workspace isolation');
 }
 
@@ -407,6 +413,19 @@ export async function jiraJsonImportChecks({ ok, request, owner, employee, forei
   assert.ok(!erasure.pendingDomains.includes('freshservice-import'), JSON.stringify(erasure));
   assert.equal((await request(artifactPath, 'GET', undefined, owner)).status, 410);
   assert.equal((await request(`${base}/dry-run`, 'POST', { input }, owner)).status, 409);
+  const proseOnlyIssue = {
+    id: '10403', key: 'HELP-43', fields: {
+      summary: 'Historical handoff', description: 'The prior contact was historical-technician for this request.',
+      created: '2025-03-12T12:30:00Z', updated: '2025-03-12T14:00:00Z',
+    },
+  };
+  const proseOnlyInput = { account: input.account, files: [{
+    name: 'handoff.json', base64: Buffer.from(JSON.stringify(proseOnlyIssue)).toString('base64'),
+  }] };
+  const proseOnly = await request(`${base}/dry-run`, 'POST', { input: proseOnlyInput }, owner);
+  assert.equal(proseOnly.status, 409);
+  assert.equal((await proseOnly.json()).error.code, 'identity_erased');
+  assert.equal((await ok(`${base}/dry-run`, 'POST', { input: proseOnlyInput }, foreign)).counts.effects, 1);
   const erased = await ok(`/work/${ids['HELP-41']}`, 'GET', undefined, owner);
   assert.ok(erased.messages.every(message => message.body === '[erased]'));
   console.log('PASS saved Jira Cloud issue and JSM comment import: read-only preview, restricted paused history, source attribution and visibility, durable restart, tenant scope and erasure');

@@ -2236,7 +2236,7 @@
       "executable": false
     },
     "src/features/adoption/jira-import/index.ts": {
-      "sha256": "7f84f0d293e81c7002753e42736af3c6e2820e4ce1906b0f666a0815562bcce9",
+      "sha256": "f15897c6532eb999d3220947485976fa679834223eb5925aa09e462e92fa0ded",
       "executable": false
     },
     "src/features/adoption/jira-import/mapping.ts": {
@@ -2252,7 +2252,7 @@
       "executable": false
     },
     "src/features/adoption/lightweight-import/jira.ts": {
-      "sha256": "a7589492d5d038487de494c8b70aa467e21585301fc014e637b2b46e7bced664",
+      "sha256": "04560f24bec7067172484362ec84de6d262e8a0af7754fddb037a4f77ad46fd3",
       "executable": false
     },
     "src/features/adoption/lightweight-import/people.ts": {
@@ -6840,7 +6840,7 @@
       "executable": false
     },
     "tests/adoption/lightweight-import-cases.mjs": {
-      "sha256": "894b7fbb32458d7d862542289a8c8696273bd8d4dee194094b9ae0fbcc7ce4c3",
+      "sha256": "5f43cd050565bab55bc6706bf0814b80ce052276becec698884be133e3e412a0",
       "executable": false
     },
     "tests/adoption/platform-privacy-cases.mjs": {

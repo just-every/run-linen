@@ -12,6 +12,7 @@ const base = '/adoption/jira-imports';
 export function registerJiraImportRoutes(parent: Hono<AppEnv>) {
   registerSavedTicketImportRoutes(parent, {
     base, namespacePrefix: 'jira', mappingVersion: MAPPING_VERSION, parse: parseJira, map: jiraMapping,
+    inspectTextForErasure: true,
     preview(parsed) {
       const issues = [...parsed.issues.values()];
       const comments = issues.flatMap(issue => issue.comments);

@@ -140,6 +140,7 @@ export const jiraImporter = {
   base: '/adoption/jira-imports',
   namespacePrefix: 'jira',
   mappingVersion,
+  inspectTextForErasure: true,
   parse: parseJira,
   matches: (input: unknown) => typeof input === 'object' && input !== null && ('timezone' in input ||
     ('files' in input && Array.isArray(input.files) && input.files.some(file => file?.format === 'tickets-csv'))),
