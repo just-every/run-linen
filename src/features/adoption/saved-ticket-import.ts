@@ -2,12 +2,12 @@ import { Buffer } from 'node:buffer';
 import { Hono, type Context } from 'hono';
 import type { AppEnv } from '../../platform/types';
 import { ApiError, requiredString } from '../../platform/http';
+import { legacyIdentityContent } from '../history/redact';
 import { importBody } from './body';
 import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, type D1ImportContext } from '../../modules/import-kit/src/d1/index';
 import { parseExport, requireInput, type ImportInput } from './freshservice-import/format';
 import { mapping as freshserviceMapping } from './freshservice-import/mapping';
 import { identityMatcher } from '../history/identity';
-import { legacyIdentityContent } from '../history/redact';
 import { requestContext, jobContext } from './freshservice-import/context';
 
 
@@ -17,7 +17,7 @@ interface TicketImporter {
   mappingVersion: string;
   parse: (input: ImportInput, destination: string) => ReturnType<typeof parseExport>;
   map: typeof freshserviceMapping;
-  review?: (plan: Awaited<ReturnType<typeof planD1Import>>, context: D1ImportContext) => Promise<void>;
+  validatePlan?: (plan: Awaited<ReturnType<typeof planD1Import>>, context: D1ImportContext) => Promise<void>;
   inspectTextForErasure?: boolean;
 }
 async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:TicketImporter) {
@@ -53,7 +53,7 @@ async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:T
   // Identity review grants record visibility only, never a membership or provider right.
   for (const userId of Object.values(parsed.identities)) requireInput(await c.env.DB.prepare('SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(context.destination,userId).first(), 'Identity mapping must name a current member of this workspace');
   const plan = await planD1Import(parsed.source,importer.map(parsed,context.destination,namespace),context);
-  await importer.review?.(plan,context);
+  await importer.validatePlan?.(plan,context);
   return {plan,context};
 }
 const report = (plan:Awaited<ReturnType<typeof planD1Import>>) => ({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,artifacts:plan.source.artifacts.map(({original,...metadata})=>({...metadata,status:original?.status})),records:plan.entries.map(entry=>({sourceId:entry.source.sourceId,targets:entry.effects.map(e=>({kind:e.targetKind,id:e.targetId})),omissions:entry.unmapped,rejection:entry.rejection}))});

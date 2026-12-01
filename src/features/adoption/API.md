@@ -197,7 +197,7 @@ and erasure rules apply; a restore confers no execution or membership authority.
 
 ### Saved ServiceDesk Plus Cloud requests
 
-Use the [owner move-in guide](../../../docs/moving-in.md#manageengine-servicedesk-plus-cloud)
+Use the [owner move-in guide](../../../docs/servicedesk-plus.md)
 to export a Requests list as CSV and prepare
 `{input:{account,timezone:"UTC",files:[{name,format:"tickets-csv",base64}]}}`.
 The API follows the saved-ticket review, create, resume, history, artifacts,

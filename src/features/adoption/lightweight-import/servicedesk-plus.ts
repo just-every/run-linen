@@ -144,6 +144,6 @@ async function checkPreviousBatches(plan: ImportPlan, context: D1ImportContext) 
 export function registerServiceDeskPlusImportRoutes(parent: Hono<AppEnv>) {
   registerSavedTicketImportRoutes(parent, {
     base: '/adoption/servicedesk-plus-imports', namespacePrefix: system, mappingVersion: version, parse, map,
-    review: checkPreviousBatches, inspectTextForErasure: true,
+    validatePlan: checkPreviousBatches, inspectTextForErasure: true,
   });
 }
