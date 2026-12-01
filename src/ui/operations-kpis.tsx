@@ -13,7 +13,7 @@ export interface OperationsKpisData {
   limitations?: string[];
   scope?: { physicalAssets: string };
 }
-const zones = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu'];
+export const reportTimeZones = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu'];
 
 // Translate calendar month boundaries in the chosen US zone into exact instants.
 // Calendar arithmetic, rather than adding 30 days, preserves DST and month length.
@@ -54,7 +54,7 @@ export function OperationsKpis() {
     <form className="inline-form" onSubmit={run}>
       <div className="field-grid">
         <label>KPI month<input type="month" required value={month} onChange={e => setMonth(e.target.value)}/></label>
-        <label>KPI time zone<select aria-label="KPI time zone" value={timezone} onChange={e => setTimezone(e.target.value)}>{zones.map(zone => <option key={zone}>{zone}</option>)}</select></label>
+        <label>KPI time zone<select aria-label="KPI time zone" value={timezone} onChange={e => setTimezone(e.target.value)}>{reportTimeZones.map(zone => <option key={zone}>{zone}</option>)}</select></label>
       </div>
       <button className="action primary">Read operations KPIs</button>
     </form>

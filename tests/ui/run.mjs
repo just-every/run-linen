@@ -91,7 +91,7 @@ try {
       cwd: root,
       stdio: "inherit",
       // The browser driver uses the real account home even when RER runs in an isolated home.
-      env: { ...process.env, HOME: userInfo().homedir, LINEN_TEST_URL: url, LINEN_TEST_OUTPUT: out },
+      env: { ...process.env, HOME: userInfo().homedir, LINEN_TEST_URL: url, LINEN_TEST_OUTPUT: out, LINEN_TEST_STATE: worker ? join(scratch, "state") : "" },
     });
     child.on("error", no);
     child.on("exit", async (code) => {

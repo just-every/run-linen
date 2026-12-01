@@ -3,11 +3,11 @@ import { promisify } from 'node:util';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 const exec = promisify(execFile);
-export async function setupSql(sql) {
-  if (!process.env.LINEN_SETUP_STATE || !process.env.LINEN_TEST_OUTPUT) throw Error('Fixture SQL requires isolated setup-run state');
+export async function setupSql(sql, state = process.env.LINEN_SETUP_STATE) {
+  if (!state || !process.env.LINEN_TEST_OUTPUT) throw Error('Fixture SQL requires isolated runner state');
   const file = join(process.env.LINEN_TEST_OUTPUT, 'setup-fixture.sql');
   await writeFile(file, sql);
-  await exec(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'd1', 'execute', 'DB', '--local', '--persist-to', process.env.LINEN_SETUP_STATE, '--config', 'wrangler.jsonc', '--file', file], { maxBuffer: 1024 * 1024 });
+  await exec(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'd1', 'execute', 'DB', '--local', '--persist-to', state, '--config', 'wrangler.jsonc', '--file', file], { maxBuffer: 1024 * 1024 });
 }
 export async function seedSetupFixtures(ownerId, employeeId) {
   const q = x => "'" + String(x).replaceAll("'", "''") + "'";
