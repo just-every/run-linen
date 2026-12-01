@@ -172,6 +172,7 @@ export async function postImplementationReview(env) {
     assert.equal(await operator.getByRole('checkbox', { name: check.data.name, exact: true }).isChecked(), true);
 
     await fixture({ partial: false, probeUnknown: false, failedRollback: false, failDeployment: false });
+    await env.page.reload();
     await authorize(env, edited);
     const canary = await phase(env, draft.id, 'canary');
     assert.equal(canary.data.state, 'canary-verified');

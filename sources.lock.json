@@ -7004,7 +7004,7 @@
       "executable": false
     },
     "tests/ui/connected-change.mjs": {
-      "sha256": "2f2ea2bf5e1c990a35208e33837f2c7b4dcf536b92ec696f9284ba5bf072f1c3",
+      "sha256": "2321e258a15a26b9e02b233d7834ad7da6742015a1b73a2293bec90947d68c8a",
       "executable": false
     },
     "tests/ui/connected-frontier.mjs": {
