@@ -2736,7 +2736,7 @@
       "executable": false
     },
     "src/features/services/change-health.ts": {
-      "sha256": "2aea5b55009de1a030f708d4b8efdf09781ade51ea26568fd9d33e5033217c4e",
+      "sha256": "fd5b78108fef551a4c0faa41c84fe8c0a354415c6afc126786bdbb541b1ba72f",
       "executable": false
     },
     "src/features/services/change-risk.ts": {
@@ -6860,7 +6860,7 @@
       "executable": false
     },
     "tests/services/integration.mjs": {
-      "sha256": "7a5ff7ec957144c689eaca2bea5b6e968769496ec0e1d89bc0ca9f80a632da04",
+      "sha256": "ffdeb34436b696ee025b463a73644db330a3fe11812397b6b04a46e900603e9e",
       "executable": false
     },
     "tests/services/kpi-cases.mjs": {

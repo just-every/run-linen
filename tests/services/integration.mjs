@@ -216,7 +216,21 @@ assert.equal((await call('POST',`/changes/${watched.id}/grants`,{revision:review
 await db.prepare(`INSERT INTO svc_records SELECT 'scoped-review',workspace_id,kind,owner_id,visibility,participants_json,data_json,revision,created_at,updated_at FROM svc_records WHERE id=?`).bind(reviewed.id).run();
 await db.prepare(`UPDATE svc_records SET data_json=json_set(data_json,'$.reviewState',NULL,'$.postImplementationReview',NULL) WHERE id='scoped-review'`).run();
 await setLinkedCause(linkedCause.replace(watched.id, 'scoped-review'));
-const scoped = await ok('POST', '/changes/scoped-review/review', { ...reviewInput, revision: reviewed.revision });
+const scopedInput = { ...reviewInput, revision: reviewed.revision };
+const setInvocations = invocations => db.prepare("UPDATE svc_records SET data_json=json_set(data_json,'$.invocations',json(?)) WHERE id='scoped-review'")
+  .bind(JSON.stringify(invocations)).run();
+await setInvocations([...reviewed.data.invocations, { phase:'compensate', state:'failed', implementationRevision:watched.data.implementationRevision }]);
+assert.equal((await call('POST', '/changes/scoped-review/review', scopedInput)).body.error.code, 'change_review_unready', 'An older verified rollout cannot certify a failed backout');
+await setInvocations([{ phase:'canary', state:'failed', implementationRevision:0, unknownCohorts:['a'] }, ...reviewed.data.invocations]);
+assert.equal((await call('POST', '/changes/scoped-review/review', scopedInput)).body.error.code, 'change_review_unready', 'A failed invocation can still have an unknown outcome');
+await setInvocations(reviewed.data.invocations);
+await db.prepare(`CREATE TRIGGER synthetic_linen_source_revision_race AFTER UPDATE ON svc_records WHEN NEW.id='scoped-review' BEGIN
+  UPDATE svc_records SET revision=revision+1 WHERE id='${restricted.id}';
+END`).run();
+assert.equal((await call('POST', '/changes/scoped-review/review', scopedInput)).body.error.code, 'change_health_unready', 'A concurrent source revision rolls back closure');
+assert.equal((await ok('GET', '/incidents/' + restricted.id)).revision, restricted.revision);
+await db.prepare('DROP TRIGGER synthetic_linen_source_revision_race').run();
+const scoped = await ok('POST', '/changes/scoped-review/review', scopedInput);
 assert.deepEqual(scoped.data.postImplementationReview.incidentIds, [restricted.id]);
 assert.equal((await ok('GET', '/changes/scoped-review', undefined, 'operator')).data.postImplementationReview, undefined);
 assert.equal((await ok('GET', '/changes', undefined, 'operator')).items.find(item => item.id === scoped.id).data.postImplementationReview, undefined);

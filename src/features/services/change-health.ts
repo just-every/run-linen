@@ -137,11 +137,13 @@ export async function closeChangeReview(db:D1Database,p:Principal,r:ServiceRecor
     if(r.data.postImplementationReview?.summary!==summary)throw new ApiError(409,'change_review_closed','The recorded review is closed');
     return r;
   }
-  if(!['verified','compensated'].includes(r.data.state)||r.data.invocations.some((i:any)=>!['verified','failed','cancelled'].includes(i.state)))
+  if(!['verified','compensated'].includes(r.data.state)||r.data.invocations.some((i:any)=>!['verified','failed','cancelled'].includes(i.state)||i.unknownCohorts?.length))
     throw new ApiError(409,'change_review_unready','Verified rollout or backout and resolved execution outcomes are required');
   if(input.revision!==r.revision)throw new ApiError(409,'revision_conflict','Reload the current revision');
   const current=r.data.invocations.filter((i:any)=>i.implementationRevision===r.data.implementationRevision);
-  if(!current.some((i:any)=>['rollout','compensate'].includes(i.phase)&&i.state==='verified'&&i.evidenceIds?.length))
+  const outcome = current.findLast((i:any)=>['rollout','compensate'].includes(i.phase)&&i.state!=='cancelled');
+  const expectedPhase = r.data.state==='compensated'?'compensate':'rollout';
+  if(outcome?.phase!==expectedPhase||outcome.state!=='verified'||!outcome.evidenceIds?.length)
     throw new ApiError(409,'change_review_unready','Current implementation requires verified outcome evidence');
   const incidents=(await db.prepare(`SELECT * FROM svc_records incident WHERE incident.workspace_id=? AND ${linkedIncident('?', '?')}
     ORDER BY incident.created_at,incident.id`)
