@@ -6,6 +6,7 @@ export const rolePermissions = [
   {id:'ticket.reply',label:'Reply publicly'},
   {id:'ticket.private.reply',label:'Reply privately'},
   {id:'ticket.transition',label:'Update ticket status'},
+  {id:'ticket.assign',label:'Assign tickets'},
   {id:'ticket.attachment.read',label:'Read ticket attachments'},
   {id:'ticket.attachment.write',label:'Add ticket attachments'},
 ] as const;

@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "348b315e665a2bfc0b462649a0c02341fa8c43372a30a30fe2e42efed723298a",
+      "sha256": "5f91245276598b2438119e077101eab969de5e16665959e7d7efc5db8d5e13cf",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "89567a3f04ce6f0e188e0700a57600bd9fabaab9a40eed2db45c52ce7d970af9",
+      "sha256": "76624df8869f48e3376225aa40c1f9f1d4092e00388eac3b24a5f201abb7c7d1",
       "executable": false
     },
     "DEMO.md": {
@@ -3192,7 +3192,7 @@
       "executable": false
     },
     "src/features/work/core.ts": {
-      "sha256": "c1297ba17383f750859c0c4539ac1a80c940ac7db9f81306506f920814720268",
+      "sha256": "568f9b2c853dfca699e0dd2e29fe2661bba90a201d3945b810b591dec7f74493",
       "executable": false
     },
     "src/features/work/deflection.ts": {
@@ -3228,11 +3228,11 @@
       "executable": false
     },
     "src/features/work/department-role-authority.ts": {
-      "sha256": "2757dc812da6f48d9dd7be5cb6234e6bf6b3915ce9688b5afb04e8c96a810cb9",
+      "sha256": "d0eb0143627fcd055f7afc4f793282cd9f74416f668a9656c900e230965d675f",
       "executable": false
     },
     "src/features/work/department-role-routes.ts": {
-      "sha256": "08bce7252dabc999d337f59acdd0ef29bbe6fdc09f1a4bdbc99139f54d5e1d76",
+      "sha256": "38cebb444b6dba6c0d19e226037cec16c786fe8eabcbb1437dcd2c75dc2c187c",
       "executable": false
     },
     "src/features/work/department-routes.ts": {
@@ -3240,7 +3240,7 @@
       "executable": false
     },
     "src/features/work/department-spaces.ts": {
-      "sha256": "e7bea38c27416d4d5371cd67214d87a820ef3c639ac74f8e2138b5e24a904292",
+      "sha256": "97ac34ae1c730a0a266202c042f3c60cc48e7af8ff262251c556c1a89b23975b",
       "executable": false
     },
     "src/features/work/depreciation.ts": {
@@ -3616,7 +3616,7 @@
       "executable": false
     },
     "src/features/work/scope.ts": {
-      "sha256": "b818d86baffca4026487a3b19791209ae8fe1969154453c792447efc123ab7f8",
+      "sha256": "18179ba9114faae282474a955dd34527c48789359e3307d7a0c106181195c1c9",
       "executable": false
     },
     "src/features/work/search-match.ts": {
@@ -3677,6 +3677,10 @@
     },
     "src/features/work/walkup.ts": {
       "sha256": "e9192b25a590229a6fc84948e42ff021411704d21fd60b7b2ede5da4443eddcd",
+      "executable": false
+    },
+    "src/features/work/work-assignment.ts": {
+      "sha256": "798336312ad542e886491a616ea5ba718ded35d9e7fb8f05bbdeef74f27358fa",
       "executable": false
     },
     "src/features/work/work-history.ts": {
@@ -6404,7 +6408,7 @@
       "executable": false
     },
     "src/ui/work-detail.tsx": {
-      "sha256": "59268c5135289d4fc190825b112e5ea083e45a3cfd1314bfc93152abe6ee6c9d",
+      "sha256": "a324a55dcb54d391d17a7afb9f415cf508e46dc002d1802383e925ad461b4abf",
       "executable": false
     },
     "src/ui/work-fields.tsx": {
@@ -6472,7 +6476,7 @@
       "executable": false
     },
     "src/ui/work.tsx": {
-      "sha256": "e04b848f7c07752a45b4782281159d441844df94e01e7750f85c58f8c98a5218",
+      "sha256": "046c7eac4765814d9cd776bf5c3086d0577c3f8ec5b2df73374d0a7f21bb512c",
       "executable": false
     },
     "src/ui/workaround-suggestions.tsx": {
@@ -7040,11 +7044,11 @@
       "executable": false
     },
     "tests/ui/department-browser.mjs": {
-      "sha256": "59295fe950a13a06a2a88a05c34d4939fd861ffea2272b531021413d95fae170",
+      "sha256": "f4a874779b3ef1a0ca87f79e72e7ca276071967a92b60681759f415851fccba7",
       "executable": false
     },
     "tests/ui/department-role-journey.mjs": {
-      "sha256": "b5c96b392a235b92362c8247e88874b2c142392657afba5fbfab3d052e15a334",
+      "sha256": "2f85ea765a44992ad09cbb9ce70ff4968796e228b861d63df6def1e3fdc62460",
       "executable": false
     },
     "tests/ui/dependency-journey.mjs": {
@@ -7312,7 +7316,7 @@
       "executable": false
     },
     "tests/work/department-role-cases.mjs": {
-      "sha256": "acd0af904c9e5806b732f688998fe25113250e62621138917803e01024cd7a5d",
+      "sha256": "2f39ccefe7810d778b3f4c16a74ab179015cb7689895d19517a91f423b7460c5",
       "executable": false
     },
     "tests/work/department-space-cases.mjs": {

@@ -43,7 +43,8 @@ export function workReplyAllowed(p:Principal,row:WorkScope,privateReply=false) {
 export function workTransitionAllowed(p:Principal,row:WorkScope,command:string) {
   const base={...p,departmentRoles:[]};
   if(['reopen','cancel'].includes(command)&&workReadable(base,row))return true;
-  return workDepartmentStaff(base,row)&&p.roles.some(r=>['owner','operator','hr'].includes(r)) || command!=='assign'&&scopedTicketPermission(p,row,'ticket.transition');
+  return workDepartmentStaff(base,row)&&p.roles.some(r=>['owner','operator','hr'].includes(r)) ||
+    scopedTicketPermission(p,row,command==='assign'?'ticket.assign':'ticket.transition');
 }
 
 /** The approved initial public-reader floor excludes all attachment metadata and bytes. */

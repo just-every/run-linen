@@ -24,10 +24,10 @@ async function tooltip(page,control) {
   await control.evaluate(element=>element.blur());
 }
 
-export async function departmentRoleJourney({page,api,base,out,browser,departmentId,otherDepartmentId}) {
+export async function departmentRoleJourney({page,api,base,out,browser,departmentId,otherDepartmentId,facAgent,itAgent}) {
   const capture=async(target,name,width)=>{
     await target.setViewportSize({width,height:1000});
-    await target.waitForFunction(()=>!document.querySelector('.loading'));
+    await target.waitForFunction(()=>!document.querySelector('.loading'),undefined,{polling:100});
     await target.evaluate(()=>document.fonts.ready);
     assert.ok(await target.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name} fits ${width}`);
     process.env.LINEN_CAPTURE && await target.screenshot({path:`${out}/ROLE-001-${name}-${width}.png`,fullPage:true});
@@ -60,6 +60,7 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
   await create.getByLabel('Department',{exact:true}).selectOption(departmentId);
   assert.equal(await create.getByRole('checkbox',{name:'Read tickets (required)',exact:true}).isChecked(),true);
   assert.equal(await create.getByRole('checkbox',{name:'Read tickets (required)',exact:true}).isDisabled(),true);
+  assert.equal(await create.getByRole('checkbox',{name:'Assign tickets',exact:true}).isChecked(),false);
   await captureBoth(page,'role-create',create);
   saved=page.waitForResponse(response=>response.url().endsWith('/department-roles')&&response.request().method()==='POST');
   await create.getByRole('button',{name:'Create role',exact:true}).click();
@@ -101,6 +102,7 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
   const facilities=await api('/work',{title:'Meeting room display will not turn on',body:'The meeting room display stays dark when the wall switch is on. Please arrange a Facilities inspection.',departmentId,deduplicationKey:'synthetic-linen-12052'});
   const other=await api('/work',{title:'Laptop adapter needs replacement',body:'The laptop adapter has a damaged cable. IT needs to arrange a replacement.',departmentId:otherDepartmentId,deduplicationKey:'synthetic-linen-12053'});
   const legacy=await api('/work',{title:'Review the shared service contact list',body:'Confirm the current shared service contact details.',deduplicationKey:'synthetic-linen-12054'});
+  const restricted=await api('/work',{title:'Restricted Facilities request',body:'Review the site access controls.',departmentId,sensitivity:'restricted',deduplicationKey:'synthetic-linen-12057'});
   const privateNote='Facilities checked the control cabinet access code with the building manager. Keep that investigation within the service team.';
   await api(`/work/${facilities.id}/messages`,{visibility:'private',body:privateNote,sourceMessageId:'synthetic-linen-12055'});
   const context=await browser.newContext({viewport:{width:1440,height:1000}}),memberPage=await context.newPage(),errors=[];
@@ -132,6 +134,7 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
       await memberPage.getByRole('heading',{level:2,name:'Meeting room display will not turn on',exact:true}).waitFor();
       assert.ok(!(await memberPage.locator('body').innerText()).includes(privateNote));
       assert.equal(await memberPage.locator('form.composer').count(),0,'Read-only access offers no reply composer');
+      assert.equal(await memberPage.getByRole('button',{name:'Assign…',exact:true}).count(),0);
       await capture(memberPage,'member-ticket',width);
     }
 
@@ -141,6 +144,7 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
     const capabilities=panel.getByRole('form',{name:'Edit Facilities agent',exact:true});
     await capabilities.getByRole('checkbox',{name:'Reply privately',exact:true}).check();
     await capabilities.getByRole('checkbox',{name:'Update ticket status',exact:true}).check();
+    await capabilities.getByRole('checkbox',{name:'Assign tickets',exact:true}).check();
     saved=page.waitForResponse(response=>response.url().endsWith(`/department-roles/${role.id}`)&&response.request().method()==='POST');
     await capabilities.getByRole('button',{name:'Save role changes',exact:true}).click();
     assert.equal((await saved).status(),200);
@@ -154,6 +158,52 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
     await regrant.getByRole('button',{name:'Grant role',exact:true}).click();
     assert.equal((await saved).status(),200);
     await memberPage.reload();
+    const assignByApi=(work,revision=work.revision)=>memberPage.evaluate(async ({id,revision,assigneeId,csrf})=>{
+      const response=await fetch(`/api/v1/work/${id}/commands`,{
+        method:'POST',headers:{'Content-Type':'application/json','X-Linen-CSRF':csrf},
+        body:JSON.stringify({command:'assign',assigneeId,revision,reason:'Dispatch technician'}),
+      });
+      return response.status;
+    },{id:work.id,revision,assigneeId:facAgent.id,csrf:session.csrfToken});
+    for(const work of [other,restricted]) {
+      await memberPage.goto(base+'/app#/work/'+work.id);
+      await memberPage.getByRole('alert').first().waitFor();
+      assert.equal(await memberPage.getByRole('button',{name:'Assign…',exact:true}).count(),0);
+      assert.equal(await assignByApi(work),404);
+    }
+    await memberPage.goto(base+'/app#/work/'+facilities.id);
+    const serviceControls=memberPage.locator('.work-controls details.more-actions');
+    const openServiceControls=async()=>{
+      await serviceControls.waitFor();
+      if(!await serviceControls.evaluate(element=>element.open))await serviceControls.locator(':scope > summary').click();
+    };
+    await memberPage.setViewportSize({width:390,height:1000});
+    await openServiceControls();
+    const optionsResponse=memberPage.waitForResponse(response=>response.url().endsWith(`/work/${facilities.id}/assignment-options`));
+    await memberPage.getByRole('button',{name:'Assign…',exact:true}).click();
+    const options=await optionsResponse;
+    assert.equal(options.status(),200);
+    const {assignees}=await options.json();
+    assert.ok(assignees.some(person=>person.id===facAgent.id),'The current Facilities group member is eligible');
+    const command=memberPage.locator('.work-controls form');
+    const assignee=command.getByLabel('Assign to',{exact:true});
+    await assignee.locator(`option[value="${facAgent.id}"]`).waitFor({state:'attached'});
+    assert.equal(await assignee.locator(`option[value="${itAgent.id}"]`).count(),0);
+    await assignee.selectOption(facAgent.id);
+    const assignmentReason='Send the Facilities technician to inspect the display.';
+    await command.getByLabel('Reason',{exact:true}).fill(assignmentReason);
+    await capture(memberPage,'member-assign',390);
+    saved=memberPage.waitForResponse(response=>response.url().endsWith(`/work/${facilities.id}/commands`)&&response.request().method()==='POST');
+    await command.getByRole('button',{name:'Save to this conversation',exact:true}).click();
+    assert.equal((await saved).status(),200);
+    await memberPage.locator('.meta-line').getByText(facAgent.name,{exact:true}).waitFor();
+    await memberPage.getByText('Assigned: '+assignmentReason,{exact:true}).waitFor();
+    const assignmentAudits=async()=> (await api('/audit-events?action=work.assigned')).events.filter(event=>event.target===facilities.id);
+    const audits=await assignmentAudits();
+    assert.equal(audits.length,1);
+    assert.equal(audits[0].actorId,member.id);
+    await memberPage.setViewportSize({width:1440,height:1000});
+
     const composer=memberPage.locator('form.composer');
     await composer.getByLabel('Message visibility',{exact:true}).selectOption('private');
     await composer.getByLabel('A private note for the service team',{exact:true}).fill('The wall switch is working. Schedule a Facilities visit to inspect the display power supply.');
@@ -162,9 +212,8 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
     await composer.getByRole('button',{name:'Send message',exact:true}).click();
     assert.equal((await saved).status(),201);
     await memberPage.getByText('The wall switch is working. Schedule a Facilities visit to inspect the display power supply.',{exact:true}).waitFor();
-    await memberPage.getByText('Service controls',{exact:true}).click();
+    await openServiceControls();
     await memberPage.getByRole('button',{name:'Pause',exact:true}).click();
-    const command=memberPage.locator('.work-controls form');
     await command.getByLabel('Reason',{exact:true}).fill('Waiting for the building manager to confirm a visit time.');
     await command.getByLabel('Waiting on',{exact:true}).selectOption('vendor');
     await captureBoth(memberPage,'member-status-edit',command);
@@ -173,8 +222,7 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
     assert.equal((await saved).status(),200);
     await memberPage.getByText('Work is paused. Your request and its remaining obligations are preserved.',{exact:true}).waitFor();
     await captureBoth(memberPage,'member-status-saved',memberPage.locator('.detail-title'));
-    const serviceControls=memberPage.locator('.work-controls details.more-actions');
-    if(!await serviceControls.evaluate(element=>element.open))await serviceControls.locator(':scope > summary').click();
+    await openServiceControls();
     await memberPage.getByRole('button',{name:'Close',exact:true}).click();
     await command.getByLabel('Close notes',{exact:true}).fill('The building manager restored power to the display and confirmed the room is usable.');
     const resolutions=command.getByLabel('Resolution code',{exact:false});
@@ -186,6 +234,7 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
     await command.getByRole('button',{name:'Save to this conversation',exact:true}).click();
     assert.equal((await saved).status(),200);
     await memberPage.getByText('This conversation is closed. Closure alone does not verify that your work is restored.',{exact:true}).waitFor();
+    const closed=(await memberApi(`/work/${facilities.id}`)).work;
     await captureBoth(memberPage,'member-closed',memberPage.locator('.detail-title'));
     await page.goto(base+'/app#/members');
     panel=await openRole('Facilities agent');
@@ -199,15 +248,18 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
     assert.equal((await saved).status(),200);
     const withdrawn=await memberPage.evaluate(async id=>(await fetch(`/api/v1/work/${id}`)).status,facilities.id);
     assert.equal(withdrawn,404,'Owner withdrawal removes access in the existing member session immediately');
+    assert.equal(await assignByApi(facilities,closed.revision),404,'An active session loses assignment authority immediately');
+    assert.deepEqual(await assignmentAudits(),audits);
     assert.ok(!(await memberApi('/work')).items.some(item=>item.id===facilities.id));
     panel=await openRole('Facilities agent');
     await panel.getByText('No active assignments',{exact:true}).waitFor();
     await captureBoth(page,'role-withdrawn',panel);
     await memberPage.reload();
     await memberPage.getByRole('alert').first().waitFor();
+    assert.equal(await memberPage.getByRole('button',{name:'Assign…',exact:true}).count(),0);
     await captureBoth(memberPage,'member-access-withdrawn');
     await memberPage.goto(base+'/app#/work');
-    await memberPage.waitForFunction(()=>!document.querySelector('.loading'));
+    await memberPage.waitForFunction(()=>!document.querySelector('.loading'),undefined,{polling:100});
     assert.equal(await memberPage.getByRole('region',{name:'Request queue',exact:true}).locator(`a[href="#/work/${facilities.id}"]`).count(),0);
     await captureBoth(memberPage,'member-queue-withdrawn');
     assert.deepEqual(errors,[]);
@@ -215,5 +267,5 @@ export async function departmentRoleJourney({page,api,base,out,browser,departmen
     process.env.LINEN_CAPTURE && await memberPage.screenshot({path:`${out}/ROLE-001-member-failure.png`,fullPage:true}).catch(()=>{});
     throw error;
   } finally {await context.close();}
-  console.log('PASS ROLE-001 native: Facilities-only custom read access, named employee assignment and immediate withdrawal, private-note exclusion, role editing, account and refresh tooltips, desktop and mobile evidence.');
+  console.log('PASS ROLE-001 native: Facilities-only custom access, explicit ticket assignment and audit, IT and restricted refusals, immediate withdrawal, private-note exclusion, role editing and tooltips.');
 }

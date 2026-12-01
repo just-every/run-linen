@@ -2338,14 +2338,15 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-1, D-4
 1. A custom "Facilities agent" role reads Facilities tickets only.
 2. An approver approves without agent access.
 3. Current-owner administration and public-ticket reading in one active non-HR department add no staff actions, private notes, attachments, quotes, catalog eligibility or approval authority.
-4. Only an owner defines and assigns explicit additional reply, private-note, attachment and status permissions, with an audit event for each change.
+4. Only an owner defines and assigns explicit additional reply, private-note, attachment, status and assignment permissions, with an audit event for each change.
 5. Grants name explicit ticket capabilities and a current role revision; editing a definition withdraws its assignments, and each person needs fresh confirmation.
 6. Custom grants apply only to normal tickets in the named active non-HR department, never restricted tickets, retained HR history, legacy unscoped tickets, catalog audiences, vendor quotes or external execution authority; existing participant and fixed-role rights apply independently.
 7. Restored definitions and assignments stay inactive until re-confirmed; workspace transfer retains definitions inactive and assignments as history only, without recreating membership.
 8. A member with any live custom ticket role counts as one agent seat; an unassigned requester or approver remains free.
+9. A Facilities lead with the assignment grant assigns an ordinary Facilities ticket to an eligible agent, with an audit entry. The same action is refused on IT and restricted tickets and is refused immediately after withdrawal.
 
-**Evidence.** `tests/work/department-role-cases.mjs`, `tests/ui/native-regressions.mjs`, `tests/ui/department-role-journey.mjs`, `tests/ui/billing-browser.mjs`, `tests/platform/base-auth-transfer.mjs`, `tests/adoption/runtime.mjs`
-**Gap.** Custom roles that assign tickets or approve, delegated workspace administration and custom HR roles remain unbuilt (RL-107); department administration stays owner-only. The approved public-read floor excludes attachments and staff actions.
+**Evidence.** `tests/work/department-role-cases.mjs` and `tests/ui/department-role-journey.mjs` cover explicit department-scoped assignment, audit, refusals and immediate withdrawal. Also `tests/ui/native-regressions.mjs`, `tests/ui/billing-browser.mjs`, `tests/platform/base-auth-transfer.mjs`, `tests/adoption/runtime.mjs`.
+**Gap.** Custom approval roles, delegated workspace administration and custom HR roles remain unbuilt (RL-107); department administration stays owner-only. The approved public-read floor excludes attachments and staff actions.
 
 #### SSO-001 — Sign-in, SSO and SCIM
 

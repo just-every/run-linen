@@ -5,8 +5,9 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
   const workspace='synthetic-linen-18000',ownerId='synthetic-linen-18001',agentId='synthetic-linen-18002';
   const requesterId='synthetic-linen-18003',approverId='synthetic-linen-18004',botId='synthetic-linen-18005';
   const foreignId='synthetic-linen-18006',foreignWorkspace='synthetic-linen-18007';
+  const facilitiesOperator='synthetic-linen-18009',itOperator='synthetic-linen-18016';
   for(const id of [workspace,foreignWorkspace])await db.prepare('INSERT INTO workspaces VALUES(?,?,?)').bind(id,id,'2026-01-01').run();
-  for(const [id,role,tenant] of [[ownerId,'owner',workspace],[agentId,'employee',workspace],[requesterId,'employee',workspace],[approverId,'approver',workspace],[botId,'integration',workspace],[foreignId,'employee',foreignWorkspace]]) {
+  for(const [id,role,tenant] of [[ownerId,'owner',workspace],[agentId,'employee',workspace],[requesterId,'employee',workspace],[approverId,'approver',workspace],[botId,'integration',workspace],[foreignId,'operator',foreignWorkspace],[facilitiesOperator,'operator',workspace],[itOperator,'operator',workspace]]) {
     await db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(id,id+'@example.test',id,'synthetic-linen-18008','2026-01-01').run();
     await db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(tenant,id,JSON.stringify([role])).run();
   }
@@ -22,6 +23,8 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
   const it=await call('/departments',{name:'synthetic-linen-18011',kind:'it'},owner,201);
   const hr=await call('/departments',{name:'synthetic-linen-18012',kind:'hr'},owner,201);
   const foreignDepartment=await call('/departments',{name:'synthetic-linen-18013',kind:'facilities'},as(ownerId,'owner',foreignWorkspace),201);
+  for(const [department,userId] of [[facilities,facilitiesOperator],[it,itOperator]])
+    await call('/departments/'+department.id+'/members',{revision:department.revision,userId,active:true});
   const definition={name:'synthetic-linen-18014',departmentId:facilities.id,permissions:['ticket.read']};
   for(const actor of [agent,approver,bot]) {
     await call('/department-roles',undefined,actor,403);
@@ -104,9 +107,11 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
   assert.equal((await call('/search?q='+requesterId+'&type=person',undefined,agent)).total,0,'Scoped agents acquire no global people discovery');
   await call('/people',undefined,agent,403);
   await call(path+'/command-options',undefined,agent,403);
+  await call(path+'/assignment-options',undefined,agent,403);
   await call(path+'/messages',{body:'synthetic-linen-18031',visibility:'public',sourceMessageId:'synthetic-linen-18032'},agent,403);
   await call(path+'/messages',{body:'synthetic-linen-18033',visibility:'private',sourceMessageId:'synthetic-linen-18034'},agent,403);
   await call(path+'/commands',{revision:read.work.revision,command:'pause',reason:'synthetic-linen-18035'},agent,403);
+  await call(path+'/commands',{revision:read.work.revision,command:'assign',assigneeId:facilitiesOperator,reason:'Dispatch'},agent,403);
   assert.equal((await call(path)).work.revision,read.work.revision,'Denied writes leave the ticket revision unchanged');
 
   // Editing a role withdraws old confirmations, even when the new definition has more permissions.
@@ -133,6 +138,49 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
   await call(path+'/messages',{body:'synthetic-linen-18045',visibility:'public',sourceMessageId:'synthetic-linen-18046'},agent,403);
   await call(path+'/commands',{revision:(await call(path)).work.revision,command:'pause',reason:'synthetic-linen-18047'},agent);
   assert.equal((await call(path)).work.state,'paused');
+  const paused=(await call(path)).work;
+  await call(path+'/commands',{revision:paused.revision,command:'resume',assigneeId:facilitiesOperator,reason:'Dispatch'},agent,422);
+  await call(path+'/commands',{revision:paused.revision,command:'assign',assigneeId:facilitiesOperator,reason:'Dispatch'},agent,403);
+
+  await edit(['ticket.read','ticket.assign']);await assign();
+  const assignmentPath=path+'/assignment-options';
+  const assignTicket=(work,assigneeId,status=200)=>call('/work/'+work.id+'/commands',{
+    revision:work.revision,command:'assign',assigneeId,reason:'Dispatch the Facilities technician',
+  },agent,status);
+  const assignPermissions=(await call(path,undefined,agent)).permissions;
+  assert.equal(assignPermissions.assign,true);
+  assert.equal(assignPermissions.transition,false);
+  await call(path+'/command-options',undefined,agent,403);
+  assert.deepEqual((await call(assignmentPath,undefined,agent)).assignees.map(person=>person.id).sort(),[ownerId,facilitiesOperator].sort());
+  await call('/members',undefined,agent,403);
+  for(const work of hidden) {
+    await call('/work/'+work.id+'/assignment-options',undefined,agent,404);
+    await assignTicket(await call('/work/'+work.id).then(result=>result.work),facilitiesOperator,404);
+  }
+  // Participant readership alone confers no assignment authority for out-of-scope or restricted tickets.
+  for(const [departmentId,sensitivity,key] of [[it.id,'normal','synthetic-linen-18087'],[facilities.id,'restricted','synthetic-linen-18088']]) {
+    const participantWork=await make(departmentId,key,agent,{sensitivity});
+    assert.equal((await call('/work/'+participantWork.id,undefined,agent)).permissions.assign,false);
+    await assignTicket(participantWork,facilitiesOperator,403);
+  }
+  for(const ineligible of [itOperator,requesterId,botId,foreignId])await assignTicket(paused,ineligible,422);
+  const assigned=await assignTicket(paused,facilitiesOperator);
+  assert.deepEqual([assigned.assignee_id,assigned.state,assigned.paused_at,assigned.paused_ms,assigned.closed_at],
+    [facilitiesOperator,paused.state,paused.paused_at,paused.paused_ms,paused.closed_at]);
+  await assignTicket(paused,ownerId,409);
+  const assignmentEvents=async()=> (await call(path+'/activity')).items.filter(entry=>entry.action==='assigned');
+  const events=await assignmentEvents();
+  assert.equal(events.length,1);
+  assert.equal(events[0].actor,agentId);
+  assert.ok(events[0].changes.some(change=>change.field==='assignee'&&change.before===null&&change.after===facilitiesOperator));
+  assert.ok((await call(path,undefined,agent)).messages.some(message=>message.body==='Assigned: Dispatch the Facilities technician'));
+  await call(path+'/commands',{revision:assigned.revision,command:'resume',reason:'Resume'},agent,403);
+  await assign(agentId,false);
+  await assignTicket(assigned,ownerId,404);
+  await call(assignmentPath,undefined,agent,404);
+  assert.deepEqual(await assignmentEvents(),events,'Refusals and withdrawal add no successful assignment audit entry');
+  assert.equal((await call(path)).work.assignee_id,facilitiesOperator);
+
   await edit(['ticket.read','ticket.private.read','ticket.reply','ticket.private.reply','ticket.transition','ticket.attachment.read','ticket.attachment.write']);await assign();
   await call(path+'/messages',{body:'synthetic-linen-18048',visibility:'private',sourceMessageId:'synthetic-linen-18049'},agent,201);
   await call(path+'/commands',{revision:(await call(path)).work.revision,command:'resume',reason:'synthetic-linen-18050'},agent);

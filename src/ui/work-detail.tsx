@@ -16,7 +16,7 @@ import { useMutation, useRemote, useSession } from "./state";
 import { Icon } from "./icons";
 import { Badge, ErrorNotice, Facts, Loading, Notice } from "./primitives";
 import { Composer } from "./work-composer";
-import { objectFacts, roleList } from "./labels";
+import { objectFacts } from "./labels";
 import { WorkOutcome } from "./work-outcome";
 import { BundleProgress } from "./bundles";
 import { HeldServices } from "./pending-people";
@@ -168,7 +168,7 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
         <p className="agent-note">Linen reads each message against your catalog and services. Effects need a standing grant and are verified separately.</p>
         {access === "team"
           ? <Notice>You see this request because the person it is for reports to you. It is read-only: only the people it is shared with can reply.</Notice>
-          : rights?.reply===false ? <Notice>Your department role gives read-only access to this conversation.</Notice> : <Composer workId={work.id} onSent={changed} privateReply={rights?.privateReply} attachmentAccess={rights?{public:rights.attachment,private:rights.privateAttachment}:undefined} />}
+          : rights?.reply===false ? <Notice>Your department role does not include replies.</Notice> : <Composer workId={work.id} onSent={changed} privateReply={rights?.privateReply} attachmentAccess={rights?{public:rights.attachment,private:rights.privateAttachment}:undefined} />}
         {work.requester_id === session.principal.userId && !access && <AskForPerson workId={work.id} onChanged={changed} />}
         {access === "shared" && <Notice>Shared with you. You can read and reply to its public messages.</Notice>}
         <ConversationHistory conversation={detail.data!} />
@@ -178,7 +178,9 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
       {sponsorReminder && work.beneficiary_id === session.principal.userId && <SponsorReattest context={sponsorReminder} onChanged={changed} />}
       {taskReminder && work.beneficiary_id === session.principal.userId && <LifecycleTaskReminder context={taskReminder} onChanged={changed} />}
       {operator && <WorkTime workId={work.id} />}
-      {!access && rights?.participantTransition!==false && <WorkCommands work={work} onChanged={changed} operator={operator} transition={rights?.transition} />}
+      {!access && (rights?.participantTransition !== false || rights.assign) &&
+        <WorkCommands key={work.id} work={work} onChanged={changed} operator={operator}
+          participantTransition={rights?.participantTransition !== false} transition={rights?.transition ?? operator} canAssign={rights?.assign === true} />}
       <details className="evidence">
         <summary>Request identity & context</summary>
         <Facts entries={[["Visibility", work.sensitivity === "hr" ? "Restricted HR conversation" : "Request participants and permitted service team"], ["Requested by", work.requester_name ?? personName(work.requester_id)], ["For", forName], ...objectFacts(work.context_json)]} />
@@ -278,18 +280,21 @@ function ConversationHistory({ conversation }: { conversation: Conversation }) {
   );
 }
 
-function WorkCommands({ work, onChanged, operator, transition }: { work: WorkRecord; onChanged: () => void; operator: boolean; transition?:boolean }) {
-  const [command, setCommand] = useState(""),
+function WorkCommands({ work, onChanged, operator, participantTransition, transition, canAssign }: {
+  work: WorkRecord; onChanged: () => void; operator: boolean; participantTransition: boolean; transition: boolean; canAssign: boolean;
+}) {
+  const [selectedCommand, setCommand] = useState(""),
+    command = selectedCommand === "assign" && !canAssign ? "" : selectedCommand,
     mutation = useMutation(),
-    members = useRemote<RecordValue[]>(operator ? "/members" : null),
-    desk = useRemote<DeskSettings>(operator ? "/desk-settings" : transition ? `/work/${work.id}/command-options` : null),
-    assignees = (members.data ?? []).filter((m) => m.active && /"(owner|operator)"/.test(text(m.roles_json))),
+    assignment = useRemote<{ assignees: { id: string; name: string }[] }>(command === "assign" ? `/work/${work.id}/assignment-options` : null),
+    desk = useRemote<DeskSettings>(transition ? (operator ? "/desk-settings" : `/work/${work.id}/command-options`) : null),
+    assignees = assignment.data?.assignees ?? [],
     { session } = useSession();
   // DESK-018: a assigns the open ticket to oneself; s opens the status change and c the close.
   useTriage(operator ? work.id : undefined, async (action) => {
-    if (action === "status") setCommand(work.state === "paused" ? "resume" : "pause");
-    if (action === "close") setCommand("close");
-    if (action === "assign-self" && await mutation.mutate(`/work/${work.id}/commands`, { command: "assign", assigneeId: session.principal.userId, reason: "Assigned to self during triage", revision: work.revision }))
+    if (transition && action === "status") setCommand(work.state === "paused" ? "resume" : "pause");
+    if (transition && action === "close") setCommand("close");
+    if (canAssign && action === "assign-self" && await mutation.mutate(`/work/${work.id}/commands`, { command: "assign", assigneeId: session.principal.userId, reason: "Assigned to self during triage", revision: work.revision }))
       onChanged();
   });
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -307,17 +312,21 @@ function WorkCommands({ work, onChanged, operator, transition }: { work: WorkRec
   return (
     <section className="work-controls">
       <div className="button-row">
-        <button className="action secondary" onClick={() => setCommand("reopen")}>
-          Still not working?
-        </button>
-        <button className="action secondary" onClick={() => setCommand("cancel")}>
-          Cancel this request
-        </button>
-        {(operator || transition) && (
+        {participantTransition && (
+          <>
+            <button className="action secondary" onClick={() => setCommand("reopen")}>
+              Still not working?
+            </button>
+            <button className="action secondary" onClick={() => setCommand("cancel")}>
+              Cancel this request
+            </button>
+          </>
+        )}
+        {(canAssign || transition) && (
           <details className="more-actions">
             <summary>Service controls</summary>
             <div className="button-row">
-              {[...(operator?["assign"]:[]), work.state === "paused" ? "resume" : "pause", "close"].map((c) => (
+              {[...(canAssign ? ["assign"] : []), ...(transition ? [work.state === "paused" ? "resume" : "pause", "close"] : [])].map((c) => (
                 <button className="action secondary small" key={c} onClick={() => setCommand(c)}>
                   {c === "assign" ? "Assign…" : humanize(c)}
                 </button>
@@ -371,19 +380,20 @@ function WorkCommands({ work, onChanged, operator, transition }: { work: WorkRec
           {command === "assign" && (
             <label>
               Assign to
-              <select name="assigneeId" required defaultValue={work.assignee_id ?? ""}>
-                <option value="">Choose…</option>
+              <select aria-label="Assign to" name="assigneeId" required disabled={assignment.loading || !assignees.length} key={assignment.loading ? "loading" : "ready"} defaultValue={work.assignee_id ?? ""}>
+                <option value="">{assignment.loading ? "Loading agents…" : assignees.length ? "Choose…" : "No eligible agents"}</option>
                 {assignees.map((m) => (
-                  <option key={text(m.id)} value={text(m.id)}>
-                    {text(m.name)} · {roleList(m.roles_json)}
+                  <option key={m.id} value={m.id}>
+                    {m.name}
                   </option>
                 ))}
               </select>
             </label>
           )}
+          {command === "assign" && <ErrorNotice error={assignment.error} retry={assignment.refresh} />}
           <ErrorNotice error={mutation.error} />
           <div className="button-row">
-            <button className="action primary" disabled={mutation.pending}>
+            <button className="action primary" disabled={mutation.pending || command === "assign" && !assignees.length}>
               {mutation.pending ? "Saving…" : "Save to this conversation"}
             </button>
             <button type="button" className="text-button" onClick={() => setCommand("")}>

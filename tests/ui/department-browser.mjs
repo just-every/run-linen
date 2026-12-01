@@ -21,7 +21,8 @@ async function formAction(page,root,title,path,values,button='Save',expected=200
 }
 async function capture(page,name,width) {
   await page.setViewportSize({width,height:1000});
-  await page.waitForFunction(()=>!document.querySelector('.loading'));await page.evaluate(()=>document.fonts.ready);
+  // This journey keeps several signed-in tabs open. Poll for readiness in background tabs too.
+  await page.waitForFunction(()=>!document.querySelector('.loading'),undefined,{polling:100});await page.evaluate(()=>document.fonts.ready);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name} fits ${width}`);
   process.env.LINEN_CAPTURE && await page.screenshot({path:`${out}/DESK-011-${name}-${width}.png`,fullPage:true});
   process.env.LINEN_CAPTURE && await page.screenshot({path:`${out}/DESK-011-${name}-${width}-viewport.png`});
@@ -259,7 +260,8 @@ try {
     await capture(ep,'employee-same-workspace-bundle',width);
   }
   await itContext.close();await employeeContext.close();await facContext.close();
-  await departmentRoleJourney({page,api,base,out,browser,departmentId:departments.facilities.id,otherDepartmentId:departments.it.id});
+  await api(`/work-groups/${groups.facilities.id}/members`,{userId:facAgent.id,lead:false});
+  await departmentRoleJourney({page,api,base,out,browser,departmentId:departments.facilities.id,otherDepartmentId:departments.it.id,facAgent,itAgent});
   const approvalContext=await api('/services',{name:'Facilities coverage',description:'Facilities support for meeting rooms',businessImpact:'Available meeting rooms',source:'synthetic-linen-12090',observedAt:new Date().toISOString(),visibility:'workspace',participants:[]});
   await namedApproverJourney(browser,page,api,base,approvalContext.id,out);
   assert.deepEqual(errors,[]);

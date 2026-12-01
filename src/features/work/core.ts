@@ -12,10 +12,10 @@ import { slaPauseStatements, validWaitingOn } from "./sla-policies";
 import { closeResolution, pauseStatus } from "./desk-fields";
 import { participantView } from "./relationships";
 import { sharedListClause, sharedReplyAllowed, sharedView } from "./sharing";
-import { currentPrincipal, currentWorkPrincipal } from "./identity";
+import { currentWorkPrincipal } from "./identity";
 import { assertCloseable } from "./catalog-tasks";
 import { quotesForRequest } from "./catalog-quotes";
-import { groupMember } from "./desk-groups";
+import { assignWork } from "./work-assignment";
 import { routeUnplaced } from "./desk-routing";
 import type { Env, Principal } from "../../platform/types";
 import { ApiError, id, now } from "../../platform/http";
@@ -428,10 +428,10 @@ export async function conversation(ctx: WorkContext, workId: string) {
     .bind(work.requester_id, work.assignee_id).first();
   const current=await getWork(ctx,workId);
   if((current.department_id??null)!==(work.department_id??null)||privateAllowed&&!workPrivateReadable(ctx.principal,current)||attachments.results.some((file:any)=>!workAttachmentAllowed(ctx.principal,current,file.visibility==='private')))throw new ApiError(409,'department_authority_changed','Ticket workspace or current authority changed; reload');
-  return { permissions:{attachment:workAttachmentAllowed(ctx.principal,current,false,true),privateAttachment:workAttachmentAllowed(ctx.principal,current,true,true),reply:workReplyAllowed(ctx.principal,current),privateReply:workReplyAllowed(ctx.principal,current,true),transition:workTransitionAllowed(ctx.principal,current,'close'),participantTransition:workTransitionAllowed(ctx.principal,current,'reopen')}, work: { ...work, ...names }, ...await pendingRequestSnapshot(ctx,work), messages: messages.results, attachments: attachments.results, quotes: workReadable({...ctx.principal,departmentRoles:[]},current)?await quotesForRequest(ctx, workId):[], progress: await requestProgress(ctx, workId) };
+  return { permissions:{attachment:workAttachmentAllowed(ctx.principal,current,false,true),privateAttachment:workAttachmentAllowed(ctx.principal,current,true,true),reply:workReplyAllowed(ctx.principal,current),privateReply:workReplyAllowed(ctx.principal,current,true),transition:workTransitionAllowed(ctx.principal,current,'close'),participantTransition:workTransitionAllowed(ctx.principal,current,'reopen'),assign:workTransitionAllowed(ctx.principal,current,'assign')}, work: { ...work, ...names }, ...await pendingRequestSnapshot(ctx,work), messages: messages.results, attachments: attachments.results, quotes: workReadable({...ctx.principal,departmentRoles:[]},current)?await quotesForRequest(ctx, workId):[], progress: await requestProgress(ctx, workId) };
 }
 // The public line each conversation command records, in words people read.
-const transitionLabels: Record<string, string> = { reopen: "Reopened", cancel: "Cancelled", close: "Closed", pause: "Paused", resume: "Resumed", assign: "Assigned" };
+const transitionLabels: Record<string, string> = { reopen: "Reopened", cancel: "Cancelled", close: "Closed", pause: "Paused", resume: "Resumed" };
 export async function transitionWork(
   ctx: WorkContext,
   workId: string,
@@ -464,25 +464,8 @@ export async function transitionWork(
   if (!state)
     throw new ApiError(422, "invalid_command", "Unknown work command");
   if(!workTransitionAllowed(ctx.principal,work,command))throw new ApiError(403,'ticket_transition','This role does not permit this ticket action');
-  if (command === "assign") {
-    const member = await ctx.env.DB.prepare(
-      "SELECT user_id FROM memberships WHERE workspace_id=? AND user_id=? AND active=1 AND (roles_json LIKE '%operator%' OR roles_json LIKE '%owner%')",
-    )
-      .bind(ctx.principal.workspaceId, assigneeId || "")
-      .first();
-    if (!member)
-      throw new ApiError(
-        422,
-        "assignee_unavailable",
-        "Assignee must be an active service operator",
-      );
-    const targetRoles=await ctx.env.DB.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(ctx.principal.workspaceId,assigneeId!).first<{roles_json:string}>();
-    const destinationPrincipal=await currentPrincipal(ctx.env.DB,{...ctx.principal,userId:assigneeId!,roles:JSON.parse(targetRoles!.roles_json)});
-    if(!workDepartmentStaff(destinationPrincipal,work))throw new ApiError(422,'department_assignee','Assignee must be current staff of this department');
-    // DESK-001: a ticket's owner is a member of its accountable group.
-    if (work.group_id && !await groupMember(ctx, work.group_id, assigneeId!))
-      throw new ApiError(422, "owner_not_in_group", "The ticket's owner must be an agent in its group");
-  }
+  if (command === "assign") return assignWork(ctx, work, revision, reason, assigneeId ?? "");
+  if (assigneeId) throw new ApiError(422, "invalid_command", "Only the assign command changes the assignee");
   if(work.pending_person_id && ['reopen','resume'].includes(command) && await ctx.env.DB.prepare("SELECT 1 FROM work_pending_people WHERE workspace_id=? AND id=? AND state='withdrawn'").bind(ctx.principal.workspaceId,work.pending_person_id).first())
     throw new ApiError(409,'pending_person_withdrawn','Withdrawn pending people cannot resume requests');
   if (command === "close") await assertCloseable(ctx, workId);
@@ -494,7 +477,7 @@ export async function transitionWork(
   const commitment=work.paused_at?await pauseCommitmentStatement(ctx,workId,work.paused_at,t):null;
   const cancelledTasks=command==='cancel'?(await ctx.env.DB.prepare("SELECT * FROM work_obligations WHERE workspace_id=? AND work_id=? AND kind IN ('access.grant','device.deliver','identity.create','task.manual') AND state NOT IN ('verified','done','waived')").bind(ctx.principal.workspaceId,workId).all<any>()).results:[];
   const transitionStatements = [ctx.env.DB.prepare(
-    `UPDATE work_records SET state=?,revision=revision+1,updated_at=?,closed_at=?,paused_at=?,paused_ms=paused_ms+?,assignee_id=COALESCE(?,assignee_id) WHERE workspace_id=? AND id=? AND revision=?`,
+    `UPDATE work_records SET state=?,revision=revision+1,updated_at=?,closed_at=?,paused_at=?,paused_ms=paused_ms+? WHERE workspace_id=? AND id=? AND revision=?`,
   )
     .bind(
       state,
@@ -504,21 +487,20 @@ export async function transitionWork(
       work.paused_at
         ? Math.max(0, Date.parse(t) - Date.parse(work.paused_at))
         : 0,
-      assigneeId || null,
       ctx.principal.workspaceId,
       workId,
       revision,
     ),
-    ticketHistory(ctx,work,command==='assign'?'work.assigned':'work.transitioned',
-      {state:work.state,assignee:work.assignee_id,closedAt:work.closed_at??null,pausedAt:work.paused_at,pausedMs:Number(work.paused_ms),waitingOn:priorPause?.waiting_on??'none',status:priorPause?.status_id??null,resolutionCode:priorResolution?.code??null,closeNotes:priorResolution?.close_notes??null},
-      {state,assignee:assigneeId??work.assignee_id,closedAt:state==='closed'?t:null,pausedAt:state==='paused'?t:null,pausedMs:Number(work.paused_ms)+(work.paused_at?Math.max(0,Date.parse(t)-Date.parse(work.paused_at)):0),waitingOn:command==='pause'?waiting??'none':'none',status:command==='pause'?statusId:null,resolutionCode:command==='close'?desk.resolutionCode??null:priorResolution?.code??null,closeNotes:command==='close'?reason:priorResolution?.close_notes??null},t),
+    ticketHistory(ctx,work,'work.transitioned',
+      {state:work.state,closedAt:work.closed_at??null,pausedAt:work.paused_at,pausedMs:Number(work.paused_ms),waitingOn:priorPause?.waiting_on??'none',status:priorPause?.status_id??null,resolutionCode:priorResolution?.code??null,closeNotes:priorResolution?.close_notes??null},
+      {state,closedAt:state==='closed'?t:null,pausedAt:state==='paused'?t:null,pausedMs:Number(work.paused_ms)+(work.paused_at?Math.max(0,Date.parse(t)-Date.parse(work.paused_at)):0),waitingOn:command==='pause'?waiting??'none':'none',status:command==='pause'?statusId:null,resolutionCode:command==='close'?desk.resolutionCode??null:priorResolution?.code??null,closeNotes:command==='close'?reason:priorResolution?.close_notes??null},t),
     ...cancelledTasks.flatMap(row=>[ctx.env.DB.prepare("UPDATE work_obligations SET state=?,last_error=?,revision=revision+1 WHERE workspace_id=? AND id=? AND revision=? AND state=? AND operation_id IS ?").bind(row.operation_id?'unknown':'cancelled','Cancellation requested; reconcile every applied or uncertain effect',ctx.principal.workspaceId,row.id,row.revision,row.state,row.operation_id),obligationHistory(ctx,row,'work.obligation_changed',{state:row.state,revision:row.revision},{state:row.operation_id?'unknown':'cancelled',revision:row.revision+1},t)]),
     ...(resolution?[resolution]:[]),
     ...(commitment?[commitment]:[]),
     ...(work.paused_at||command==='pause'?slaPauseStatements(ctx,workId,command,waiting,t,statusId):[]),
   ];
   if(work.revision!==revision)throw new ApiError(409,'revision_conflict','Work changed; refresh before deciding');
-  const [result]=await departmentWorkBatch(ctx,work,transitionStatements,['reopen','cancel'].includes(command)?'participantTransition':command==='assign'?'staff':'transition');
+  const [result]=await departmentWorkBatch(ctx,work,transitionStatements,['reopen','cancel'].includes(command)?'participantTransition':'transition');
   if (!result.meta.changes)
     throw new ApiError(
       409,
@@ -543,7 +525,6 @@ export async function transitionWork(
     sourceMessageId: `transition:${revision + 1}`,
   }, 'transition');
   if(command==='close'){await notifyWorkEvent(ctx,{workId,event:'ticket.resolved',sourceId:'transition:'+workId+':'+(revision+1)});await notifyWorkEvent(ctx,{workId,event:'ticket.closed',sourceId:'transition:'+workId+':'+(revision+1)});}
-  if(command==='assign')await notifyWorkEvent(ctx,{workId,event:'ticket.assigned',sourceId:'transition:'+workId+':'+(revision+1)});
   if(command==='pause'&&waiting==='requester')await notifyWorkEvent(ctx,{workId,event:'ticket.waiting_on_you',sourceId:'transition:'+workId+':'+(revision+1)});
   return getWork(ctx, workId);
 }
