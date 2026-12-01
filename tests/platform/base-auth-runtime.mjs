@@ -1,30 +1,14 @@
-import {getPlatformProxy} from 'wrangler'
-import {mcpToolCases} from './mcp-tools-cases.mjs'
-import {agentPolicyFixture,agentRpc,ticketCall,ticketTools} from './agent-door-fixture.mjs'
-import {mailEdge} from './mail-edge.mjs'
 import assert from 'node:assert/strict'
 import {createHash,randomBytes,randomUUID} from 'node:crypto'
-import {spawn,spawnSync} from 'node:child_process'
-import {mkdtemp,writeFile,readFile,readdir,rm} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
-import {join,resolve} from 'node:path'
-import {createServer} from 'node:net'
-const dir=await mkdtemp(join(tmpdir(),'linen-base-auth-'))
-const socket=createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r));const port=socket.address().port;await new Promise(r=>socket.close(r))
-const origin=`http://127.0.0.1:${port}`,config=join(dir,'wrangler.json'),entry=join(dir,'worker.ts')
-const policyFixture=await agentPolicyFixture(origin)
-const key='synthetic-dev-key-000000000000000000000000000000000000',secret='synthetic-session-secret-0000000000000000000000000000'
-await writeFile(entry,`${mailEdge}import {baseAuthResponse} from ${JSON.stringify(resolve('src/platform/base-auth/http.ts'))};import {createApplication} from ${JSON.stringify(resolve('src/application.ts'))};import {originBindings} from ${JSON.stringify(resolve('src/platform/base-auth/service.ts'))};import {withNativeDevIdentity} from ${JSON.stringify(resolve('src/platform/base-auth/dev.ts'))};const app=createApplication();const production={async fetch(r,e,c){const fixture=mailFixture(r);if(fixture)return fixture;e=originBindings(e);return await baseAuthResponse(r,e)??app.fetch(r,e,c)}};const development=withNativeDevIdentity(production);export default {fetch(r,e,c){if(r.headers.get('x-test-mail-off')==='yes')return production.fetch(r,{...e,MAIL_PROVIDER:'none',MAIL_FROM:undefined,MAIL_API_KEY:undefined},c);return r.headers.get('x-test-production')==='yes'?production.fetch(r,{...e,AUTH_LOCAL:'false'},c):development.fetch(r,e,c)}}`)
-await writeFile(config,JSON.stringify({name:'linen-base-auth-test',main:entry,compatibility_date:'2026-09-08',compatibility_flags:['nodejs_compat'],d1_databases:[{binding:'DB',database_name:'linen',database_id:'local-linen'}],r2_buckets:[{binding:'ATTACHMENTS',bucket_name:'linen-base-auth-fixture'}],vars:{RER_BUSINESS_TRUST:policyFixture.trust,SESSION_SECRET:secret,SETUP_TOKEN:secret,ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),OWNER_EMAIL:'owner@example.test',AUTH_ORIGIN:origin,APP_ORIGIN:'http://localhost:1',AUTH_LOCAL:'true',MAIL_PROVIDER:'resend',MAIL_API_KEY:'synthetic-provider-key',MAIL_FROM:'auth@localhost.test',RER_DEV_KEY:key}}))
-const file=join(dir,'schema.sql');await writeFile(file,(await Promise.all((await readdir('migrations')).filter(f=>f.endsWith('.sql')).sort().map(f=>readFile('migrations/'+f,'utf8')))).join('\n'))
-const migrate=spawnSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','d1','execute','DB','--config',config,'--local','--persist-to',dir,'--file',file],{encoding:'utf8'});assert.equal(migrate.status,0,migrate.stdout+migrate.stderr)
-let worker,proxy,output=''
-const request=(path,{method='GET',body,cookie,headers={}}={})=>fetch(origin+path,{method,redirect:'manual',headers:{Connection:'close',Host:new URL(origin).host,Origin:origin,...(body?{'content-type':'application/json'}:{}),...(cookie?{cookie}:{}),...headers},...(body?{body:typeof body==='string'?body:JSON.stringify(body)}:{})})
+import {mcpToolCases} from './mcp-tools-cases.mjs'
+import {agentRpc,ticketCall,ticketTools} from './agent-door-fixture.mjs'
+import {startBaseAuthServer} from './base-auth-server.mjs'
+
+const {origin,policyFixture,key,secret,db,request,close}=await startBaseAuthServer()
 const cookieOf=r=>r.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')
 const read=r=>r.json()
-try{
- worker=spawn(process.execPath,['node_modules/wrangler/bin/wrangler.js','dev','--config',config,'--local','--persist-to',dir,'--ip','127.0.0.1','--port',String(port),'--inspector-port','0'],{stdio:['ignore','pipe','pipe']});worker.stdout.on('data',c=>output+=c);worker.stderr.on('data',c=>output+=c)
- let ready=false;for(let i=0;i<240;i++){try{if((await request('/health')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,250))}assert.ok(ready,'Worker became ready')
+const sql=async command=>(await db.prepare(command).all()).results
+try {
  assert.deepEqual(await read(await request('/setup/state')),{state:'unclaimed'})
  assert.equal((await read(await request('/api/v1/setup'))).bootstrapTokenRequired,true)
  assert.equal((await request('/api/v1/setup',{method:'POST',body:{email:'intruder@example.test',name:'Intruder',workspaceName:'Bypass',password:'synthetic-native-password'}})).status,403,'Legacy setup cannot bypass the configured Base claim token')
@@ -138,8 +122,6 @@ try{
  }
  for(const path of ['/session','/work','/mcp-credentials'])
   assert.equal((await request('/api/v1'+path,{cookie:ownerCookie,headers:{Authorization:'Bearer '+credential.secret}})).status,401,'API-003 MCP audience is refused at REST even with a session cookie');
- proxy=await getPlatformProxy({configPath:config,persist:{path:join(dir,'v3')},remoteBindings:false});
- const sql=async command=>(await proxy.env.DB.prepare(command).all()).results;
  // Hosted owner setup with mail off: the Cloudflare D1 edge supplies the same grant that rer signin writes.
  const mailOff={'x-test-mail-off':'yes'};
  const previousMail=await (await request('/fixtures/mail')).text();
@@ -150,7 +132,7 @@ try{
  }
  assert.equal(await (await request('/fixtures/mail')).text(),previousMail,'Mail-off requests never reach the sender');
  const grantToken=randomBytes(32).toString('base64url'),minted=Date.now();
- await proxy.env.DB.prepare(`INSERT INTO oa_owner_signins(id,token_hash,operator_id,operator_version,created_at,expires_at)
+ await db.prepare(`INSERT INTO oa_owner_signins(id,token_hash,operator_id,operator_version,created_at,expires_at)
    SELECT ?,?,o.id,o.version,?,? FROM oa_operators o LEFT JOIN oa_bootstrap b ON b.claim_id=o.id
    WHERE o.role='owner' AND o.status='active' ORDER BY b.claim_id IS NULL,o.created_at,o.id LIMIT 1`)
   .bind(randomUUID(),createHash('sha256').update('owner-signin\0'+grantToken).digest('hex'),minted,minted+900_000).run();
@@ -272,8 +254,6 @@ try{
  assert.equal((await restCall(erasedRest.secret,restBody)).status,401);assert.deepEqual((await sql("SELECT state,secret_hash FROM rest_credentials WHERE id='"+erasedRest.id+"'"))[0],{state:'revoked',secret_hash:null},'REST principal erasure clears hash');
  console.log('PASS API-003 native owner mint/list/revoke; populated approval and grant preservation; no minted approval or decision authority; SHA-256 one-time secret; closed scopes/tools and expiry; separate audiences; published registry and scoped ticket calls; live roles/membership; audit without bodies or secret; principal erasure/hash removal');
  console.log('PASS Base native claim race, Lobby/setup, ordinary provider email-link replay, native membership/password/session retention and revocation, bound step-up proof, CSRF/origin, dev gate and production denial')
-}catch(error){console.error(output.slice(-12000));throw error;}finally{
- await proxy?.dispose();
- if(worker){worker.kill('SIGTERM');await Promise.race([new Promise(r=>worker.once('exit',r)),new Promise(r=>setTimeout(r,5000))]);if(worker.exitCode===null)worker.kill('SIGKILL')}
- await rm(dir,{recursive:true,force:true})
+} finally {
+ await close()
 }
