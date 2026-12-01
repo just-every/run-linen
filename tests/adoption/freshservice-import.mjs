@@ -6,6 +6,7 @@ import {importHarness} from './freshservice-import-harness.mjs';
 import {serviceNowImportChecks} from './servicenow-import-cases.mjs';
 import {lightweightImportChecks} from './lightweight-import-cases.mjs';
 import {snipeitImportChecks} from './snipeit-import-cases.mjs';
+import {jiraImportChecks} from './jira-import-cases.mjs';
 const h=await importHarness(),base='/adoption/freshservice-imports',origin='http://localhost';
 async function request(path,method='GET',body,auth={},extra={}){return h.fetch(origin+'/api/v1'+path,{method,headers:{Origin:origin,'Content-Type':'application/json',...auth,...extra},body:body===undefined?undefined:JSON.stringify(body)});}
 async function ok(path,method,body,auth,status=200,extra={}){const r=await request(path,method,body,auth,extra);assert.equal(r.status,status,`${path}: ${await r.clone().text()}`);return r.json();}
@@ -108,5 +109,6 @@ try{
  await ticketMiningChecks({ok,request,owner,employeeAuth:strangerAuth,otherOwnerAuth:steward,db});
  await snipeitImportChecks({ok,request,login,owner,snapshot});
  await serviceNowImportChecks({ok,request,owner,snapshot,db});
+ await jiraImportChecks({ok,request,owner,foreign,employee:strangerAuth,db});
  await lightweightImportChecks({ok,request,login,owner,steward,snapshot,db,h});
 }finally{await h.close();}

@@ -19,7 +19,7 @@
     {
       "title": "Your records",
       "pages": [
-        { "slug": "moving-in", "title": "Move in from Freshservice", "file": "moving-in.md", "summary": "Connect Freshservice, review what comes across, and run both desks while you decide." },
+        { "slug": "moving-in", "title": "Move in from your existing desk", "file": "moving-in.md", "summary": "Connect Freshservice or import a Jira Service Management Cloud export." },
         { "slug": "backup-and-restore", "title": "Back up and restore", "file": "backup-and-restore.md", "summary": "Make one archive of everything with rer export, and put it back with rer import." },
         { "slug": "freshservice-saved-files", "title": "Freshservice saved files", "file": "FRESHSERVICE-MIGRATION.md", "summary": "Reference for importing saved Freshservice ticket and conversation files through the owner-only API." }
       ]

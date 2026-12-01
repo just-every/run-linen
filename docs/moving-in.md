@@ -44,6 +44,38 @@ If you have saved Freshservice exports instead of an API key, Linen can import t
 conversations from those files through its owner-only API. The formats, limits and steps are in
 [Freshservice saved files](/docs/freshservice-saved-files).
 
+## Move in from Jira Service Management Cloud
+
+In Jira, filter your service project in **Filters → Search work items**. Open the
+three-dot menu, choose **Export → Export CSV – all fields**, and keep the downloaded
+UTF-8 CSV. Use the English Complete Date/Time Format `dd/MMM/yy h:mm a` and set your
+Atlassian profile timezone to UTC before exporting. Linen reads dates in 2000–2099.
+Use disjoint Jira searches for batches of up to 100 rows and 1 MiB each.
+[Atlassian export instructions](https://support.atlassian.com/jira/kb/how-to-export-issues-from-jira-cloud-in-csv-format/)
+· [Date format](https://support.atlassian.com/jira/kb/csv-exported-issues-dont-show-am-pm-in-date-time-field/)
+· [Export timezone](https://support.atlassian.com/jira/kb/jira-csv-export-discrepancy-in-the-date-and-time-when-exporting-issues-with-csv-export/)
+
+As a signed-in Linen owner, use same-origin requests with your session cookie
+and `X-Linen-CSRF`. Use a stable lowercase slug for the Jira site in `account`.
+
+1. POST `/api/v1/adoption/jira-imports/dry-run` with JSON
+   `{input:{account:"your-jira-site",timezone:"UTC",files:[{name:"Jira.csv",format:"tickets-csv",base64:"…"}]}}`.
+   Supply the file’s exact bytes as base64. For an existing export made with
+   a fixed timezone offset, supply that offset, such as `-05:00`.
+2. Review the counts, diagnostics and omissions. POST to `/api/v1/adoption/jira-imports`
+   with the same `input`, the returned fingerprint as `reviewedFingerprint`,
+   `acceptOmissions: true` and a stable `operationKey` for this file.
+3. POST `{}` to `/api/v1/adoption/jira-imports/<job-id>/resume` until it returns
+   `completed`. Reusing the same file and site slug keeps the same native
+   tickets. Conflicting rows for an issue need reconciliation.
+
+Tickets arrive paused and restricted to owners. Linen keeps the Jira key, issue
+type, original status, timestamps and description. Incidents become incidents,
+and other issue types become historical requests. The owner can retrieve the
+original CSV, including comments whose visibility cannot be established from
+the file and any supplied attachment URLs. Attachment bytes, customer accounts,
+assignments and live approvals are outside this import.
+
 ## Before you switch off Freshservice
 
 Keep your original Freshservice exports and a Linen backup ([Back up and
