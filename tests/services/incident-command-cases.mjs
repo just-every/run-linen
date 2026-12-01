@@ -27,7 +27,9 @@ export async function incidentCommandChecks(request, db, service) {
   const handoff = (commanderId, revision, headers) => request('POST', path+'/command-handoff', {commanderId, revision}, headers);
   const reminders = async () => (await call('GET', '/service-notifications')).items
     .filter(item => item.record_id === incident.id && item.kind === 'update-due');
-  const sweep = () => call('POST', '/services/process-due', {});
+  const submissions = async () => (await call('GET', '/fixture/incident-reminders')).calls
+    .filter(item => item.recordId === incident.id).map(item => item.recipient);
+  const sweep = headers => call('POST', '/services/process-due', {}, headers);
 
   assert.equal(incident.data.commander, 'operator');
   assert.equal((await handoff(responder, incident.revision, asOperator(responder))).status, 403, 'Readable responder cannot take command');
@@ -44,9 +46,9 @@ export async function incidentCommandChecks(request, db, service) {
   await sweep();
   assert.deepEqual((await reminders()).map(job => [job.recipient_id, job.state]), [['operator','pending']]);
 
-  const result = await handoff(responder, incident.revision, operator);
-  assert.equal(result.status, 200);
-  const transferred = result.json;
+  const results = await Promise.all([handoff(responder, incident.revision, operator), handoff(responder, incident.revision, operator)]);
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 409], 'Concurrent transfers of the same revision have one winner');
+  const transferred = results.find(result => result.status === 200).json;
   assert.equal(transferred.data.commander, responder);
   assert.equal(transferred.ownerId, incident.ownerId);
   assert.deepEqual(transferred.participants, incident.participants);
@@ -58,15 +60,23 @@ export async function incidentCommandChecks(request, db, service) {
   assert.equal(events[0].actor, 'operator');
   assert.deepEqual(events[0].changes.find(change => change.field === 'commander'), {field:'commander', before:'operator', after:responder});
 
+  const activityBeforeSweep = (await call('GET', '/service-history/'+incident.id)).items;
+  await sweep(asOperator(outsiders[0]));
+  assert.deepEqual((await reminders()).map(job => [job.recipient_id, job.state]), [['operator','pending']],
+    'A sweep by an unscoped operator cannot change a restricted reminder');
+  assert.deepEqual((await call('GET', '/service-history/'+incident.id)).items, activityBeforeSweep);
+
   await db.prepare("UPDATE workspace_settings SET settings_json=? WHERE workspace_id='w1'").bind(settings.settings_json).run();
   await sweep();
   await sweep();
   const deliveries = await reminders();
   assert.deepEqual(deliveries.map(job => [job.recipient_id, job.state, job.attempts]).sort(),
     [[responder,'submitted',1],['operator','superseded',0]]);
+  assert.deepEqual(await submissions(), [responder], 'The webhook received one reminder addressed to the new commander');
   const reclaim = await handoff('operator', transferred.revision);
   assert.equal(reclaim.status, 200, 'An owner can hand off command without holding it');
   await sweep();
   assert.equal((await reminders()).filter(job => job.recipient_id === 'operator' && job.state === 'submitted').length, 1,
     'Returning command during the same cadence produces one new reminder');
+  assert.deepEqual(await submissions(), [responder, 'operator']);
 }

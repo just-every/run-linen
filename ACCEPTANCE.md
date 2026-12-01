@@ -1819,7 +1819,7 @@ Core · target · **partial** · Rules D-2
 4. A missed update cadence prompts the current commander, including after a handoff.
 
 **Evidence.** `src/features/services/incidents.ts`, `src/features/services/integrations.ts`, `src/ui/service-space.tsx`, `tests/services/incident-command-cases.mjs`, `tests/ui/operations-console-journeys.mjs`
-**Gap.** Local API and browser cases cover scoped command handoff, its history and overdue reminders to the new commander. Live Slack or Teams war rooms and external on-call paging remain unproven.
+**Gap.** Local API and browser cases cover scoped command handoff and its history. A webhook fixture checks reminder routing to the new commander. Automated Slack or Teams war-room creation and live external on-call paging are still missing.
 
 #### INC-002 — Monitoring and alert intake
 

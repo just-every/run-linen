@@ -9,7 +9,24 @@ import {setChangeExecutionPort} from '../../src/features/services/changes'
 import {installSoftwareLicenseFixture} from './software-license-fixture'
 import {registerAdoptionRoutes} from '../../src/features/adoption'
 let noticeMailCalls:any[]=[];let noticeMailStatus=202;
-const nativeFetch=globalThis.fetch;globalThis.fetch=async(input:any,init:any={})=>{const u=new URL(String(input));if(u.origin==='https://api.sendgrid.com'){noticeMailCalls.push(JSON.parse(init.body));return new Response(null,{status:noticeMailStatus,headers:{'x-message-id':'notice-fixture-receipt'}})}if(u.hostname==='notification.fixture.test'){if(init.method==='POST'){const b=JSON.parse(init.body);return Response.json({id:b.id,deliveryId:'provider-'+b.id})}return Response.json({id:u.searchParams.get('id'),nonce:u.searchParams.get('nonce'),state:'delivered',observedAt:new Date().toISOString()})}return nativeFetch(input,init)}
+const incidentReminderCalls: {id: string; recipient: string; recordId: string}[] = [];
+const nativeFetch=globalThis.fetch;
+globalThis.fetch=async(input:any,init:any={})=>{
+  const u=new URL(String(input));
+  if(u.origin==='https://api.sendgrid.com'){
+    noticeMailCalls.push(JSON.parse(init.body));
+    return new Response(null,{status:noticeMailStatus,headers:{'x-message-id':'notice-fixture-receipt'}});
+  }
+  if(u.hostname==='notification.fixture.test'){
+    if(init.method==='POST'){
+      const body=JSON.parse(init.body);
+      if(body.kind==='update-due') incidentReminderCalls.push({id:body.id,recipient:body.recipient,recordId:body.recordId});
+      return Response.json({id:body.id,deliveryId:'provider-'+body.id});
+    }
+    return Response.json({id:u.searchParams.get('id'),nonce:u.searchParams.get('nonce'),state:'delivered',observedAt:new Date().toISOString()});
+  }
+  return nativeFetch(input,init);
+};
 const app=new Hono<AppEnv>()
 installSoftwareLicenseFixture(app)
 const calendarApp=platformApp()
@@ -20,6 +37,7 @@ app.onError((e,c)=>c.json({error:{code:e instanceof ApiError?e.code:'internal',m
 app.post('/fixture/secret',async c=>c.json({secret:await encryptSecret(c.env.ENCRYPTION_KEY,JSON.stringify(await c.req.json()))}))
 registerAdoptionRoutes(app)
 app.get('/fixture/notice-mail',c=>c.json({calls:noticeMailCalls}));
+app.get('/fixture/incident-reminders',c=>c.json({calls:incidentReminderCalls}));
 app.post('/fixture/notice-mail',async c=>{const b=await c.req.json();noticeMailStatus=b.status??202;noticeMailCalls=[];return c.json({ok:true})});
 registerServiceWebhooks(app)
 registerServiceRoutes(app)
