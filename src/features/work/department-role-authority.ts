@@ -1,15 +1,7 @@
 import type { Principal } from '../../platform/types';
 import type { WorkScope } from './scope';
-export const rolePermissions = [
-  {id:'ticket.read',label:'Read tickets'},
-  {id:'ticket.private.read',label:'Read private notes'},
-  {id:'ticket.reply',label:'Reply publicly'},
-  {id:'ticket.private.reply',label:'Reply privately'},
-  {id:'ticket.transition',label:'Update ticket status'},
-  {id:'ticket.assign',label:'Assign tickets'},
-  {id:'ticket.attachment.read',label:'Read ticket attachments'},
-  {id:'ticket.attachment.write',label:'Add ticket attachments'},
-] as const;
+import { rolePermissions } from './department-role-permissions.mjs';
+export { rolePermissions };
 export type TicketPermission = typeof rolePermissions[number]['id'];
 export interface DepartmentRoleGrant {id:string;name:string;departmentId:string;permissions:TicketPermission[];revision:number}
 export async function liveDepartmentRoles(db:D1Database,workspaceId:string,userId:string):Promise<DepartmentRoleGrant[]> {

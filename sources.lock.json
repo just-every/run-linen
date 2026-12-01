@@ -3228,7 +3228,11 @@
       "executable": false
     },
     "src/features/work/department-role-authority.ts": {
-      "sha256": "d0eb0143627fcd055f7afc4f793282cd9f74416f668a9656c900e230965d675f",
+      "sha256": "88aa993a2a0397f37afaf9dab876a50d25c0e050c7a9e98ffbb11763ca1de52e",
+      "executable": false
+    },
+    "src/features/work/department-role-permissions.mjs": {
+      "sha256": "d6d313056181fb912d118f88d28de8fb47a87877ffac25e25e77fc03f92d7701",
       "executable": false
     },
     "src/features/work/department-role-routes.ts": {
@@ -5656,7 +5660,7 @@
       "executable": false
     },
     "src/platform/portability-policy.mjs": {
-      "sha256": "ea0539e24b8acdf62c0e8ab8f79e1731071b8b37c3753014c6538a9692b25c7f",
+      "sha256": "30494b38a747692f9cf08b792bf04e9552f61e27d9d15068f45145b260b72419",
       "executable": false
     },
     "src/platform/privacy.ts": {
