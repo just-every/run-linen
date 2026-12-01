@@ -132,6 +132,7 @@ function LifecyclePlans({ selectedId }: { selectedId?: string }) {
     { session } = useSession();
   const reviewedPerson = people.data?.items.find(p => p.id === reviewPersonId);
   const deliveries = detail.data?.deliveries ?? [];
+  const isJoin = detail.data?.lifecycle?.kind === "join";
   const fields: Field[] = [
     {
       name: "personId",
@@ -289,7 +290,7 @@ function LifecyclePlans({ selectedId }: { selectedId?: string }) {
                     ["What remains", o.last_error],
                   ]}
                 />}
-                {delivery ? <LaptopDelivery delivery={delivery} onSaved={detail.refresh} /> : String(o.kind).startsWith("device.") && (
+                {delivery ? <LaptopDelivery delivery={delivery} onSaved={detail.refresh} /> : (o.kind === "device.return" || !isJoin && o.kind === "device.deliver") && (
                   <PhysicalHandoffForm id={text(o.id)} revision={o.revision} onSaved={detail.refresh} />
                 )}
                 {o.kind === "sessions.revoke" && o.state === "verified" && <Notice>Existing sessions were invalidated. Cancellation cannot restore those sessions; a later sign-in needs its own valid access.</Notice>}

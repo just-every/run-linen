@@ -29,6 +29,7 @@ import { assetCustodyChecks, assetAuditChecks, assetStockChecks } from "./asset-
 import { assetContractChecks } from "./asset-contract-cases.mjs";
 import { classificationChecks, classificationEncryptionKey } from "./classification-cases.mjs";
 import { lifecycleEvidenceChecks } from "./lifecycle-evidence-cases.mjs";
+import { joinerDeliveryChecks } from "./joiner-delivery-cases.mjs";
 import { accessPolicyChecks } from "./access-policy-cases.mjs";
 import { lifecycleTemplateChecks } from "./lifecycle-template-cases.mjs";
 import { lifecycleReplayChecks, lifecycleIntegrationChecks, contractorSponsorChecks } from "./lifecycle-regressions.mjs";
@@ -859,6 +860,7 @@ try {
   await restartedDb.prepare("UPDATE work_project_tasks SET title='synthetic-linen-91' WHERE id=(SELECT target FROM audit_events WHERE id=?)").bind(creation.id).run();
   assert.deepEqual((await api(taskHistoryProof.historyPath)).value.items,anonymizedTaskHistory,'Removed task title is never reconstructed from mutable current state');
   await departmentRoleChecks(api,restartedDb,uploadBytes);
+  await joinerDeliveryChecks(api, restartedDb);
   console.log(
     "WORK runtime passed: D1/R2 restart, scoped/revoked membership, restricted/HR/private data, dedup/CAS, custody, DST/holidays, JML dependencies/cancellation, identity and distinct mapped-subject intents, knowledge/escalation, leased intake, native held restore and member erasure/replay denial",
   );

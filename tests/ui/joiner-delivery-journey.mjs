@@ -37,7 +37,7 @@ export async function joinerDeliveryJourney(page, api, personId, out) {
     }, `/lifecycle/device-deliveries/${delivery.id}/tracking`);
     await it.getByText("1Z-LINEN-2042", { exact: true }).waitFor();
     await it.reload();
-    await it.getByText("Carrier reported a weather delay", { exact: true }).waitFor();
+    await it.getByRole("definition").filter({ hasText: "Carrier reported a weather delay" }).waitFor();
 
     await it.clock.install({ time: new Date(warningAt - 120_000) });
     await it.clock.pauseAt(new Date(warningAt - 60_000));

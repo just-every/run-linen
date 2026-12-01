@@ -331,7 +331,8 @@ export async function recordPhysicalHandoff(
     AND EXISTS(SELECT 1 FROM work_custody c WHERE c.workspace_id=work_obligations.workspace_id
       AND c.id=? AND c.asset_id=work_obligations.target AND c.person_id=? AND c.kind=?
       ${joinerDelivery ? `AND NOT EXISTS(SELECT 1 FROM work_custody later
-        WHERE later.workspace_id=c.workspace_id AND later.asset_id=c.asset_id AND later.rowid>c.rowid
+        WHERE later.workspace_id=c.workspace_id AND later.asset_id=c.asset_id
+          AND (later.created_at>c.created_at OR (later.created_at=c.created_at AND later.rowid>c.rowid))
           AND later.kind IN ('reserve','assign','loan','return','receive'))` : ""})
     ${joinerDelivery ? `AND state IN ('pending','blocked') AND ${joinerDeliveryWriteScope}` : ""}
     AND ${admission.sql}`)

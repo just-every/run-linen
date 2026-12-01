@@ -32,7 +32,7 @@ export async function lifecycleEvidencePack(ctx: WorkContext, lifecycleId: strin
     WHERE workspace_id=? AND operation_id IN (${operationScope}) ORDER BY rowid`)
     .bind(workspace, workspace, work.id);
   const results = await db.batch([
-    db.prepare(`SELECT id,kind,target,beneficiary_id,due_at,depends_on,state,owner_id,operation_id,revision,is_expiry
+    db.prepare(`SELECT id,kind,target,beneficiary_id,due_at,depends_on,state,owner_id,operation_id,revision,is_expiry,delivery_receipt_id
       FROM work_obligations WHERE workspace_id=? AND lifecycle_id=? AND kind<>'task.manual' ORDER BY due_at,id`).bind(workspace,lifecycleId),
     db.prepare(`SELECT o.id,o.plan_id,o.step_json,o.state,o.actor_id,o.parent_id,o.created_at,o.due_at,
       o.cancel_requested,o.last_checked_at,p.work_revision FROM execution_operations o
@@ -115,7 +115,7 @@ export async function lifecycleEvidencePack(ctx: WorkContext, lifecycleId: strin
     duties, teamTasks, effects, authority:{ grants, decisions,
       configuredBindings:bindings.map(b => ({ obligationId:b.obligation_id, revision:b.revision,
         grant:grantRef(JSON.parse(b.step_json)), status:"Configured authority; not proof of execution" })) },
-    physicalCustody:{ records:custody, limitation:"Matching custody records; the physical admission does not retain its receipt ID. Physical completion does not verify security effects." },
+    physicalCustody:{ records:custody, limitation:"New joiner delivery confirmations retain the exact receipt ID on the duty. Other handoffs list matching custody records. Physical completion does not verify security effects." },
     outstandingDuties,
     limitations:["Persisted evidence export; no new provider observation is performed.",
       "Receipts and attempt times record submission or observation, not an independently proven instant of effect.",
