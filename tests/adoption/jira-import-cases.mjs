@@ -75,13 +75,17 @@ export async function jiraImportChecks({ ok, request, owner, employee, foreign, 
   assert.equal(await count("SELECT count(*) n FROM work_records WHERE json_extract(context_json,'$.importedFrom')='jira'"), 2);
   assert.equal(await count('SELECT count(*) n FROM execution_outbox WHERE work_id IN (?,?)', ...Object.values(ids)), 0);
   assert.equal(await count('SELECT count(*) n FROM work_commitments WHERE work_id IN (?,?)', ...Object.values(ids)), 0);
-  const artifact = await request(`${base}/${job.id}/artifacts/1`, 'GET', undefined, owner);
+  const originals = await ok(`${base}/${job.id}/artifacts`, 'GET', undefined, owner);
+  const commentFile = originals.artifacts.findIndex(artifact => artifact.name === files[1].name);
+  assert.notEqual(commentFile, -1);
+  const artifactPath = `${base}/${job.id}/artifacts/${commentFile}`;
+  const artifact = await request(artifactPath, 'GET', undefined, owner);
   assert.equal(artifact.status, 200);
   assert.equal(Buffer.from(await artifact.arrayBuffer()).toString('base64'), files[1].base64);
 
   const erasure = await ok('/adoption/erase', 'POST', { identity: 'historical-technician' }, owner);
   assert.ok(!erasure.pendingDomains.includes('freshservice-import'), JSON.stringify(erasure));
-  assert.equal((await request(`${base}/${job.id}/artifacts/1`, 'GET', undefined, owner)).status, 410);
+  assert.equal((await request(artifactPath, 'GET', undefined, owner)).status, 410);
   assert.equal((await request(`${base}/dry-run`, 'POST', { input }, owner)).status, 409);
   const erased = await ok(`/work/${ids['HELP-41']}`, 'GET', undefined, owner);
   assert.ok(erased.messages.every(message => message.body === '[erased]'));

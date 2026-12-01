@@ -110,5 +110,6 @@ try{
  await snipeitImportChecks({ok,request,login,owner,snapshot});
  await serviceNowImportChecks({ok,request,owner,snapshot,db});
  await lightweightImportChecks({ok,request,login,owner,steward,snapshot,db,h});
+ owner=await login('owner@example.test','fixture owner password');
  await jiraImportChecks({ok,request,owner,employee:strangerAuth,foreign,snapshot,h});
 }finally{await h.close();}

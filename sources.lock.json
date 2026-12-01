@@ -728,7 +728,7 @@
       "executable": false
     },
     "docs/JIRA-MIGRATION.md": {
-      "sha256": "5dc3c3b492801083e0813bd057cfa835939ae935e70bf639424a29faad526169",
+      "sha256": "4bdc561ad6a8b64d899425fbbd5c18fe38a9a0373bda6a268244f18405013ec4",
       "executable": false
     },
     "docs/joining-moving-leaving.md": {
@@ -2132,11 +2132,11 @@
       "executable": false
     },
     "src/features/adoption/jira-import/content.ts": {
-      "sha256": "576b04013aa869559ec0cd4c5eb663ab206fe0147cdf463d9d3a3402c48c0367",
+      "sha256": "f026e5ad5fe44ddb4e69844582937e42f93b65d9e0f383de08fb9389d01d0edb",
       "executable": false
     },
     "src/features/adoption/jira-import/format.ts": {
-      "sha256": "8c060792b2f5a51fbf52d3af38e9c276298727a6028171f4ef383cd1983a760c",
+      "sha256": "858827fb3583b1747af17ef8732dab5bb23840edf91cfc6107ad96cc3dfff4c0",
       "executable": false
     },
     "src/features/adoption/jira-import/history.ts": {
@@ -6148,7 +6148,7 @@
       "executable": false
     },
     "src/ui/jira-import.tsx": {
-      "sha256": "3e2504cc041a36cbcc63b80eee70b04a992cac8d4b48ff7c8b9d66a8905e9bae",
+      "sha256": "bfb145974567b424a88e9b944d5c90e7e9e9bf26d0d9a404a2cc3bf874339daa",
       "executable": false
     },
     "src/ui/knowledge-drafts.tsx": {
@@ -6580,7 +6580,7 @@
       "executable": false
     },
     "tests/adoption/freshservice-import.mjs": {
-      "sha256": "2644bd32228b3a503da7403c8c250eafcc5a941ed3cdec09b5ca3d1c5f2828e7",
+      "sha256": "6a0787e347982274d8d85eb1643891564206fc9ebf9f11ef83600dbf38374d2b",
       "executable": false
     },
     "tests/adoption/freshservice-network-fixture.ts": {
@@ -6596,7 +6596,7 @@
       "executable": false
     },
     "tests/adoption/jira-import-cases.mjs": {
-      "sha256": "f1bb8b47af4a77daa9cc8938c892c9d20a09a4d797f2d6b11f0969c6779a44b3",
+      "sha256": "adb287f8ec36b3b28030b31fd880cb7af684d0106c9cb9890ef5b2611ef13a58",
       "executable": false
     },
     "tests/adoption/knowledge-draft-cases.mjs": {
@@ -7104,7 +7104,7 @@
       "executable": false
     },
     "tests/ui/jira-import-journey.mjs": {
-      "sha256": "a290b889b18de842e7c4967338e5e48fd1c12c20d46a893c78d9761e0c813619",
+      "sha256": "400b414eb895f85dae0ee48e6339b584991343c6eb787bdcb9bbfec4dcb20844",
       "executable": false
     },
     "tests/ui/knowledge-draft-journey.mjs": {

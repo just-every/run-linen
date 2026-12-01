@@ -15,6 +15,7 @@ interface Review {
   records: { sourceId: string; targets: { id: string }[]; omissions: Omission[] }[];
 }
 interface Job { id: string; state: string; checkpoint: number; total: number }
+interface ImportedRecord { sourceId: string; targetId: string; targetKind: string; reversed: boolean }
 
 async function savedFile(file: File) {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -28,6 +29,7 @@ export function JiraImport() {
   const jobs = useRemote<{ jobs: Job[] }>(base);
   const [review, setReview] = useState<{ input: Input; report: Review; operationKey: string }>();
   const [active, setActive] = useState<Job>();
+  const applied = useRemote<{ records: ImportedRecord[] }>(active?.state === 'completed' && !review ? `${base}/${active.id}/history` : null);
   const [busy, setBusy] = useState(false);
   const [fileError, setFileError] = useState<unknown>(null);
   const [accepted, setAccepted] = useState(false);
@@ -90,6 +92,10 @@ export function JiraImport() {
   }
 
   const report = review?.report;
+  const tickets = report
+    ? report.records.flatMap(record => record.targets.map(target => ({ id: target.id, label: report.issueKeys[record.sourceId] })))
+    : applied.data?.records.filter(record => record.targetKind === 'work' && !record.reversed)
+      .map(record => ({ id: record.targetId, label: `Jira issue ${record.sourceId}` })) ?? [];
   return <section className="history" aria-labelledby="jira-import-title">
     <h2 id="jira-import-title">Import Jira Service Management history</h2>
     <form className="inline-form" onSubmit={preview} onChange={clearReview}>
@@ -121,8 +127,9 @@ export function JiraImport() {
       </div>}
     </section>}
     {active && <p role="status">Jira import {active.state} · {active.checkpoint} of {active.total} issues processed</p>}
-    {active?.state === 'completed' && report && <ul aria-label="Imported Jira tickets">
-      {report.records.flatMap(record => record.targets.map(target => <li key={target.id}><a href={`#/work/${target.id}`}>{report.issueKeys[record.sourceId]}</a></li>))}
+    <ErrorNotice error={applied.error} retry={applied.refresh} />
+    {active?.state === 'completed' && tickets.length > 0 && <ul aria-label="Imported Jira tickets">
+      {tickets.map(ticket => <li key={ticket.id}><a href={`#/work/${ticket.id}`}>{ticket.label}</a></li>)}
     </ul>}
     {active && ['queued','applying'].includes(active.state) && <button className="action secondary" disabled={busy} onClick={() => apply(active)}>Resume Jira import</button>}
     <ErrorNotice error={jobs.error} retry={jobs.refresh} />

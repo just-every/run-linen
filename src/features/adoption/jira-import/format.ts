@@ -7,6 +7,7 @@ import { author, jiraId, object, plainText, timestamp, visibility } from './cont
 type Author = NonNullable<ReturnType<typeof author>>;
 type ObjectValue = NonNullable<ReturnType<typeof object>>;
 type Omission = { field?: string; reason: string };
+interface CommentPage { root: ObjectValue; rows: Json[]; hash: string }
 interface Comment {
   id: string;
   author: Author;
@@ -36,10 +37,24 @@ const issueFields = new Set(['summary','description','issuetype','status','repor
 
 function jsmReference(root: ObjectValue) {
   const self = object(root._links)?.self;
+  if (typeof self !== 'string') return;
   // The saved service-desk page identifies its parent. This URL is never fetched.
-  return typeof self === 'string'
-    ? /\/rest\/servicedeskapi\/request\/([A-Z0-9_-]+)\/comment\/?(?:\?[^#]*)?$/.exec(self)?.[1]
-    : undefined;
+  try {
+    const url = new URL(self);
+    if (url.protocol === 'https:') return /^\/rest\/servicedeskapi\/request\/([A-Z0-9_-]+)\/comment\/?$/.exec(url.pathname)?.[1];
+  } catch {
+    return;
+  }
+}
+
+function completeJsmPages(pages: CommentPage[]) {
+  const ordered = [...pages].sort((a, b) => Number(a.root.start) - Number(b.root.start));
+  let offset = 0;
+  return ordered.every(({ root, rows }, i) => {
+    const matches = root.start === offset && root.isLastPage === (i === ordered.length - 1);
+    offset += rows.length;
+    return matches;
+  });
 }
 
 function issueFrom(row: ObjectValue, fields: ObjectValue, id: string, key: string): Issue {
@@ -82,7 +97,7 @@ export function parseJira(input: unknown, destination: string) {
   const byKey = new Map<string, string>();
   const names = new Set<string>();
   const entries: { row: ObjectValue; fields: ObjectValue; issue: Issue; file: ReturnType<typeof readFile>; index: number }[] = [];
-  const pages = new Map<string, { root: ObjectValue; rows: Json[]; hash: string }[]>();
+  const pages = new Map<string, CommentPage[]>();
   const commentIds = new Set<string>();
   let omittedComments = 0;
   let total = 0;
@@ -130,7 +145,8 @@ export function parseJira(input: unknown, destination: string) {
     const comments = jsmPages.length ? jsmPages.flatMap(page => page.rows) : embeddedRows ?? [];
     requireInput(comments.length <= 100, 'Supply at most 100 comments per issue');
     if (jsmPages.length && embeddedRows?.length) issue.omissions.push({ field: 'comment', reason: 'Supplied JSM comment pages take precedence over embedded Jira comments' });
-    if (jsmPages.some(page => page.root.isLastPage !== true) || !jsmPages.length && (!embeddedRows || embedded?.startAt !== undefined && embedded.startAt !== 0 || typeof embedded?.total === 'number' && embedded.total > comments.length)) {
+    const complete = jsmPages.length ? completeJsmPages(jsmPages) : embeddedRows && embedded?.startAt === 0 && embedded.total === comments.length;
+    if (!complete) {
       issue.omissions.push({ field: 'comment', reason: 'Comment history may be incomplete. Only comments from supplied pages can be imported' });
     }
     const embeddedById = new Map<string, ObjectValue>();

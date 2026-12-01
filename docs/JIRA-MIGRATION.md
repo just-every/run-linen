@@ -1,5 +1,3 @@
-# Import Jira Service Management history
-
 In your Linen app, sign in as an owner and open **Existing desk & backups**. Choose **Import Jira Service Management history** to move saved Jira Cloud issues and comments into the current workspace.
 
 1. Save JSON responses from Jira Cloud's issue or issue-search API. For each issue, include its ID, key, and `summary`, `created` and `updated` fields. Include `description`, `reporter`, `issuetype`, `status` and `comment` for the available history.

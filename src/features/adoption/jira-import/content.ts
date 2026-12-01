@@ -11,7 +11,12 @@ export function jiraId(value: Json | undefined) {
 
 export function timestamp(value: Json | undefined) {
   const date = object(value)?.iso8601 ?? value;
-  if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)$/.test(date)) return;
+  if (typeof date !== 'string') return;
+  const parts = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)$/.exec(date);
+  if (!parts) return;
+  const [, year, month, day, hour, minute, second] = parts.map(Number);
+  if (year < 1000 || month < 1 || month > 12 || day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()
+    || hour > 23 || minute > 59 || second > 59) return;
   const instant = Date.parse(date);
   if (Number.isFinite(instant)) return new Date(instant).toISOString();
 }
