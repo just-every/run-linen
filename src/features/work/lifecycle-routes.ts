@@ -13,7 +13,7 @@ import { workReadable, type WorkScope } from "./scope";
 import { delegateManager } from "./delegation";
 import type { Hono } from "hono";
 import type { AppEnv } from "../../platform/types";
-import { jsonBody, requiredString } from "../../platform/http";
+import { ApiError, id, jsonBody, now, requiredString } from "../../platform/http";
 import {
   permit,
   listWork,
@@ -81,6 +81,22 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
           .all()
       ).results,
     });
+  });
+  app.get("/assets/lookup", async (c) => {
+    const ctx = { env: c.env, principal: c.get("principal") };
+    c.header("Cache-Control", "private, no-store");
+    await currentWorkPrincipal(ctx);
+    permit(ctx, ["owner", "operator"]);
+    const tag = requiredString(c.req.query("tag"), "Asset tag", 200);
+    const { results } = await c.env.DB.prepare(
+      "SELECT id FROM work_assets WHERE workspace_id=? AND asset_tag=? LIMIT 2",
+    ).bind(ctx.principal.workspaceId, tag).all<{ id: string }>();
+    if (results.length !== 1)
+      throw new ApiError(404, "not_found", "No unique device matches this asset tag.");
+    const asset = results[0];
+    await c.env.DB.prepare("INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)")
+      .bind(id(), ctx.principal.workspaceId, ctx.principal.userId, "work.asset_tag_lookup", asset.id, "{}", now()).run();
+    return c.json(asset);
   });
   app.get("/assets/:id/history", async (c) => c.json(await assetHistory(
     { env:c.env, principal:c.get("principal") }, c.req.param("id"),

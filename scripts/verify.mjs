@@ -14,6 +14,7 @@ const checks = [
   ["Employee service desk browser", process.execPath, ["tests/ui/run.mjs"], { LINEN_BROWSER_GROUP: 'core' }],
   ["Configuration browser", process.execPath, ["tests/ui/run.mjs"], { LINEN_BROWSER_GROUP: 'configuration' }],
   ["Service operations browser", process.execPath, ["tests/ui/run.mjs"], { LINEN_BROWSER_GROUP: 'operations' }],
+  ["Asset tag browser", process.execPath, ["tests/ui/run.mjs", "tests/ui/asset-custody-journey.mjs"]],
   ["Emitted HTTP", process.execPath, ["tests/runtime.mjs"]],
   ["Configuration and sandbox", process.execPath, ["tests/platform/config-runtime.mjs"]],
   ["Service desk and lifecycle", process.execPath, ["tests/work/runtime.mjs"]],
@@ -120,7 +121,7 @@ function shardChecks(count) {
 }
 const selectedChecks = shard ? shardChecks(shard.count)[shard.number-1] : checks
 if (process.argv.includes('--plan')) {
-  console.log(JSON.stringify(shardChecks(shard?.count ?? 6).map((items,index)=>({shard:index+1,seconds:items.reduce((sum,item)=>sum+measuredSeconds[item[0]],0),journeys:items.map(item=>item[0])})),null,2));
+  console.log(JSON.stringify(shardChecks(shard?.count ?? 6).map((items,index)=>({shard:index+1,seconds:items.reduce((sum,item)=>sum+(measuredSeconds[item[0]] ?? 10),0),journeys:items.map(item=>item[0])})),null,2));
   process.exit(0);
 }
 // Installed rer verify builds once. CI downloads the build produced by its build job.

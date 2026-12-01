@@ -25,7 +25,7 @@ import { brandChecks } from './brand-cases.mjs';
 import { assetFinancialChecks } from './asset-financial-cases.mjs';
 import { timeChecks } from './time-cases.mjs';
 import { problemChecks } from './problem-cases.mjs';
-import { assetCustodyChecks, assetAuditChecks, assetStockChecks, purseStockChecks } from './asset-custody-cases.mjs';
+import { assetCustodyChecks, assetAuditChecks, assetStockChecks, assetTagLookupChecks, purseStockChecks } from './asset-custody-cases.mjs';
 import { assetContractChecks } from './asset-contract-cases.mjs';
 import { classificationChecks, classificationEncryptionKey } from './classification-cases.mjs';
 import { lifecycleEvidenceChecks, joinerDeliveryChecks } from './lifecycle-evidence-cases.mjs';
@@ -293,6 +293,7 @@ try {
     422,
   );
   await assetCustodyChecks(api, person.value.id, await mf.getR2Bucket('ATTACHMENTS'));
+  await assetTagLookupChecks(api, db);
   await assetAuditChecks(api, person.value.id);
   await assetStockChecks(api, person.value.id);
   await db.exec(`INSERT INTO workspaces VALUES('purse-other-company','Purse test workspace','2026-01-01'); INSERT INTO memberships VALUES('purse-other-company','owner','["owner"]',1)`);

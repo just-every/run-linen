@@ -139,6 +139,13 @@ legend {
 .inline-form .notice {
   box-shadow: none;
 }
+.asset-tag-preview {
+  width: 100%;
+  max-width: 32rem;
+  max-height: 40vh;
+  margin-bottom: 12px;
+  background: var(--ink);
+}
 .field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

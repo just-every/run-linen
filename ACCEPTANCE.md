@@ -502,9 +502,10 @@ Core · target · **partial** · Rules D-1, D-2 · Register R-3
 2. On a TestFlight/Play internal build, take a push notification to an approval and approve it.
 3. On the same build, scan a laptop's asset tag to open its record.
 4. With quiet hours 9 pm–7 am set, a requester-reply push at 10 pm arrives at 7 am while an on-shift P1 assignment push arrives immediately.
+5. In the Devices view at 390 px, scan a barcode or QR code to open the custody record for one exact asset tag in the signed-in workspace. Duplicate and foreign tags reveal no record, and manual tag entry works when the camera is unavailable.
 
-**Evidence.** `tests/ui/viewport-evidence.mjs`
-**Gap.** No native iOS/Android apps, push or quiet hours.
+**Evidence.** `tests/ui/viewport-evidence.mjs`, `tests/ui/asset-custody-journey.mjs`, `tests/work/asset-custody-cases.mjs`, `tests/adoption/runtime.mjs`
+**Gap.** At 390 px, simulated camera frames for Code 128 and QR open the matching custody record, including devices added after the list loaded. Tests cover duplicate and foreign tags, manual entry after camera denial, successful lookup audit and lookup after archive restore. Native iOS/Android apps, push and quiet hours remain unbuilt.
 
 #### CHANNEL-006 — Conversational help that acts
 
@@ -1782,7 +1783,7 @@ Core · target · **partial**
 1. Audit the Denver stock room; scan 18 of 20 expected devices; two missing devices open follow-up tasks.
 2. An owner or operator starts an audit for a location; the expected list is snapshotted at that moment as every device whose recorded location matches it (ignoring case and repeated spaces) and whose state is stock, reserved, returned or retired; devices with a person are not expected on the shelf.
 3. One audit per location is open at a time.
-4. Tags are scanned in Linen's web app at phone width: a Bluetooth or keyboard-wedge scanner, or the auditor, enters each asset tag or serial (case-insensitive) into the scan field; Linen does not decode camera images.
+4. Tags are scanned in Linen's web app at phone width: a Bluetooth or keyboard-wedge scanner, or the auditor, enters each asset tag or serial (case-insensitive) into the audit scan field. The audit scan field does not decode camera images.
 5. A repeat scan counts once; a code recorded at another location, or matching no device, is reported beside the reconciliation and never counted as found.
 6. Completing the audit is one atomic step that marks found devices observed and opens one follow-up request per expected device not scanned, assigned to the completing auditor and linked to the device; a completed audit takes no further scans.
 

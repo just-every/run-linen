@@ -62,7 +62,7 @@ export function ContextSpace({
             {section === "access-reviews" ? (<AccessReviewSpace key={selectedId ?? "list"} selectedId={selectedId}/>) : section === "ticket-workflow" ? (<TicketWorkflowSettings />) : section === "sandboxes" ? (<SandboxSpace selectedId={selectedId}/>) : section === "software-licenses" ? (<SoftwareLicenses selectedId={selectedId}/>) : section === "language" ? (<PortalLanguageSettings/>) : section === "preferences" ? (<><Hero title="Your notifications"/><NotificationSettings/><SoftwareLicenseNotices/></>) : section === "billing" ? (<BillingSettings />) : section === "lifecycle" ? (
               <LifecycleSpace selectedId={selectedId} />
             ) : section === "assets" ? (
-              <AssetsSpace selectedId={selectedId} />
+              <AssetsSpace key={selectedId} selectedId={selectedId} />
             ) : section === "search" ? (
               <SearchSpace query={query} parameters={parameters}/>
             ) : section === "knowledge" ? (
