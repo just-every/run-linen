@@ -5,7 +5,6 @@ import { encryptSecret,passwordHash } from './crypto'
 import { platformAdmissionGuard, assertPlatformAdmission } from './privacy'
 import { connectionConfig } from './connection-config'
 import { connectionAdmission } from './connection-admission'
-import { memberOwnerGuard } from './member-authority'
 const roles:Role[]=['owner','operator','employee','approver','hr','auditor','integration','sandbox-admin']
 // Ordinary settings retain replacement semantics. Operational controls survive
 // omission, so an ordinary form cannot clear a restore hold or selected model.
@@ -35,6 +34,13 @@ async function settingsUpdate(c:Context<AppEnv>, value:unknown, revision:unknown
   next[key]=item
  }
  return {next,predicates,bindings}
+}
+// Recheck the actor in the same transaction that grants or changes membership.
+async function memberOwnerGuard(c:Context<AppEnv>) {
+ const p=c.get('principal'),user=await c.env.DB.prepare('SELECT email FROM users WHERE id=?').bind(p.userId).first<{email:string}>()
+ if(!user)throw new ApiError(403,'forbidden','Role does not permit this action')
+ const admission=await platformAdmissionGuard(c.env.DB,p.workspaceId,p.userId,user.email)
+ return {sql:`EXISTS(SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id,json_each(m.roles_json) r WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND r.value='owner' AND u.email=?) AND ${admission.sql}`,bindings:[p.workspaceId,p.userId,user.email,...admission.bindings]}
 }
 export function registerSettingsRoutes(app:Hono<AppEnv>){
  app.get('/members',async c=>{const p=requireRole(c,'owner','operator','hr','auditor');return c.json((await c.env.DB.prepare('SELECT u.id,u.email,u.name,m.roles_json,m.active FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=?').bind(p.workspaceId).all()).results)})

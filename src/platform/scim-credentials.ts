@@ -1,7 +1,7 @@
 import type { Context, Hono } from 'hono'
+import { nativeStore } from './base-auth/store'
 import { hashToken, token } from './crypto'
 import { ApiError, auditStatement, jsonBody, requireRole } from './http'
-import { memberOwnerGuard } from './member-authority'
 import { platformAdmissionGuard } from './privacy'
 import type { AppEnv } from './types'
 
@@ -11,6 +11,14 @@ const currentGrant = `SELECT g.issuer_id,u.email,g.allow_agents FROM platform_sc
   JOIN platform_auth_versions v ON v.user_id=g.issuer_id AND v.version=g.issuer_version
   JOIN users u ON u.id=g.issuer_id
   WHERE g.workspace_id=? AND m.active=1 AND EXISTS(SELECT 1 FROM json_each(m.roles_json) WHERE value='owner')`
+
+async function ownerFence(c: Context<AppEnv>) {
+  const store = nativeStore(c.env)
+  const at = Date.now()
+  const actor = await store.getSession(c.req.raw, { now: at })
+  if (actor?.operator.role !== 'owner') throw new ApiError(403, 'forbidden', 'Current workspace owner required')
+  return store.actorFence(actor, at)
+}
 
 export async function scimAuthority(c: Context<AppEnv>, workspaceId: string) {
   const raw = /^Bearer (linen_scim_[a-f0-9-]{72})$/i.exec(c.req.header('Authorization') ?? '')?.[1]
@@ -50,13 +58,13 @@ export function registerScimCredentialRoutes(app: Hono<AppEnv>) {
     const { allowAgents = false } = await jsonBody(c)
     if (typeof allowAgents !== 'boolean') throw new ApiError(400, 'invalid_field', 'allowAgents must be a boolean')
     const secret = 'linen_scim_' + token()
-    const owner = await memberOwnerGuard(c)
+    const owner = await ownerFence(c)
     const [saved] = await c.env.DB.batch([
       c.env.DB.prepare(`INSERT INTO platform_scim_credentials
         SELECT ?,user_id,version,?,? FROM platform_auth_versions WHERE user_id=? AND ${owner.sql}
         ON CONFLICT(workspace_id) DO UPDATE SET issuer_id=excluded.issuer_id,issuer_version=excluded.issuer_version,
         secret_hash=excluded.secret_hash,allow_agents=excluded.allow_agents`)
-        .bind(workspaceId, await hashToken(secret), Number(allowAgents), userId, ...owner.bindings),
+        .bind(workspaceId, await hashToken(secret), Number(allowAgents), userId, ...owner.args),
       auditStatement(c, 'scim.credential_issued', workspaceId, { allowAgents }, true),
     ])
     if (!saved.meta.changes) throw new ApiError(403, 'forbidden', 'Current workspace owner required')
@@ -64,12 +72,14 @@ export function registerScimCredentialRoutes(app: Hono<AppEnv>) {
   })
   app.delete('/scim-credential', async c => {
     const { workspaceId } = requireRole(c, 'owner')
-    const owner = await memberOwnerGuard(c)
-    await c.env.DB.batch([
+    const owner = await ownerFence(c)
+    const [, , current] = await c.env.DB.batch([
       c.env.DB.prepare('DELETE FROM platform_scim_credentials WHERE workspace_id=? AND ' + owner.sql)
-        .bind(workspaceId, ...owner.bindings),
+        .bind(workspaceId, ...owner.args),
       auditStatement(c, 'scim.credential_revoked', workspaceId, {}, true),
+      c.env.DB.prepare('SELECT 1 WHERE ' + owner.sql).bind(...owner.args),
     ])
+    if (!current.results.length) throw new ApiError(403, 'forbidden', 'Current workspace owner required')
     return c.json({ revoked: true })
   })
 }

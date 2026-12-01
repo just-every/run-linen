@@ -11,6 +11,41 @@ The owner adds people with **Add a workspace member**:
 
 They then sign in at `/app` with that email and password.
 
+## Provision people with SCIM
+
+In **People & permissions**, open **SCIM provisioning** and choose **Create SCIM
+credential**. Enter the displayed base URL and bearer credential in your identity
+provider. Use HTTPS for a hosted installation and store the credential in the
+provider when it is first shown. Replacing or revoking it takes effect immediately.
+If the issuing owner's native authority changes, a current owner can issue a new
+credential from the same panel.
+
+Linen uses the SCIM `userName` email address for native sign-in. The default SCIM
+role is `requester`, which grants Linen's `employee` role. To provision service desk
+agents, select **Allow agent provisioning** and send `roles: [{"value":"agent"}]`
+for those users. Linen maps them to `operator`. Provisioned people can sign in
+through Linen's email-link flow when outbound mail is configured.
+
+The workspace base URL exposes `POST /Users`, `GET /Users`, `GET /Users/{id}`,
+and `PATCH /Users/{id}` with the bearer credential in the Authorization header.
+For creation, send `userName` and optionally `displayName`, `externalId`, `roles`,
+and `active`. Repeating a create with the same email, external ID and role returns
+the existing SCIM record. Manually created accounts stay under native membership
+management. Use list filters of the form `userName eq "person@example.com"`,
+`externalId eq "employee-123"`, or `id eq "<id>"` to find a SCIM record.
+
+To deactivate someone, send this JSON to `PATCH /Users/{id}` with
+`Content-Type: application/scim+json`. Their active Linen sessions lose access
+immediately. Set the value to `true` to reactivate the membership and let them
+sign in again.
+
+```json
+{
+  "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+  "Operations": [{"op": "Replace", "path": "active", "value": false}]
+}
+```
+
 ## Roles
 
 | Role | What it is for |

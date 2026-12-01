@@ -2360,8 +2360,8 @@ Core · target · **partial** · Cites BASE-SIGNIN-001, BASE-SIGNIN-002, BASE-AC
 4. With MFA required for agents, an agent signing in by email is challenged for a second factor.
 5. An SSO assertion without an MFA authentication-method claim is refused for the agent role.
 
-**Evidence.** `src/platform/sso.ts`, `src/platform/base-auth`, `tests/platform/base-auth-runtime.mjs`, `tests/platform/base-auth-runtime.mjs`
-**Gap.** No SAML/OIDC with named IdPs, SCIM or MFA enforcement.
+**Evidence.** `src/platform/sso.ts`, `src/platform/base-auth`, `tests/platform/base-auth-runtime.mjs`. Local SCIM HTTP evidence in `tests/platform/scim-runtime.mjs` covers workspace isolation, approved requester and agent mappings, repeated provisioning, native email-link sign-in and immediate denial of the existing session after deactivation. `tests/ui/scim-journey.mjs` exercises owner credential controls against the built application.
+**Gap.** SAML/OIDC with named IdPs, MFA enforcement and real vendor SCIM acceptance (R-6) remain open.
 
 #### AUDIT-001 — Audit log
 

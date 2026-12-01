@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "348b315e665a2bfc0b462649a0c02341fa8c43372a30a30fe2e42efed723298a",
+      "sha256": "a6254d5fc53bf019183461a9c94d62b6f793b3dcdd8c10b2982456dbaca29ded",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "89567a3f04ce6f0e188e0700a57600bd9fabaab9a40eed2db45c52ce7d970af9",
+      "sha256": "7a1b53e2b46d05400a9487573adeba8b880cdb4cfcfa8655753a56a44620f3a7",
       "executable": false
     },
     "DEMO.md": {
@@ -736,7 +736,7 @@
       "executable": false
     },
     "docs/people.md": {
-      "sha256": "b2a146472ad31dd95f7a7982021ce04cb564fca32073c023b454b490151f7093",
+      "sha256": "4ab1f9dfcef7d56f9c9feb90ac3d87cc25fcc41ce907b8f4037af94fb4c79315",
       "executable": false
     },
     "docs/site.json": {
@@ -5647,10 +5647,6 @@
       "sha256": "e972cd3e6058990a4d138b8204330370a0f12f850831c3a4797eba7f00fcfd29",
       "executable": false
     },
-    "src/platform/member-authority.ts": {
-      "sha256": "41b6612ba25cad51da06f05383fbb2b9e9b4f7ef60a495c0b29f0e4b536dc061",
-      "executable": false
-    },
     "src/platform/okta-origin.ts": {
       "sha256": "4a6ea42483d10822b23652255c4f4b6d5bf3c587564ac2f85563cb7f6d2959ad",
       "executable": false
@@ -5708,7 +5704,7 @@
       "executable": false
     },
     "src/platform/scim-credentials.ts": {
-      "sha256": "679da7084a1c6577a7c8c66141e9a30665d06a3bffb0e44a38431ec753ef4ba7",
+      "sha256": "cea3e70a38de114eafa780af5d4625daf51907138eb8bc09b2475f9e7870d992",
       "executable": false
     },
     "src/platform/scim-users.ts": {
@@ -5720,7 +5716,7 @@
       "executable": false
     },
     "src/platform/settings.ts": {
-      "sha256": "d0a39735c6b53cc53665a5081636c56d296e28b4479fbad9c2357d6d3c218373",
+      "sha256": "c43d9ffcd51de88814d6a09bca7c4633abdd4b0d4f24f79c805b729d465b9835",
       "executable": false
     },
     "src/platform/sso.ts": {
@@ -6840,7 +6836,7 @@
       "executable": false
     },
     "tests/platform/scim-runtime.mjs": {
-      "sha256": "c543c2afd9b23866667a20d59d60ee82b9bae6d1746bd58e1377573f31cf2e89",
+      "sha256": "b67e14860eac0d4635e0e7777201832a5df5bcc56dfde2d005e4d38332cdd63c",
       "executable": false
     },
     "tests/platform/software-license-transfer-cases.mjs": {

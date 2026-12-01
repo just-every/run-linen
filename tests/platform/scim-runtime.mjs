@@ -98,8 +98,35 @@ try {
   assert.deepEqual(status, { path: settings.path, grant: { allowAgents: true } })
   assert.equal((await scim('PATCH', '/' + session.principal.userId, replaceActive(false), agentCredential)).status, 404)
   assert.equal((await scim('PATCH', '/' + record.id, replaceActive('false'), agentCredential)).status, 400)
-  const foreign = settings.path.replace(session.principal.workspaceId, 'another-workspace') + '/Users'
+  const secondOwner = {
+    email: 'second-owner@example.test', name: 'Second owner', roles: ['owner'], password: 'SCIM-test-fixture-password',
+  }
+  const createdOwner = await owner('/api/v1/members', 'POST', secondOwner)
+  assert.equal(createdOwner.status, 201)
+  const { id: secondOwnerId } = await createdOwner.json()
+  // Bootstrap makes one workspace. Stand up a second tenant for the boundary test.
+  await db.batch([
+    db.prepare("INSERT INTO workspaces VALUES('another-workspace','Other tenant','2026-01-01')"),
+    db.prepare("UPDATE memberships SET workspace_id='another-workspace' WHERE user_id=?").bind(secondOwnerId),
+  ])
+  const secondLogin = await request('/api/v1/login', { method: 'POST', body: secondOwner })
+  assert.equal(secondLogin.status, 200)
+  const secondCookie = cookieOf(secondLogin)
+  const secondSession = await (await request('/api/v1/session', { cookie: secondCookie })).json()
+  const secondGrant = await request(management, {
+    method: 'POST', body: {}, cookie: secondCookie, headers: { 'X-Linen-CSRF': secondSession.csrfToken },
+  })
+  assert.equal(secondGrant.status, 201)
+  const secondCredential = (await secondGrant.json()).secret
+  const foreign = settings.path.replace(session.principal.workspaceId, secondSession.principal.workspaceId) + '/Users'
+  const foreignHeaders = { ...contentType, Authorization: 'Bearer ' + secondCredential }
   assert.equal((await request(foreign, { headers: { Authorization: 'Bearer ' + agentCredential } })).status, 401)
+  assert.deepEqual((await (await request(foreign, { headers: foreignHeaders })).json()).Resources, [])
+  assert.equal((await request(foreign + '/' + record.id, {
+    method: 'PATCH', headers: foreignHeaders, body: replaceActive(false),
+  })).status, 404)
+  assert.equal((await scim('GET', '', undefined, secondCredential)).status, 401)
+  assert.equal((await request('/api/v1/work', { cookie: userCookie })).status, 200)
   assert.equal((await request('/api/v1/work', { headers: { Authorization: 'Bearer ' + agentCredential } })).status, 401)
   const disabled = await scim('PATCH', '/' + record.id, replaceActive(false), agentCredential)
   assert.equal(disabled.status, 200)
@@ -116,6 +143,9 @@ try {
   assert.deepEqual(audits.results.map(row => row.action), ['scim.user_deactivated', 'scim.user_provisioned', 'scim.user_reactivated'])
   assert.equal((await owner(management, 'DELETE')).status, 200)
   assert.equal((await scim('GET', '', undefined, agentCredential)).status, 401)
+  await db.prepare("UPDATE memberships SET active=0 WHERE workspace_id='another-workspace' AND user_id=?")
+    .bind(secondOwnerId).run()
+  assert.equal((await request(foreign, { headers: foreignHeaders })).status, 401, 'An inactive issuer loses SCIM authority')
   console.log('PASS SSO-001 SCIM role mapping, idempotent provision and native session revocation')
 } finally {
   await close()
