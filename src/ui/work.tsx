@@ -11,6 +11,7 @@ import { useSession } from "./state";
 import type { RecordValue } from "./api";
 import { Icon } from "./icons";
 import { Composer } from "./work-composer";
+import { usePortalBrand } from "./brand";
 import { useQueue } from "./queue";
 import { Queue } from "./work-queue";
 import { RequestDetail } from "./work-detail";
@@ -74,6 +75,7 @@ function today() {
 export function WorkSpace({ selectedId }: { selectedId?: string }) {
   const queue = useQueue(),
     { session } = useSession();
+  const brand = usePortalBrand().data?.brand;
   // Arriving at the app itself (no address within it) on a screen wide enough for both columns, the
   // workbench opens the newest request with an exception, as the queue's first row needing attention.
   useEffect(() => {
@@ -107,8 +109,8 @@ export function WorkSpace({ selectedId }: { selectedId?: string }) {
         ) : (
           <>
             <section className="new-request" aria-label="A new request">
-              <span className="eyebrow">{session.workspace.name}</span>
-              <Composer onSent={queue.refresh} />
+              <span className="eyebrow">{brand?.portalName ?? session.workspace.name}</span>
+              <Composer onSent={queue.refresh} brand={brand} />
               <p className="meta-sub">{managerDisclosure}</p>
             </section>
             <Bundles onRequested={queue.refresh} />

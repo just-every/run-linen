@@ -45,13 +45,26 @@ npm's pinned Node. These package-manager commands are for source contributors.
 linen_tools="$HOME/.cache/linen-source-tools"
 npm install --prefix "$linen_tools" --no-save pnpm@10.12.4
 export PATH="$linen_tools/node_modules/.bin:$PATH"
-npm exec --yes --package=node@22.20.0 --   npx -y @runeditrun/rer@0.2.134 setup --non-interactive --owner-email owner@linen.example.test
-npm exec --yes --package=node@22.20.0 --   node node_modules/@runeditrun/rer/bin/rer.mjs dev
+npm exec --yes --package=node@22.20.0 --package=@runeditrun/rer@0.2.134 -- \
+  rer setup --non-interactive --owner-email owner@linen.example.test
+npm exec --yes --package=node@22.20.0 -- \
+  node node_modules/@runeditrun/rer/bin/rer.mjs dev --foreground
 ```
 
 With the exact Node and pnpm already on PATH and RER installed, the last two
 commands are simply `rer setup --non-interactive --owner-email owner@linen.example.test`
-and `rer dev`. Use your own owner email for a workspace you intend to keep.
+and `rer dev --foreground`. Use your own owner email for a workspace you intend to keep.
 The development mail setting suppresses outbound email. Keep the generated
 local settings private and use the ready address reported by RER for this
 checkout. Leave the dev command running while you open the Lobby or use the app.
+
+For headless owner entry, RER prepares Chromium on the first run. Allow time
+for that download and for the first render. If setup reports that the app is
+running and then fails opening it, run `rer dev --foreground` with the same
+checkout and owner settings. Wait for `RER_READY`. `RER_OPEN` is a private
+owner-entry URL. Use it privately, and confirm the owner on **Finish setup**
+if the app presents that page. Browser tests use the checkout's Playwright
+version. After setup, developers can install its Chromium with
+`pnpm exec playwright install chromium`.
+
+With an owner session, continue with [Adapt Linen to a business](docs/adapt-linen.md).

@@ -39,6 +39,7 @@ const checks = [
   ["Billing browser", process.execPath, ["tests/ui/run.mjs", "tests/ui/billing-browser.mjs"]],
   ['software provider browser', process.execPath, ['tests/ui/software-license-run.mjs']],
   ['software license browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/software-license-browser.mjs']],
+  ['Business adaptation browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/northwind-freight.mjs']],
   ['report builder and exports browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
 ]
@@ -89,6 +90,7 @@ const measuredSeconds = {
   "Incumbent import": 83,
   "Archive restore and erasure": 130,
   "Billing browser": 36,
+  "Business adaptation browser": 30,
   "report builder and exports browser": 41,
   "Configuration browser": 200,
   "Service operations browser": 160

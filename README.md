@@ -64,6 +64,13 @@ site's `/docs`, beside its homepage and the Run page (`src/site/`, declared in
 
 ## Operate and extend
 
+### Adapt Linen to your business
+
+Set the portal's name, colours and request wording, capture a terminal or site
+on requests, and choose where the desk routes new work. See the
+[adaptation guide](docs/adapt-linen.md) and the
+[Northwind Freight example](examples/northwind-freight/README.md).
+
 ### Deploy a fresh installation
 
 Follow the [Linen deployment guide](docs/deploy.md) to plan and set up a Cloudflare

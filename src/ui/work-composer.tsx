@@ -10,16 +10,19 @@ import { KnowledgeSuggestions, type OfferedArticles } from "./knowledge-suggesti
 import { useTriage } from "./work-triage";
 import { TemplatePicker, type TicketDraft } from "./work-templates";
 import type { Department } from './departments';
+import type { Brand } from '../features/work/brand';
 export function Composer({
   workId,
   onSent,
   privateReply,
   attachmentAccess,
+  brand,
 }: {
   workId?: string;
   privateReply?: boolean;
   attachmentAccess?:{public:boolean;private:boolean};
   onSent: () => void;
+  brand?: Brand | null;
 }) {
   const [noticeOffer, setNoticeOffer] = useState<{body:string;items:{id:string;message:string}[]} | null>(null);
   const [body, setBody] = useState(""),
@@ -55,6 +58,8 @@ export function Composer({
   const [savedDraftKey, setSavedDraftKey] = useState<string | null>(null);
   const [departmentId,setDepartmentId]=useState(''),departments=useRemote<{items:Department[]}>(!workId?'/departments':null);
   const [draftError, setDraftError] = useState(false);
+  const [portalLocation, setPortalLocation] = useState("");
+  const intakeLocation = brand?.intakeLocation;
   useEffect(() => {
     let active = true;
     setSavedDraftKey(null);
@@ -64,6 +69,7 @@ export function Composer({
     setFile(null);
     setAttachmentName("");
     setDepartmentId('');
+    setPortalLocation("");
     draftKey(session, workId).then(storageKey => {
       if (!active) return;
       try {
@@ -72,13 +78,14 @@ export function Composer({
         setVisibility(draft.visibility);
         setAttachmentName(draft.attachmentName ?? "");
         setDepartmentId(draft.departmentId??'');
+        setPortalLocation(draft.portalLocation ?? "");
         key.current = draft.messageId ?? crypto.randomUUID();
       } catch { setDraftError(true); }
       setSavedDraftKey(storageKey);
     }).catch(() => { if (active) setDraftError(true); });
     return () => { active = false; };
   }, [session.csrfToken, session.principal.userId, session.principal.workspaceId, privateAllowed, workId]);
-  function updateDraft(nextBody: string, nextVisibility: string, nextAttachmentName = attachmentName,nextDepartmentId=departmentId) {
+  function updateDraft(nextBody: string, nextVisibility: string, nextAttachmentName = attachmentName,nextDepartmentId=departmentId, nextLocation=portalLocation) {
     if (nextBody !== offer?.body) setOffer(null);
     if (nextBody !== noticeOffer?.body) setNoticeOffer(null);
     setSolvedTitle("");
@@ -86,7 +93,7 @@ export function Composer({
     setVisibility(nextVisibility);
     setAttachmentName(nextAttachmentName);
     if (savedDraftKey) {
-      try { writeDraft(sessionStorage, savedDraftKey, { body: nextBody, visibility: nextVisibility, messageId: key.current, attachmentName: nextAttachmentName,departmentId:nextDepartmentId }); }
+      try { writeDraft(sessionStorage, savedDraftKey, { body: nextBody, visibility: nextVisibility, messageId: key.current, attachmentName: nextAttachmentName,departmentId:nextDepartmentId, portalLocation: nextLocation }); }
       catch { setDraftError(true); }
     }
   }
@@ -130,6 +137,7 @@ export function Composer({
             body,
             deduplicationKey: key.current,
             ...(departmentId?{departmentId}:{}),
+            ...(portalLocation ? { portalLocation } : {}),
             ...(template ? { kind: template.kind, context: template.context } : {}),
             ...(pendingId ? { pendingPersonId: pendingId, catalogIds } : forId ? { beneficiaryId: forId } : {}),
             ...(suggestionId ? { suggestionId } : {}),
@@ -169,8 +177,9 @@ export function Composer({
         setUploading(false);
       }
     }
-    updateDraft("", visibility, "",'');
+    updateDraft("", visibility, "",'', "");
     setDepartmentId('');
+    setPortalLocation("");
     setTemplate(null);
     setOffer(null);
     setForId("");
@@ -192,7 +201,7 @@ export function Composer({
           ? "A private note for the service team"
           : workId
             ? "Keep the conversation going"
-            : "What would make work easier?"}
+            : brand?.requestPrompt ?? "What would make work easier?"}
       </label>
       <textarea
         id="conversation-message"
@@ -209,6 +218,18 @@ export function Composer({
         required
         maxLength={50000}
       />
+      {!workId && (intakeLocation || portalLocation) && <label>
+        {intakeLocation?.label ?? "Location"} (optional)
+        <select value={portalLocation} onChange={event => {
+          setPortalLocation(event.target.value);
+          updateDraft(body, visibility, attachmentName, departmentId, event.target.value);
+        }}>
+          <option value="">Not specified</option>
+          {portalLocation && !intakeLocation?.options.includes(portalLocation) &&
+            <option value={portalLocation} disabled>{portalLocation} (unavailable)</option>}
+          {intakeLocation?.options.map(option => <option key={option}>{option}</option>)}
+        </select>
+      </label>}
       {!workId&&Boolean(departments.data?.items.length||departmentId)&&<label>Service workspace (optional)<select aria-label="Service workspace (optional)" value={departmentId} onChange={e=>{setDepartmentId(e.target.value);updateDraft(body,visibility,attachmentName,e.target.value);}}><option value="">Let the shared service desk route this</option>{departmentId&&!departments.data?.items.some(d=>d.id===departmentId&&d.active)&&<option value={departmentId} disabled>Previously selected workspace is unavailable</option>}{departments.data?.items.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
       <ErrorNotice error={departments.error} retry={departments.refresh}/>
       <div className="composer-tools">
@@ -311,7 +332,8 @@ export function Composer({
           sending={mutation.pending || uploading}
           onSendAnyway={() => send(offer.value!.id)}
           onSolved={(title) => {
-            updateDraft("", visibility, "");
+            updateDraft("", visibility, "", departmentId, "");
+            setPortalLocation("");
             setOffer(null);
             if (fileInput.current) fileInput.current.value = "";
             setFile(null);

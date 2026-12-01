@@ -3,10 +3,14 @@ import { useMutation, useRemote, useSession } from "./state";
 import { Mark } from "./Mark";
 import { ErrorNotice, Notice } from "./primitives";
 
-export interface Brand { portalName: string; primaryColor: string; accentColor: string; logoUrl: string | null; revision: number }
+import type { Brand } from "../features/work/brand";
+
+export function usePortalBrand() {
+  return useRemote<{ brand: Brand | null }>("/branding");
+}
 /** The buyer's portal name, logo and two colors, applied across the signed-in portal; Linen's own look is unchanged until an owner sets one. */
 export function useBrand() {
-  const remote = useRemote<{ brand: Brand | null }>("/branding"), brand = remote.data?.brand ?? null;
+  const remote = usePortalBrand(), brand = remote.data?.brand ?? null;
   useEffect(() => {
     const root = document.documentElement.style, shade = (hex: string) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.9).toString(16).padStart(2, "0")).join("")}`;
     if (!brand) return;
@@ -20,7 +24,7 @@ export function BrandMark({ brand }: { brand: Brand | null }) {
 }
 /** Owner settings for the portal's branding. */
 export function BrandSettings({ onSaved }: { onSaved: () => void }) {
-  const { session } = useSession(), remote = useRemote<{ brand: Brand | null }>("/branding"), mutation = useMutation(), [saved, setSaved] = useState(false);
+  const { session } = useSession(), remote = usePortalBrand(), mutation = useMutation(), [saved, setSaved] = useState(false);
   if (!session.principal.roles.includes("owner")) return null;
   const brand = remote.data?.brand;
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -28,7 +32,13 @@ export function BrandSettings({ onSaved }: { onSaved: () => void }) {
     const form = new FormData(event.currentTarget), file = form.get("logo") as File | null;
     let logo: { type: string; base64: string } | undefined;
     if (file && file.size) logo = { type: file.type, base64: btoa(String.fromCharCode(...new Uint8Array(await file.arrayBuffer()))) };
-    const result = await mutation.mutate("/branding", { portalName: form.get("portalName"), primaryColor: form.get("primaryColor"), accentColor: form.get("accentColor"), revision: brand?.revision ?? 0, removeLogo: form.get("removeLogo") === "on", ...(logo ? { logo } : {}) });
+    const label = String(form.get("locationLabel") ?? "").trim();
+    const options = String(form.get("locationOptions") ?? "").split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    const result = await mutation.mutate("/branding", {
+      portalName: form.get("portalName"), primaryColor: form.get("primaryColor"), accentColor: form.get("accentColor"),
+      requestPrompt: form.get("requestPrompt"), intakeLocation: label || options.length ? { label, options } : null,
+      revision: brand?.revision ?? 0, removeLogo: form.get("removeLogo") === "on", ...(logo ? { logo } : {}),
+    });
     if (result) { setSaved(true); remote.refresh(); onSaved(); }
   }
   return (
@@ -38,6 +48,9 @@ export function BrandSettings({ onSaved }: { onSaved: () => void }) {
         <label>Portal name<input name="portalName" required maxLength={60} defaultValue={brand?.portalName ?? ""} /></label>
         <label>Primary color<input name="primaryColor" type="color" defaultValue={brand?.primaryColor ?? "#f5a623"} /></label>
         <label>Accent color<input name="accentColor" type="color" defaultValue={brand?.accentColor ?? "#3d5f8c"} /></label>
+        <label>New request prompt<input name="requestPrompt" maxLength={160} defaultValue={brand?.requestPrompt ?? ""} /></label>
+        <label>Location field label<input name="locationLabel" maxLength={60} defaultValue={brand?.intakeLocation?.label ?? ""} /></label>
+        <label>Location choices (one per line)<textarea name="locationOptions" rows={4} defaultValue={brand?.intakeLocation?.options.join("\n") ?? ""} /></label>
         <label>Logo<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
         {brand?.logoUrl && <label className="checkbox-field"><input name="removeLogo" type="checkbox" /> <span>Remove the current logo</span></label>}
         <Notice>Shown to every employee in the portal and in notification mail. PNG, JPEG or WebP up to 150 KB; colors must stay readable. A custom domain such as help.example.com is not available yet.</Notice>

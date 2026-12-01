@@ -1,3 +1,4 @@
+import { readIntakeLocation } from './brand';
 import { scopedTicketPermission } from './department-role-authority';
 import { notifyWorkEvent } from './notification-port';
 import {obligationHistory,ticketHistory} from './work-history';
@@ -169,6 +170,7 @@ export async function createWork(
     departmentId?: string | null;
     sensitivity?: string;
     context?: unknown;
+    portalLocation?: unknown;
   },
   internal?: { admittedLifecycleBeneficiary?: string; statements: (workId: string) => D1PreparedStatement[] },
 ) {
@@ -180,7 +182,14 @@ export async function createWork(
     throw new ApiError(422,'pending_person_required','Use pendingPersonId and selected services for a pending person');
   const pending=await preparePendingRequest(ctx,input);
   const beneficiaryId=pending?.person.id || input.beneficiaryId || p.userId;
-  const context=pending?{...(input.context && typeof input.context==='object' && !Array.isArray(input.context)?input.context:{}),requestedFor:pending.person.name,team:pending.person.team,neededBy:pending.person.start_date}:input.context || {};
+  const selectedLocation = input.portalLocation;
+  if (selectedLocation !== undefined && (typeof selectedLocation !== 'string' || !selectedLocation || selectedLocation.length > 80))
+    throw new ApiError(422, 'intake_location', 'Choose a location from the current request form');
+  const submittedContext = selectedLocation === undefined ? input.context : {
+    ...(input.context && typeof input.context === 'object' && !Array.isArray(input.context) ? input.context : {}),
+    location: selectedLocation,
+  };
+  const context=pending?{...(submittedContext && typeof submittedContext==='object' && !Array.isArray(submittedContext)?submittedContext:{}),requestedFor:pending.person.name,team:pending.person.team,neededBy:pending.person.start_date}:submittedContext || {};
   if (
     await ctx.env.DB.prepare(
       "SELECT 1 FROM work_erasure WHERE workspace_id=? AND person_id IN (?,?)",
@@ -220,8 +229,15 @@ export async function createWork(
     workspaceId: p.workspaceId, requesterId: p.userId,
     beneficiaryId, ...(departmentId?{departmentId}:{}), ...(pending?{pendingPersonId:input.pendingPersonId,catalogIds:input.catalogIds}:{}), kind: input.kind || "request",
     title: input.title, body: input.body, sensitivity: input.sensitivity || "normal",
-    context:pending?input.context||{}:context,
+    context:pending?submittedContext||{}:context,
   })));
+  if (typeof selectedLocation === 'string' && !(await readIntakeLocation(ctx))?.options.includes(selectedLocation)) {
+    // An exact retry still returns the created ticket after the owner retires a choice.
+    const prior = await ctx.env.DB.prepare('SELECT id FROM work_records WHERE workspace_id=? AND requester_id=? AND dedup_key=? AND request_hash=?')
+      .bind(p.workspaceId, p.userId, input.deduplicationKey, requestHash).first<{ id: string }>();
+    if (prior) return getWork(ctx, prior.id);
+    throw new ApiError(422, 'intake_location', 'This location is unavailable. Refresh and choose a current location');
+  }
   const workId = id(),
     t = now();
   const guard = id();

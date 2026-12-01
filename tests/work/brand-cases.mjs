@@ -18,9 +18,31 @@ export async function brandChecks(api, db) {
   assert.equal(saved.logoUrl, `https://help.example.test/api/v1/branding/a/logo?v=${start + 1}`);
   ok(await api('/branding', { ...good, portalName: 'Stale' }), 409);
   assert.equal(ok(await api('/branding', undefined, eve)).brand.portalName, 'Acme Help', 'every employee sees the branding');
-  const updated = ok(await api('/branding', { ...good, portalName: 'Acme IT', revision: start + 1 })); assert.equal(updated.logoUrl !== null, true, 'a save without a logo keeps the stored one');
-  assert.equal(ok(await api('/branding', { ...good, portalName: 'Acme IT', revision: start + 2, removeLogo: true })).logoUrl, null);
-  ok(await api('/branding', { ...good, revision: start + 3, logo: logoPng() }));
+  assert.equal(saved.requestPrompt, null, 'existing branding clients leave the standard prompt available');
+  assert.equal(saved.intakeLocation, null, 'location intake is opt-in');
+  ok(await api('/branding', { ...good, revision: start + 1, requestPrompt: '<strong>Help</strong>' }), 422);
+  ok(await api('/branding', { ...good, revision: start + 1, intakeLocation: { label: 'Site', options: ['Central', 'central'] } }), 422);
+  const updated = ok(await api('/branding', { ...good, portalName: 'Acme IT', revision: start + 1, requestPrompt: 'What needs attention?', intakeLocation: { label: 'Site', options: ['Central depot', 'Depot Annex'] } })); assert.equal(updated.logoUrl !== null, true, 'a save without a logo keeps the stored one');
+  const input = { title: 'Scanner fails to charge', body: 'The device stops charging mid-shift.', deduplicationKey: 'brand-site-1', portalLocation: 'Central depot' };
+  ok(await api('/work', { ...input, portalLocation: 'Unlisted site' }, eve), 422);
+  const created = ok(await api('/work', input, eve), 201);
+  assert.equal(JSON.parse(created.context_json).location, 'Central depot');
+  ok(await api('/work', { ...input, portalLocation: 'Depot Annex' }, eve), 409);
+  assert.equal(ok(await api('/work', input, eve), 201).id, created.id);
+  const restricted = ok(await api('/work', { ...input, deduplicationKey: 'brand-site-2', sensitivity: 'hr' }), 201);
+  const search = '/search?type=ticket&q=Central%20depot';
+  assert.deepEqual(new Set(ok(await api(search)).items.map(item => item.id)), new Set([created.id, restricted.id]));
+  assert.equal(ok(await api('/work', undefined, other)).items.some(item => item.id === created.id), false);
+  ok(await api(search, undefined, other), 403);
+
+  const withoutLogo = ok(await api('/branding', { ...good, portalName: 'Acme IT', revision: start + 2, removeLogo: true }));
+  assert.equal(withoutLogo.logoUrl, null);
+  assert.equal(withoutLogo.requestPrompt, 'What needs attention?', 'older branding clients keep the current prompt');
+  assert.deepEqual(withoutLogo.intakeLocation.options, ['Central depot', 'Depot Annex']);
+  ok(await api('/branding', { ...good, revision: start + 3, logo: logoPng(), requestPrompt: null, intakeLocation: null }));
+  assert.equal(ok(await api('/work', input, eve), 201).id, created.id, 'retiring a location preserves exact intake retries');
+  ok(await api('/work', { ...input, deduplicationKey: 'brand-site-3' }, eve), 422);
+  assert.equal(ok(await api(search)).total, 0, 'disabling intake location restores the standard search fields');
   // An employee sees their own devices through the reviewed account link, and nobody else's.
   const person = ok(await api('/people', { source: 'synthetic-linen-hris', sourceId: 'eve', name: 'Eve Marsh', effectiveAt: '2026-01-01T00:00:00Z', observedAt: new Date().toISOString() }), 201);
   assert.deepEqual(ok(await api('/my/devices', undefined, eve)).items, [], 'no reviewed link, no devices');

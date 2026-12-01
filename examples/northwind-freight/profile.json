@@ -1,0 +1,18 @@
+{
+  "branding": {
+    "portalName": "Northwind Freight Support",
+    "primaryColor": "#ffc857",
+    "accentColor": "#174b63",
+    "requestPrompt": "What is getting in the way of your run?",
+    "intakeLocation": {
+      "label": "Terminal",
+      "options": ["Toledo terminal", "Findlay terminal", "Lima terminal", "On the road"]
+    }
+  },
+  "group": { "name": "Dispatch Systems" },
+  "routingRule": { "name": "Default dispatch triage", "position": 100 },
+  "report": {
+    "name": "Northwind requests by terminal",
+    "definition": { "source": "tickets", "columns": ["id", "title", "location", "state"] }
+  }
+}
