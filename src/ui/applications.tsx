@@ -20,7 +20,7 @@ export function Applications() {
   const apps=useRemote<{items:RecordValue[]}>('/applications'),members=useRemote<{id:string;name:string;active:number}[]>('/members'),{session}=useSession();
   const owner=session.principal.roles.includes('owner');
   const departments=useDepartments();
-  const catalog=useRemote<{items:{id:string;name:string;revision:number;departmentId?:string|null;form:CatalogForm;approvals?:StageDef[];requires_manager?:number;managerApproval?:StageDef|null;tasks?:CatalogTask[];audience?:{department:string[];location:string[];employmentType:string[]}}[]}>(owner?'/catalog':null);
+  const catalog=useRemote<{items:{id:string;name:string;nameEsUS?:string|null;revision:number;departmentId?:string|null;form:CatalogForm;approvals?:StageDef[];requires_manager?:number;managerApproval?:StageDef|null;tasks?:CatalogTask[];audience?:{department:string[];location:string[];employmentType:string[]}}[]}>(owner?'/catalog':null);
   return <section role="region" aria-label="Application registry" className="history">
     <h2>Application registry</h2><p>Record who owns each application, its entitlements and the quoted cost per seat.</p>
     <ErrorNotice error={apps.error??members.error} retry={apps.refresh}/>

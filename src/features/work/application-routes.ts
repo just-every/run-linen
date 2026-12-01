@@ -20,7 +20,7 @@ export function registerApplicationRoutes(app: Hono<AppEnv>) {
 }
 export async function catalogItems(ctx: {env: AppEnv['Bindings'];principal: AppEnv['Variables']['principal']}) {
   await currentWorkPrincipal(ctx);
-  const items=(await ctx.env.DB.prepare('SELECT c.id,c.name,c.kind,c.target,c.owner_id,c.capacity,c.revision,c.form_json,c.audience_json,c.application_id,c.entitlement_id,c.tasks_json,c.approvals_json,c.manager_approval_json,c.requires_manager,c.department_id,d.name department_name FROM work_catalog c LEFT JOIN work_departments d ON d.workspace_id=c.workspace_id AND d.id=c.department_id WHERE c.workspace_id=?').bind(ctx.principal.workspaceId).all<any>()).results;
+  const items=(await ctx.env.DB.prepare('SELECT c.id,c.name,c.name_es_us AS nameEsUS,c.kind,c.target,c.owner_id,c.capacity,c.revision,c.form_json,c.audience_json,c.application_id,c.entitlement_id,c.tasks_json,c.approvals_json,c.manager_approval_json,c.requires_manager,c.department_id,d.name department_name FROM work_catalog c LEFT JOIN work_departments d ON d.workspace_id=c.workspace_id AND d.id=c.department_id WHERE c.workspace_id=?').bind(ctx.principal.workspaceId).all<any>()).results;
   const visible=[];
   for(const item of items) {
     if(!await activeCatalogDepartment(ctx,item))continue;

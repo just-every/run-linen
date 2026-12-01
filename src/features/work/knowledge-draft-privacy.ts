@@ -24,7 +24,7 @@ export async function eraseKnowledgeDraftPerson(ctx:WorkContext,subject:string,t
     const statements=[ctx.env.DB.prepare("UPDATE work_knowledge_drafts SET state='erased',group_json='{}',sources_json='[]',title='[erased]',body='[erased]',citations_json='[]',creator_id='[erased]',generated_by=NULL,reviewer_id=NULL,rejection_reason=NULL,revision=revision+1,updated_at=? WHERE workspace_id=? AND id=?")
       .bind(now(),ctx.principal.workspaceId,row.id)];
     if(row.article_id)statements.push(
-      ctx.env.DB.prepare("UPDATE work_knowledge SET title='[erased]',body='[erased]',reviewer_id=NULL,reviewed_at=NULL,revision=revision+1,updated_at=? WHERE workspace_id=? AND id=?").bind(now(),ctx.principal.workspaceId,row.article_id),
+      ctx.env.DB.prepare("UPDATE work_knowledge SET title='[erased]',body='[erased]',title_es_us=NULL,body_es_us=NULL,reviewer_id=NULL,reviewed_at=NULL,revision=revision+1,updated_at=? WHERE workspace_id=? AND id=?").bind(now(),ctx.principal.workspaceId,row.article_id),
       ctx.env.DB.prepare("UPDATE work_article_versions SET content_json=? WHERE workspace_id=? AND article_id=?")
         .bind(JSON.stringify({title:'[erased]',body:'[erased]',review:false}),ctx.principal.workspaceId,row.article_id),
     );

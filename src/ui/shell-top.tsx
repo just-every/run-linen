@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { text, type RecordValue } from "./api";
-import { useRemote, useSession } from "./state";
+import { usePortalLocale, useRemote, useSession } from "./state";
 import { Icon } from "./icons";
 import { BrandMark, useBrand } from "./brand";
 import { roleList } from "./labels";
@@ -40,7 +40,7 @@ function ConnectionDots() {
 
 export function TopBar({ onSignOut, query }: { onSignOut: () => void; query: string }) {
   const { session } = useSession(),
-    { brand } = useBrand(),
+    { brand } = useBrand(), locale = usePortalLocale(), spanish = locale === "es-US",
     [profile, setProfile] = useState(false),
     searchAgent = session.principal.roles.some(r => ["owner", "operator", "hr"].includes(r)) || Boolean(session.principal.departmentRoles?.length),
     operator = session.principal.roles.some((r) => ["owner", "operator", "hr", "auditor"].includes(r));
@@ -60,11 +60,11 @@ export function TopBar({ onSignOut, query }: { onSignOut: () => void; query: str
         }}
       >
         <Icon name="search" size={20} />
-        <input key={query} name="q" type="search" defaultValue={query} aria-label={searchAgent ? "Search workspace" : "Search knowledge"} placeholder={searchAgent ? "Search your workspace…" : "Search reviewed knowledge…"} />
+        <input key={query} name="q" type="search" defaultValue={query} aria-label={searchAgent ? "Search workspace" : spanish ? "Buscar en la base de conocimientos" : "Search knowledge"} placeholder={searchAgent ? "Search your workspace…" : spanish ? "Buscar artículos revisados…" : "Search reviewed knowledge…"} />
       </form>
       {operator && <ConnectionDots />}
       <div className="account">
-        <button className="profile" aria-label="Your workspace and account" data-tip="Your account" aria-expanded={profile} onClick={() => setProfile(!profile)}>
+        <button className="profile" aria-label={spanish ? "Tu espacio de trabajo y tu cuenta" : "Your workspace and account"} data-tip={spanish ? "Tu cuenta" : "Your account"} aria-expanded={profile} onClick={() => setProfile(!profile)}>
           <span className="avatar">{initials(session.user.name)}</span>
           <span className="who">
             <strong>{session.user.name}</strong>
@@ -83,6 +83,7 @@ export function TopBar({ onSignOut, query }: { onSignOut: () => void; query: str
                 <a href="#/operations" onClick={() => setProfile(false)}>Operations & recovery</a>
               </>
             )}
+            <a href="#/language" lang={locale} onClick={() => setProfile(false)}>{spanish ? "Idioma del portal" : "Portal language"}</a>
             <a href="#/preferences" onClick={() => setProfile(false)}>Notification preferences</a>
             <button className="text-button" onClick={onSignOut}>Sign out</button>
           </div>

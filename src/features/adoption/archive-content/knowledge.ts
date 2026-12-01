@@ -42,8 +42,8 @@ export async function projectKnowledge(table: string, row: Row, subjects: Conten
         return row;
     }
     if (table === 'work_knowledge' && await articleAffected(row.id, subjects))
-        return columns(row, { title: '[erased]', body: '[erased]' });
+        return columns(row, { title: '[erased]', body: '[erased]', title_es_us: null, body_es_us: null });
     if (table === 'work_article_versions' && await articleAffected(row.article_id, subjects))
-        return contentJson(row, 'content_json', [['title'], ['body']]);
+        return contentJson(row, 'content_json', [['title'], ['body'], ['titleEsUS'], ['bodyEsUS']]);
     return row;
 }

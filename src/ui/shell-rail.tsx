@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { recordedEvent, request } from "./api";
 import { Icon } from "./icons";
-import { useSession } from "./state";
+import { usePortalLocale, useSession } from "./state";
 import { isOpen, useQueue } from "./queue";
 import type { DomainRecord } from "./decisions";
 import type { FulfilmentDecision } from "./fulfilment-decisions";
@@ -23,7 +23,7 @@ const operatorRoles = ["owner", "operator", "hr", "auditor"];
 
 /** The slim labelled rail of the app pick: every screen Linen has, by the name its rail uses. */
 export function RailNav({ section }: { section: string }) {
-  const { session } = useSession(),
+  const { session } = useSession(), spanish = usePortalLocale() === "es-US",
     operator = session.principal.roles.some((r) => operatorRoles.includes(r)),
     queue = useQueue(),
     [waiting, setWaiting] = useState<number>(),
@@ -49,15 +49,15 @@ export function RailNav({ section }: { section: string }) {
     return () => controller.abort();
   }, [section, queue.data, recorded]);
   const items: [string, string, string, number | undefined, boolean][] = [
-    ["work", "Requests", "inbox", open, true],
-    ["decisions", "Decisions", "approve", waiting, true],
+    ["work", spanish ? "Solicitudes" : "Requests", "inbox", open, true],
+    ["decisions", spanish ? "Decisiones" : "Decisions", "approve", waiting, true],
     ["lifecycle", "People", "user", undefined, operator],
     ["assets", "Devices", "laptop", undefined, operator],
     ["walkup", "Walk-up desk", "user", undefined, operator],
     ["software-assets", "Software", "cube", undefined, operator],
-    ["incidents", "Incidents", "alert", undefined, true],
+    ["incidents", spanish ? "Incidentes" : "Incidents", "alert", undefined, true],
     ["changes", "Changes", "swap", undefined, operator],
-    ["knowledge", "Knowledge", "book", undefined, true],
+    ["knowledge", spanish ? "Base de conocimientos" : "Knowledge", "book", undefined, true],
     ["reports", "Reports", "chart", undefined, operator],
     ["connections", "Settings", "gear", undefined, operator],
   ];

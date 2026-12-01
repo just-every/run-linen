@@ -11,14 +11,15 @@ import { ApiError, id, now } from "../../platform/http";
 import { createWork, operator, permit, type WorkContext } from "./core";
 interface KnowledgeArticle {
   id: string; department_id:string|null; title: string; body: string; revision: number;
+  title_es_us: string | null; body_es_us: string | null;
   scope: 'employees' | 'operators' | 'hr'; reviewed_at: string; expires_at: string;
 }
-export async function searchKnowledge(ctx: WorkContext, query: string, limit: number | null = 50, departmentId?:string|null) {
+export async function searchKnowledge(ctx: WorkContext, query: string, limit: number | null = 50, departmentId?:string|null, spanish = false) {
   await currentWorkPrincipal(ctx);
-  const p = ctx.principal;
+  const p = ctx.principal, pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
   const candidates = (
     await ctx.env.DB.prepare(
-      `SELECT id,title,body,revision,scope,reviewed_at,expires_at,department_id,(SELECT name FROM work_departments d WHERE d.workspace_id=work_knowledge.workspace_id AND d.id=work_knowledge.department_id) department_name FROM work_knowledge WHERE workspace_id=? AND reviewed_at IS NOT NULL AND expires_at>? AND (scope='employees' OR (scope='operators' AND ?=1) OR (scope='hr' AND ?=1)) AND (scope='employees' OR department_id IS NULL OR EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=work_knowledge.workspace_id AND m.user_id=? AND m.active=1 AND ${departmentStaffSql('work_knowledge','m')})) AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\') AND (?=0 OR department_id IS ?) ORDER BY updated_at DESC ${limit === null ? "" : "LIMIT 50"}`,
+      `SELECT id,title,body,title_es_us,body_es_us,revision,scope,reviewed_at,expires_at,department_id,(SELECT name FROM work_departments d WHERE d.workspace_id=work_knowledge.workspace_id AND d.id=work_knowledge.department_id) department_name FROM work_knowledge WHERE workspace_id=? AND reviewed_at IS NOT NULL AND expires_at>? AND (scope='employees' OR (scope='operators' AND ?=1) OR (scope='hr' AND ?=1)) AND (scope='employees' OR department_id IS NULL OR EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=work_knowledge.workspace_id AND m.user_id=? AND m.active=1 AND ${departmentStaffSql('work_knowledge','m')})) AND (title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\' OR (?=1 AND (title_es_us LIKE ? ESCAPE '\\' OR body_es_us LIKE ? ESCAPE '\\'))) AND (?=0 OR department_id IS ?) ORDER BY updated_at DESC ${limit === null ? "" : "LIMIT 50"}`,
     )
       .bind(
         p.workspaceId,
@@ -26,8 +27,7 @@ export async function searchKnowledge(ctx: WorkContext, query: string, limit: nu
         Number(operator(p)),
         Number(p.roles.includes("hr") || p.roles.includes("owner")),
         p.userId,
-        `%${query.replace(/[\\%_]/g, "\\$&")}%`,
-        `%${query.replace(/[\\%_]/g, "\\$&")}%`,
+        pattern, pattern, Number(spanish), pattern, pattern,
         Number(departmentId!==undefined),departmentId??null,
       )
       .all<KnowledgeArticle>()
@@ -36,7 +36,9 @@ export async function searchKnowledge(ctx: WorkContext, query: string, limit: nu
   for (const article of candidates) {
     if(departmentId!==undefined && article.department_id!==departmentId)continue;
     if(article.scope!=='employees' && !await departmentStaff(ctx,article.department_id))continue;
-    try { visible.push({ ...article,departmentId:article.department_id, sources: await assertKnowledgeArticleSources(ctx, String(article.id)) }); }
+    const {title_es_us, body_es_us, ...original} = article;
+    const translation = spanish && title_es_us && body_es_us ? {title: title_es_us, body: body_es_us} : undefined;
+    try { visible.push({ ...original, ...(translation ? {translation} : {}), departmentId:article.department_id, sources: await assertKnowledgeArticleSources(ctx, String(article.id)) }); }
     catch (error) { if (!(error instanceof ApiError) || error.status !== 404) throw error; }
   }
   return visible;
@@ -51,11 +53,13 @@ export async function saveArticle(
   if (input.id) {
     await assertKnowledgeArticleSources(ctx, input.id);
     const result = await ctx.env.DB.prepare(
-      `UPDATE work_knowledge SET title=?,body=?,scope=?,expires_at=?,department_id=?,revision=revision+1,reviewer_id=?,reviewed_at=?,updated_at=? WHERE workspace_id=? AND id=? AND revision=? AND (scope<>? OR ?=1) AND EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=work_knowledge.workspace_id AND m.user_id=? AND m.active=1 AND ${departmentStaffSql('work_knowledge','m')} AND EXISTS(SELECT 1 FROM json_each(m.roles_json) WHERE value IN (${input.scope==='hr'?"'owner','hr'":"'owner','operator'"})))`,
+      `UPDATE work_knowledge SET title=?,body=?,title_es_us=?,body_es_us=?,scope=?,expires_at=?,department_id=?,revision=revision+1,reviewer_id=?,reviewed_at=?,updated_at=? WHERE workspace_id=? AND id=? AND revision=? AND (scope<>? OR ?=1) AND EXISTS(SELECT 1 FROM memberships m WHERE m.workspace_id=work_knowledge.workspace_id AND m.user_id=? AND m.active=1 AND ${departmentStaffSql('work_knowledge','m')} AND EXISTS(SELECT 1 FROM json_each(m.roles_json) WHERE value IN (${input.scope==='hr'?"'owner','hr'":"'owner','operator'"})))`,
     )
       .bind(
         input.title,
         input.body,
+        input.titleEsUS??null,
+        input.bodyEsUS??null,
         input.scope,
         input.expiresAt,
         input.departmentId??null,

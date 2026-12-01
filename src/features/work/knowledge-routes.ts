@@ -99,6 +99,7 @@ export function registerKnowledgeRoutes(app: Hono<AppEnv>) {
       items: await searchKnowledge(
         { env: c.env, principal: c.get("principal") },
         c.req.query("q") || "",50,c.req.query("departmentId")===undefined?undefined:c.req.query("departmentId")||null,
+        c.req.query("locale")==="es-US",
       ),
     }),
   );

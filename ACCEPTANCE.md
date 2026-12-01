@@ -8,10 +8,10 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 38 | 111 | 29 | 178 |
+| Core | 38 | 112 | 28 | 178 |
 | Agent surface | 0 | 13 | 8 | 21 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 38 | 124 | 37 | 199 |
+| Full target | 38 | 125 | 36 | 199 |
 
 Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0cfc` (21 October 2026). Field proof register: 8 rows; 0 passed, 0 failed, 8 not run.
 
@@ -2575,7 +2575,7 @@ Core · target · **partial**
 
 #### L10N-001 — US English and Spanish for employees
 
-Core · target · **missing** · Rules D-2
+Core · target · **partial** · Rules D-2
 
 **Requirement.** The portal, Slack and Teams messages, notifications, catalog labels, surveys and the assistant work in US English and US Spanish, chosen from the IdP or HRIS locale or the employee's preference. Admins provide Spanish catalog items, templates and articles, and the assistant drafts their Spanish translations; the company's policy decides whether an admin reviews a drafted translation before it is used. Agents see each employee message with a translation, and replies to a Spanish-speaking employee are sent in Spanish, marked as machine-translated where they are.
 
@@ -2585,8 +2585,8 @@ Core · target · **missing** · Rules D-2
 3. The employee receives the reply in Spanish marked as translated.
 4. An article with no Spanish version shows in English with a notice.
 
-**Evidence.** None.
-**Gap.** English only.
+**Evidence.** `tests/ui/portal-localization-journey.mjs` via `tests/ui/browser.mjs`
+**Gap.** At 390 px an employee saves US Spanish per workspace membership, reloads, submits the same catalog item and canonical answer through Spanish controls, and reads reviewed knowledge in Spanish or in English with a fallback notice. Owners supply the Spanish catalog and knowledge copy. IdP/HRIS locale, chat, notifications, surveys, assistant and conversation translation remain gaps.
 
 #### SANDBOX-001 — Sub-production workspace and configuration promotion
 

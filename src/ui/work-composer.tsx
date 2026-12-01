@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiFailure, text, type RecordValue } from "./api";
-import { useMutation, useRemote, useSession } from "./state";
+import { useMutation, usePortalLocale, useRemote, useSession } from "./state";
 import { Icon } from "./icons";
 import { ErrorNotice, Notice } from "./primitives";
 import { draftKey, readDraft, writeDraft } from "./drafts";
@@ -37,7 +37,7 @@ export function Composer({
     fileInput = useRef<HTMLInputElement>(null),
     field = useRef<HTMLTextAreaElement>(null),
     mutation = useMutation(),
-    { session } = useSession();
+    { session } = useSession(), locale = usePortalLocale(), spanish = locale === "es-US";
   const privateAllowed = privateReply ?? session.principal.roles.some((r) =>
     ["owner", "operator", "hr"].includes(r),
   );
@@ -183,6 +183,7 @@ export function Composer({
     <form
       className={`composer ${visibility === "private" ? "composer-private" : ""}`}
       onSubmit={submit}
+      lang={locale}
     >
       {workId && session.principal.roles.some(r => ['owner','operator'].includes(r)) && <ResponseTools key={workId} workId={workId} onInsert={value => updateDraft(body ? `${body}\n\n${value}` : value, visibility)} />}
       {!workId && <TemplatePicker onPick={(draft) => { setTemplate(draft); if (draft) updateDraft(draft.body, visibility); }} />}
@@ -191,8 +192,8 @@ export function Composer({
         {visibility === "private"
           ? "A private note for the service team"
           : workId
-            ? "Keep the conversation going"
-            : "What would make work easier?"}
+            ? (spanish ? "Continúa la conversación" : "Keep the conversation going")
+            : (spanish ? "¿Qué te ayudaría a trabajar mejor?" : "What would make work easier?")}
       </label>
       <textarea
         id="conversation-message"
@@ -201,25 +202,25 @@ export function Composer({
         onChange={(event) => updateDraft(event.target.value, visibility)}
         placeholder={
           workId
-            ? "Add a detail, change a date, or tell us what is still not working…"
-            : "Ask in your own words. You don’t need to find a category or an approver."
+            ? (spanish ? "Agrega un detalle, cambia una fecha o cuéntanos qué sigue fallando…" : "Add a detail, change a date, or tell us what is still not working…")
+            : (spanish ? "Describe lo que necesitas. Puedes enviar tu solicitud sin elegir categoría ni buscar quién la apruebe." : "Ask in your own words. You don’t need to find a category or an approver.")
         }
         rows={3}
         disabled={!savedDraftKey && !draftError}
         required
         maxLength={50000}
       />
-      {!workId&&Boolean(departments.data?.items.length||departmentId)&&<label>Service workspace (optional)<select aria-label="Service workspace (optional)" value={departmentId} onChange={e=>{setDepartmentId(e.target.value);updateDraft(body,visibility,attachmentName,e.target.value);}}><option value="">Let the shared service desk route this</option>{departmentId&&!departments.data?.items.some(d=>d.id===departmentId&&d.active)&&<option value={departmentId} disabled>Previously selected workspace is unavailable</option>}{departments.data?.items.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
+      {!workId&&Boolean(departments.data?.items.length||departmentId)&&<label>{spanish ? "Equipo de servicio (opcional)" : "Service workspace (optional)"}<select aria-label={spanish ? "Equipo de servicio (opcional)" : "Service workspace (optional)"} value={departmentId} onChange={e=>{setDepartmentId(e.target.value);updateDraft(body,visibility,attachmentName,e.target.value);}}><option value="">{spanish ? "La mesa de servicio asignará tu solicitud" : "Let the shared service desk route this"}</option>{departmentId&&!departments.data?.items.some(d=>d.id===departmentId&&d.active)&&<option value={departmentId} disabled>{spanish ? "El equipo seleccionado ya no está disponible" : "Previously selected workspace is unavailable"}</option>}{departments.data?.items.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
       <ErrorNotice error={departments.error} retry={departments.refresh}/>
       <div className="composer-tools">
         {(attachmentAccess?.[visibility==='private'?'private':'public']??true) && <label className="file-picker">
           <Icon name="attachment" />
-          <span>{file?.name || attachmentName || "Attach a file"}</span>
+          <span>{file?.name || attachmentName || (spanish ? "Adjuntar un archivo" : "Attach a file")}</span>
           <input
             ref={fileInput}
             type="file"
             disabled={!savedDraftKey && !draftError}
-            aria-label="Attach a file"
+            aria-label={spanish ? "Adjuntar un archivo" : "Attach a file"}
             onChange={(event) => {
               const selected = event.target.files?.[0] ?? null;
               setFile(selected);
@@ -237,7 +238,7 @@ export function Composer({
               updateDraft(body, visibility, "");
             }}
           >
-            Remove file
+            {spanish ? "Quitar archivo" : "Remove file"}
           </button>
         )}
         {!workId && privateAllowed && (
@@ -273,9 +274,9 @@ export function Composer({
           className="send"
           type="submit"
           disabled={mutation.pending || uploading || !body.trim() || Boolean(attachmentName && !file)||(!workId&&(departments.loading||Boolean(departments.error)))}
-          aria-label={mutation.pending ? "Sending message" : "Send message"}
+          aria-label={mutation.pending ? (spanish ? "Enviando mensaje" : "Sending message") : (spanish ? "Enviar mensaje" : "Send message")}
         >
-          <span>{mutation.pending || uploading ? "Sending…" : "Send"}</span>
+          <span>{mutation.pending || uploading ? (spanish ? "Enviando…" : "Sending…") : (spanish ? "Enviar" : "Send")}</span>
           <Icon name="arrow" />
         </button>
       </div>

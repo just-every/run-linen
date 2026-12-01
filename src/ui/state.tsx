@@ -8,9 +8,11 @@ import {
   type ReactNode,
 } from "react";
 import { request, type Session } from "./api";
+import type { PortalLocale } from "../platform/portal-preferences";
 const SessionContext = createContext<{
   session: Session;
   refreshSession: () => void;
+  setPortalLocale: (locale: PortalLocale) => void;
 } | null>(null);
 export function SessionProvider({
   session,
@@ -21,8 +23,9 @@ export function SessionProvider({
   refreshSession: () => void;
   children: ReactNode;
 }) {
+  const [savedLocale, setPortalLocale] = useState<PortalLocale>();
   return (
-    <SessionContext.Provider value={{ session, refreshSession }}>
+    <SessionContext.Provider value={{ session: {...session, portalLocale: savedLocale ?? session.portalLocale}, refreshSession, setPortalLocale }}>
       {children}
     </SessionContext.Provider>
   );
@@ -31,6 +34,9 @@ export function useSession() {
   const value = useContext(SessionContext);
   if (!value) throw new Error("Session context required");
   return value;
+}
+export function usePortalLocale(): PortalLocale {
+  return useSession().session.portalLocale ?? "en-US";
 }
 export function useRemote<T>(path: string | null, pollMs = 0) {
   const responseEpoch = useRef(0);
