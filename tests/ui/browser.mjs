@@ -16,6 +16,7 @@ import { recurrenceJourney } from './recurrence-journey.mjs';
 import { assetFinancialJourney } from './asset-financial-journey.mjs';
 import { assetAuditJourney, stockJourney } from './asset-audit-journey.mjs';
 import { sharingJourney } from './sharing-journey.mjs';
+import { scimJourney } from './scim-journey.mjs';
 import { deskFieldJourney } from './desk-field-journey.mjs';
 import { problemJourney } from "./problem-journey.mjs";
 import { classificationJourney } from "./classification-journey.mjs";
@@ -574,6 +575,7 @@ try {
   if (group === 'all' || group === 'configuration') {
     const started = Date.now();
     console.log('verify progress: starting configuration browser group');
+    await journey('scimJourney', () => scimJourney({page,base}));
     const pendingLaptop = await api('/catalog', {name:'Work laptop',kind:'device',target:'standard-laptop',ownerId:uid,capacity:3});
     const pendingSeat = await api('/catalog', {name:'Figma seat',kind:'software',target:'figma-design',ownerId:uid,capacity:10});
     for(const width of [1440,390]){

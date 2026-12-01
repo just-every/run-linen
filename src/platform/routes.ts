@@ -10,6 +10,7 @@ import { registerAuditRoutes } from './audit'
 import { accessLogin } from './sso'
 import { limitLogin } from './limits'
 import { sessionStatus } from './session-status'
+import { registerScimCredentialRoutes } from './scim-credentials'
 export function platformApp(){
  const app=new Hono<AppEnv>()
  app.get('/session-status',sessionStatus)
@@ -48,6 +49,7 @@ export function platformApp(){
  registerSandboxRoutes(app)
  registerSandboxWorkflowRoutes(app)
  registerSettingsRoutes(app)
+ registerScimCredentialRoutes(app)
  registerAuditRoutes(app)
  return app
 }

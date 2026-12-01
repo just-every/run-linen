@@ -3,6 +3,7 @@ import { NotificationSettings } from './notification-settings';
 import {DepartmentManagement} from './department-management';
 import {DepartmentRoles} from './department-roles';
 import {ApprovalMailSettings} from './approval-mail-settings';
+import { ScimSettings } from './scim-settings';
 import { OperationsKpis } from './operations-kpis';
 import { EffortReport, type EffortReportData } from "./effort-report";
 import { SlaReport } from "./work-sla";
@@ -72,6 +73,7 @@ export function OperationsSpace({ section }: { section: string }) {
       {section==="notifications"&&<NotificationSettings/>}
       {section==='members'&&owner&&<DepartmentManagement/>}
       {section==='members'&&owner&&<DepartmentRoles/>}
+      {section==='members'&&owner&&<ScimSettings/>}
       <div className={section === "members" ? "split" : "stack"}>
       {list.loading ? (
         <Loading />
