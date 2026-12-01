@@ -70,7 +70,7 @@ try{
 
  let env=await open();const stamp=new Date().toISOString()
  const retainedHrDepartment={id:'synthetic-linen-12005',workspace_id:'workspace',name:'synthetic-linen-12006',kind:'hr',active:1,revision:1,created_at:stamp,updated_at:stamp};
- const retainedRole={id:'synthetic-linen-12014',workspace_id:'workspace',department_id:'retained-facilities',name:'synthetic-linen-12015',permissions_json:JSON.stringify(['ticket.read','ticket.reply']),revision:3,active:1,created_by:'owner',created_at:stamp,updated_at:stamp};
+ const retainedRole={id:'synthetic-linen-12014',workspace_id:'workspace',department_id:'retained-facilities',name:'synthetic-linen-12015',permissions_json:JSON.stringify(['ticket.read','ticket.reply','ticket.assign']),revision:3,active:1,created_by:'owner',created_at:stamp,updated_at:stamp};
  const retainedRoleMember={workspace_id:'workspace',role_id:retainedRole.id,user_id:'retained-staff',role_revision:3,revision:2,active:1,granted_by:'owner',created_at:stamp,updated_at:stamp};
  const protectedHistory={id:'synthetic-linen-12007',body:'synthetic-linen-12008',source:'synthetic-linen-12009'};
  const catalogForm={fields:[{id:'mount',label:'Monitor mounting',type:'select',required:true,options:['Desk','Wall']}],costCents:30000,deliveryHours:72};

@@ -1936,7 +1936,7 @@
       "executable": false
     },
     "src/demo/work.ts": {
-      "sha256": "ae5a525bffec7381ce3e562112a71dfe092d4f5c5714eb59c5ebaaddfed2392e",
+      "sha256": "5c870644c0d16e348559eb9200e4538864690e38df39c2562b05371905b0f077",
       "executable": false
     },
     "src/family/linen-foundation/README.md": {
@@ -3680,7 +3680,7 @@
       "executable": false
     },
     "src/features/work/work-assignment.ts": {
-      "sha256": "798336312ad542e886491a616ea5ba718ded35d9e7fb8f05bbdeef74f27358fa",
+      "sha256": "77c4bec6ea72022af470dee33fb21040de41937118f63072a68c855cc72c7908",
       "executable": false
     },
     "src/features/work/work-history.ts": {
@@ -6608,7 +6608,7 @@
       "executable": false
     },
     "tests/adoption/runtime.mjs": {
-      "sha256": "5423b86ad96e1f5a4a78e4689b08e2c53fd48dc7939c9750e046097555446582",
+      "sha256": "c619860e982d1d8ea623bf30edeabaa2eb701eb7ca8ebd7907b350582ac79bfc",
       "executable": false
     },
     "tests/adoption/servicenow-import-cases.mjs": {
@@ -6780,7 +6780,7 @@
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
-      "sha256": "05fe960709389528b6f72f9711963a2f7df4f635af6adc624a30ee28124e5f8e",
+      "sha256": "bdff345a83702319784e412910905349038aaea3290bcc445be576f16f8dfc43",
       "executable": false
     },
     "tests/platform/config-runtime.mjs": {
@@ -7316,7 +7316,7 @@
       "executable": false
     },
     "tests/work/department-role-cases.mjs": {
-      "sha256": "2f39ccefe7810d778b3f4c16a74ab179015cb7689895d19517a91f423b7460c5",
+      "sha256": "8ee77f793f7849cca96f4d7070e6bbf8b97eb5bc9c3a552fb0837b18b0ecc645",
       "executable": false
     },
     "tests/work/department-space-cases.mjs": {

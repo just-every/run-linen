@@ -58,7 +58,7 @@ export async function seedDemoWork(ctx: WorkContext, requests: string[][], now: 
     const assessed = new Date(Date.parse(updated) - 3600000).toISOString();
     await ctx.env.DB.batch([
       ctx.env.DB.prepare('UPDATE work_records SET created_at=?,updated_at=?,response_at=?,closed_at=CASE WHEN state=\'closed\' THEN ? ELSE NULL END WHERE workspace_id=? AND id=?').bind(opened, updated, updated, updated, ctx.principal.workspaceId, work.id),
-      ctx.env.DB.prepare('UPDATE work_messages SET created_at=CASE WHEN source_key=\'initial\' THEN ? WHEN source_key=\'transition:2\' THEN ? WHEN source_key LIKE \'interpretation:%\' THEN ? ELSE ? END WHERE workspace_id=? AND work_id=?').bind(opened, assigned, assessed, updated, ctx.principal.workspaceId, work.id),
+      ctx.env.DB.prepare("UPDATE work_messages SET created_at=CASE WHEN source_key='initial' THEN ? WHEN source_key='transition:2' OR source_key LIKE 'transition:assign:%' THEN ? WHEN source_key LIKE 'interpretation:%' THEN ? ELSE ? END WHERE workspace_id=? AND work_id=?").bind(opened, assigned, assessed, updated, ctx.principal.workspaceId, work.id),
       ctx.env.DB.prepare('UPDATE work_intake_events SET created_at=? WHERE workspace_id=? AND work_id=?').bind(opened, ctx.principal.workspaceId, work.id),
     ]);
     // Priya's Figma seat is chosen from the catalog, as "Or choose a known service" records it for her. The seat

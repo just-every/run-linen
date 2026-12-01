@@ -12,6 +12,7 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
     await db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(tenant,id,JSON.stringify([role])).run();
   }
   await db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(foreignWorkspace,ownerId,'["owner"]').run();
+  await db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(foreignWorkspace,agentId,'["employee"]').run();
   const as=(id,role='employee',tenant=workspace)=>({'x-workspace':tenant,'x-user':id,'x-roles':JSON.stringify([role])});
   const owner=as(ownerId,'owner'),agent=as(agentId),requester=as(requesterId),approver=as(approverId,'approver'),bot=as(botId,'integration');
   const call=async(path,body,headers=owner,status=200)=>{
@@ -157,6 +158,13 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
     await call('/work/'+work.id+'/assignment-options',undefined,agent,404);
     await assignTicket(await call('/work/'+work.id).then(result=>result.work),facilitiesOperator,404);
   }
+  const foreignAgent=as(agentId,'employee',foreignWorkspace);
+  const foreignTicket=await make(foreignDepartment.id,'synthetic-linen-18089',foreignAgent);
+  const foreignPath='/work/'+foreignTicket.id;
+  await call(foreignPath+'/assignment-options',undefined,agent,404);
+  await assignTicket(foreignTicket,foreignId,404);
+  assert.equal((await call(foreignPath,undefined,foreignAgent)).permissions.assign,false);
+  await call(foreignPath+'/assignment-options',undefined,foreignAgent,403);
   // Participant readership alone confers no assignment authority for out-of-scope or restricted tickets.
   for(const [departmentId,sensitivity,key] of [[it.id,'normal','synthetic-linen-18087'],[facilities.id,'restricted','synthetic-linen-18088']]) {
     const participantWork=await make(departmentId,key,agent,{sensitivity});
@@ -164,6 +172,9 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
     await assignTicket(participantWork,facilitiesOperator,403);
   }
   for(const ineligible of [itOperator,requesterId,botId,foreignId])await assignTicket(paused,ineligible,422);
+  const priorMessage='The original conversation message remains visible.';
+  await db.prepare("INSERT INTO work_messages VALUES(?,?,?,?,'public',?,?,?)")
+    .bind(crypto.randomUUID(),workspace,paused.id,requesterId,priorMessage,`transition:${paused.revision+1}`,'2026-01-01').run();
   const assigned=await assignTicket(paused,facilitiesOperator);
   assert.deepEqual([assigned.assignee_id,assigned.state,assigned.paused_at,assigned.paused_ms,assigned.closed_at],
     [facilitiesOperator,paused.state,paused.paused_at,paused.paused_ms,paused.closed_at]);
@@ -173,7 +184,9 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
   assert.equal(events.length,1);
   assert.equal(events[0].actor,agentId);
   assert.ok(events[0].changes.some(change=>change.field==='assignee'&&change.before===null&&change.after===facilitiesOperator));
-  assert.ok((await call(path,undefined,agent)).messages.some(message=>message.body==='Assigned: Dispatch the Facilities technician'));
+  const messages=(await call(path,undefined,agent)).messages.map(message=>message.body);
+  assert.ok(messages.includes(priorMessage));
+  assert.ok(messages.includes('Assigned: Dispatch the Facilities technician'));
   await call(path+'/commands',{revision:assigned.revision,command:'resume',reason:'Resume'},agent,403);
   await assign(agentId,false);
   await assignTicket(assigned,ownerId,404);

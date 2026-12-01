@@ -34,12 +34,13 @@ export async function assignWork(ctx: WorkContext, work: WorkRecord, revision: n
   if (!candidate.inGroup) throw new ApiError(422, 'owner_not_in_group', "The ticket's owner must be an agent in its group");
 
   const at = now();
+  const messageId = id();
   await departmentWorkBatch(ctx, work, [
     db.prepare('UPDATE work_records SET assignee_id=?,updated_at=?,revision=revision+1 WHERE workspace_id=? AND id=?')
       .bind(assigneeId, at, work.workspace_id, work.id),
     ticketHistory(ctx, work, 'work.assigned', { assignee: work.assignee_id }, { assignee: assigneeId }, at),
     db.prepare("INSERT INTO work_messages VALUES(?,?,?,?,'public',?,?,?)")
-      .bind(id(), work.workspace_id, work.id, ctx.principal.userId, `Assigned: ${reason}`, `transition:${revision + 1}`, at),
+      .bind(messageId, work.workspace_id, work.id, ctx.principal.userId, `Assigned: ${reason}`, `transition:assign:${messageId}`, at),
   ], { assigneeId });
   try {
     await notifyWorkEvent(ctx, { workId: work.id, event: 'ticket.assigned', sourceId: `transition:${work.id}:${revision + 1}` });
