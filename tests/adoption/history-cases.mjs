@@ -12,11 +12,13 @@ export async function historyArchiveChecks(ok,request,auth,owner) {
   const sourceOwner=(await ok('/session','GET',undefined,owner)).principal.userId;
   const service=await ok('/services','POST',{
     name:'Archive test service',description:'Order entry',businessImpact:'Orders stop',source:'owner',observedAt:new Date().toISOString(),
-  },actorAuth,201);
+  },owner,201);
   const incident=await ok('/incidents','POST',{
     title:'Archive test incident',serviceId:service.id,impact:'Orders blocked',cohorts:['sales'],major:true,
-  },actorAuth,201);
-  const transferred=await ok('/incidents/'+incident.id+'/command-handoff','POST',{revision:incident.revision,commanderId:sourceOwner},actorAuth);
+  },owner,201);
+  const handoffPath='/incidents/'+incident.id+'/command-handoff';
+  const assigned=await ok(handoffPath,'POST',{revision:incident.revision,commanderId:actor.id},owner);
+  const transferred=await ok(handoffPath,'POST',{revision:assigned.revision,commanderId:sourceOwner},actorAuth);
   await ok('/services/process-due','POST',{},owner);
 
   const work=await ok('/work','POST',{title:'synthetic-linen-13003',body:'synthetic-linen-13004',kind:'incident',deduplicationKey:'synthetic-linen-13005'},subjectAuth,201);
@@ -44,7 +46,7 @@ export async function historyArchiveChecks(ok,request,auth,owner) {
   assert.ok(retained.changes.some(c=>c.field==='priority'&&c.before==='P3'&&c.after==='P2'));
   assert.equal(retained.actor,'Erased person');
   const incidentHistory=(await ok('/service-history/'+incident.id,'GET',undefined,owner)).items;
-  const command=incidentHistory.find(event=>event.action==='incident-command-handed-off');
+  const command=incidentHistory.filter(event=>event.action==='incident-command-handed-off').at(-1);
   assert.equal(command.actor,'Erased person');
   assert.deepEqual(command.changes.find(change=>change.field==='commander'),{field:'commander',before:'Erased person',after:sourceOwner});
   assert.equal(command.changes.find(change=>change.field==='commandAssignedAt').after,transferred.data.commandAssignedAt);
@@ -121,7 +123,14 @@ export async function historyArchiveChecks(ok,request,auth,owner) {
   const dryRun=await ok('/imports/'+restored.id+'/dry-run','POST',{},destination);
   assert.ok(dryRun.counts.svc_outbox > 0 && dryRun.historyOnly > 0,'Dry run reports the archived outbox');
 
-  for(let n=0;n<200;n++){const r=await ok('/imports/'+restored.id+'/resume','POST',{acceptSemanticLoss:true},destination);if(r.state==='restored'||r.state==='history_only'&&!r.processedChunks)break;assert.notEqual(n,199);}
+  for(let n=0;n<200;n++){
+    const r=await ok('/imports/'+restored.id+'/resume','POST',{acceptSemanticLoss:true},destination);
+    if(r.state==='restored'||r.state==='history_only'&&!r.processedChunks){
+      assert.ok(r.target.some(entry=>entry.table_name==='svc_outbox'&&entry.state==='history_only'&&entry.count===dryRun.counts.svc_outbox));
+      break;
+    }
+    assert.notEqual(n,199);
+  }
   const domain=await ok('/fixtures/records','GET',undefined,destination);assert.equal(domain.grants,0,'Fresh import stays inert');
   assert.ok(domain.work.some(r=>r.title==='synthetic-linen-13003'),'Business work survives with its history');
   const restoredIncident=(await ok('/incidents','GET',undefined,destination)).items.find(record=>record.data.title===incident.data.title);
@@ -131,7 +140,7 @@ export async function historyArchiveChecks(ok,request,auth,owner) {
   assert.equal(restoredIncident.data.commander,destOwner);
   assert.equal(restoredIncident.data.adoption.historical,true);
   const restoredHistory=(await ok('/service-history/'+restoredIncident.id,'GET',undefined,destination)).items;
-  const restoredCommand=restoredHistory.find(event=>event.action==='incident-command-handed-off');
+  const restoredCommand=restoredHistory.filter(event=>event.action==='incident-command-handed-off').at(-1);
   assert.equal(restoredCommand.at,command.at);
   assert.deepEqual(restoredCommand.changes.find(change=>change.field==='commander'),{field:'commander',before:'Erased person',after:destOwner});
   assert.equal((await request('/incidents/'+restoredIncident.id+'/command-handoff','POST',{revision:restoredIncident.revision,commanderId:destOwner},destination)).status,409);

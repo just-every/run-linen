@@ -6556,7 +6556,7 @@
       "executable": false
     },
     "tests/adoption/history-cases.mjs": {
-      "sha256": "5bc5f61a95a74ebb1bc2fe30294cf175afd2656beacc6b22aa5e81d3fea93562",
+      "sha256": "2dfd57dec44328b7521d77093694a6edbb6c0bca09f9592804588efb3aae60f4",
       "executable": false
     },
     "tests/adoption/knowledge-draft-cases.mjs": {
