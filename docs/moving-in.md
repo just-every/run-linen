@@ -40,8 +40,15 @@ this work**).
 
 ## Saved files instead of a connection
 
-With saved Freshservice exports, Linen's owner-only API can import tickets, conversations and
-their downloaded attachments together. Download allowed files from the imported ticket's
+Owners can open **Existing desk & backups → Import saved tickets** and select
+Freshservice, ServiceNow, Ticket CSV, Zendesk or ServiceDesk Plus Cloud. Preview
+the files, expand any source row to review its omissions, and save the reviewed
+import. Use **Import reviewed tickets** to apply it. You can return to a saved
+job and continue from the last recorded row.
+
+For ServiceNow, upload raw Table API incident rows and any matching incident
+audit rows. For a neutral ticket CSV, include the columns shown in the form.
+Freshservice ticket files can include separate conversation pages and downloaded attachments. Download allowed files from the imported ticket's
 **Attachments** section. The formats, limits and steps are in
 [Freshservice saved files](/docs/freshservice-saved-files).
 

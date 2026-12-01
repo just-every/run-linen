@@ -160,4 +160,40 @@ export async function savedDeskJourney({ page, base, api }) {
   assert.ok(native.messages.some(m => m.visibility === 'private' && m.body.includes('PRIVATE diagnostic')));
   assert.ok(native.attachments.some(f => f.name === 'diagnostic.txt' && f.visibility === 'private' && f.size === 42));
   await page.getByRole('heading',{name:'Laptop, docking issue',exact:true}).waitFor();
+  const incidentId = '12'.repeat(16);
+  const incident = {sys_id:incidentId, number:'INC0102', short_description:'ServiceNow dock incident', description:'Thunderbolt dock lost power',
+    caller_id:'34'.repeat(16), state:'2', priority:'2', sys_created_on:'2026-10-03 10:00:00', sys_updated_on:'2026-10-03 11:00:00'};
+  const audit = {sys_id:'56'.repeat(16), tablename:'incident', documentkey:incidentId, fieldname:'priority', oldvalue:'3', newvalue:'2',
+    user:'Morgan', sys_created_on:'2026-10-03 10:45:00'};
+  const tableFile = (name, row) => ({name, mimeType:'application/json', buffer:Buffer.from(JSON.stringify({result:[row]}))});
+  for (const item of [
+    {source:'servicenow', label:'ServiceNow', files:[tableFile('incident.json',incident),tableFile('sys_audit.json',audit)], id:incidentId, title:incident.short_description},
+    {source:'csv', label:'Ticket CSV', files:[{name:'request.csv', mimeType:'text/csv', buffer:Buffer.from(
+      'id,subject,description,type,status,requester,created_at,updated_at\nR41,Denver printer,Printer is offline,incident,open,Pat,2026-10-01T01:00:00Z,2026-10-02T01:00:00Z\n')}], id:'R41', title:'Denver printer'},
+    {source:'zendesk', label:'Zendesk', files:['tests/adoption/fixtures/zendesk/synthetic-linen-1.ndjson'], title:'Dock stops detecting external monitors'},
+    {source:'servicedesk-plus', label:'ServiceDesk Plus Cloud', files:['tests/adoption/fixtures/servicedesk-plus/requests.csv'], id:'5101', title:'VPN says "denied", then reconnects'},
+  ]) {
+    await page.goto(base + '/app#/imports');
+    await review.getByLabel('Source desk').selectOption(item.source);
+    await review.getByLabel('Source account slug').fill('demo-import');
+    await review.getByLabel('Saved file').setInputFiles(item.files[0]);
+    if (item.source === 'servicenow') {
+      await review.getByText('Add another file').click();
+      await second.getByLabel('File contents').selectOption('audits-json');
+      await second.getByLabel('Saved file').setInputFiles(item.files[1]);
+    }
+    if (item.source === 'servicedesk-plus') await review.getByLabel('This export uses UTC').check();
+    await review.getByRole('button', {name:'Preview files'}).click();
+    await review.getByRole('heading', {name:'Review ' + item.label + ' history'}).waitFor();
+    await review.getByLabel('I accept these omissions').check();
+    await review.getByRole('button', {name:'Save reviewed ' + item.label + ' import'}).click();
+    await review.getByRole('button', {name:'Import reviewed tickets'}).click();
+    await review.getByText(item.label + ' import complete.', {exact:false}).waitFor();
+    const links = review.getByRole('list',{name:'Imported tickets'});
+    await (item.id ? links.getByRole('link',{name:'Open source ticket ' + item.id,exact:true}) : links.getByRole('link').first()).click();
+    await page.getByRole('heading',{name:item.title,exact:true}).waitFor();
+    if (item.source === 'servicenow') {
+      await page.getByRole('list',{name:'Ticket activity'}).getByText(/Morgan/).waitFor();
+    }
+  }
 }

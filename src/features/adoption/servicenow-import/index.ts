@@ -6,7 +6,8 @@ import { ApiError, requiredString } from '../../../platform/http';
 import { importBody } from '../body';
 import { canonicalJson, planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, sha256 } from '../../../modules/import-kit/src/d1/index';
 import { parseExport, requireInput, type ImportInput } from './format';
-import { mapping } from './mapping';
+import { listSavedImports } from '../saved-ticket-import';
+import { MAPPING_VERSION, mapping } from './mapping';
 import { requestContext, jobContext } from './context';
 export { servicenowErasurePort } from './privacy';
 
@@ -48,6 +49,7 @@ export function registerServiceNowImportRoutes(parent:Hono<AppEnv>) {
     const code=/^[A-Z][A-Z0-9_]+$/.test(message)?message:message.includes('IMPORT_ATOMIC_GUARD')?'IMPORT_ATOMIC_GUARD':'servicenow_import_failed';
     return c.json({error:{code,message:'Import refused; refresh the review or resolve the recorded conflict'}},code==='servicenow_import_failed'?422:409);
   });
+  app.get(base,async c=>c.json(await listSavedImports(await requestContext(c,'servicenow'),'servicenow',MAPPING_VERSION)));
   app.post(`${base}/dry-run`,async c=>{const {plan}=await review(c,await importBody(c.req.raw));return c.json(report(plan));});
   app.post(base,async c=>{
     const body=await importBody(c.req.raw),{plan,context}=await review(c,body);

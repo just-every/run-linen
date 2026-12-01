@@ -28,6 +28,27 @@ export const freshservice: ImportSource = {
   ],
 };
 
+export const ticketSources: ImportSource[] = [freshservice, {
+  id: 'servicenow', label: 'ServiceNow', path: '/adoption/servicenow-imports',
+  instructions: 'Choose saved Table API incident rows and optional sys_audit rows. Export raw field values and UTC timestamps.',
+  formats: [
+    { value: 'incidents-json', label: 'Incident rows', accept: '.json' },
+    { value: 'audits-json', label: 'Incident audit rows', accept: '.json' },
+  ],
+}, {
+  id: 'csv', label: 'Ticket CSV', path: '/adoption/csv-imports/tickets', single: true,
+  instructions: 'Include the columns id, subject, description, type, status, requester, created_at and updated_at. Use incident or request for type and include the timezone in each timestamp.',
+  formats: [{ value: 'tickets-csv', label: 'Ticket CSV', accept: '.csv' }],
+}, {
+  id: 'zendesk', label: 'Zendesk', path: '/adoption/zendesk-imports',
+  instructions: 'Choose a saved full JSON ticket export including comments and their visibility.',
+  formats: [{ value: 'tickets-json', label: 'Ticket export', accept: '.ndjson,.jsonl,.json' }],
+}, {
+  id: 'servicedesk-plus', label: 'ServiceDesk Plus Cloud', path: '/adoption/servicedesk-plus-imports', single: true,
+  instructions: 'Choose the English Requests CSV exported with the account timezone set to UTC.',
+  formats: [{ value: 'tickets-csv', label: 'Requests CSV', accept: '.csv' }],
+}];
+
 export function SourceFiles({ source, invalidate }: { source: ImportSource; invalidate: () => void }) {
   const [files, setFiles] = useState([{ id: 1, format: source.formats[0].value }]);
   const [next, setNext] = useState(2);
@@ -60,7 +81,8 @@ export async function sourceInput(source: ImportSource, form: FormData) {
     throw Error('Choose nonempty files totaling at most 1 MiB.');
   const formats = form.getAll('format');
   const account = String(form.get('account')).trim();
-  return { account, files: await Promise.all(files.map(async (file, i) => ({
+  const origin = source.id === 'servicenow' ? { instance: account } : { account };
+  return { ...origin, ...(source.id === 'servicedesk-plus' && form.has('utc') && { timezone: 'UTC' }), files: await Promise.all(files.map(async (file, i) => ({
     ...await savedFile(file), format: formats[i],
     ...(form.get('ticket-' + i) && { ticketId: form.get('ticket-' + i) }),
     ...(form.get('attachment-' + i) && { attachmentId: form.get('attachment-' + i) }),

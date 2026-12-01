@@ -103,7 +103,7 @@ export function registerSavedTicketImportRoutes<Parsed extends ParsedTickets, Al
     const code=/^[A-Z][A-Z0-9_]+$/.test(message)?message:message.includes('IMPORT_ATOMIC_GUARD')?'IMPORT_ATOMIC_GUARD':'freshservice_import_failed';
     return c.json({error:{code,message:'Import refused; refresh the review or resolve the recorded conflict'}},code==='freshservice_import_failed'?422:409);
   });
-  app.get(base, async c => c.json(await listSavedImports(await requestContext(c, importer.namespacePrefix), importer.namespacePrefix, importer.mappingVersion)));
+  if (!alternate) app.get(base, async c => c.json(await listSavedImports(await requestContext(c, importer.namespacePrefix), importer.namespacePrefix, importer.mappingVersion)));
   app.post(`${base}/dry-run`,async c=>{
     requireSavedImportOwner(c);
     const {plan,preview,freshserviceTickets}=await reviewRequest(c,await importBody(c.req.raw));

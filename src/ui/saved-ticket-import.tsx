@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useRemote } from './state';
 import { ErrorNotice } from './primitives';
-import { freshservice, SourceFiles, sourceInput, type ImportSource } from './saved-import-files';
+import { freshservice, ticketSources, SourceFiles, sourceInput, type ImportSource } from './saved-import-files';
 import { SavedImportProgress } from './saved-import-progress';
 
-const sources = [freshservice];
 interface Review {
   fingerprint: string;
   counts: { input: number; effects: number; duplicates: number; rejected: number; attachments?: number };
@@ -17,14 +16,14 @@ const jobLink = (source: ImportSource, id: string) => '#/imports?' + new URLSear
 
 export function SavedTicketImport({ parameters }: { parameters: URLSearchParams }) {
   const [selected, setSelected] = useState(freshservice.id);
-  const source = sources.find(item => item.id === (parameters.get('source') ?? selected)) ?? freshservice;
   const jobId = parameters.get('job');
+  const source = ticketSources.find(item => item.id === (jobId ? parameters.get('source') : selected)) ?? freshservice;
   return <section className="history" aria-label="Import saved tickets">
     <h2>Import saved tickets</h2>
     {jobId ? <SavedImportProgress key={source.id + jobId} path={source.path} label={source.label} id={jobId} /> : <>
-      {sources.length > 1 && <label>Source desk<select value={source.id} onChange={e => setSelected(e.target.value)}>
-        {sources.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}
-      </select></label>}
+      <label>Source desk<select value={source.id} onChange={e => setSelected(e.target.value)}>
+        {ticketSources.map(item => <option value={item.id} key={item.id}>{item.label}</option>)}
+      </select></label>
       <SavedTicketReview key={source.id} source={source} />
     </>}
   </section>;
@@ -66,6 +65,7 @@ function SavedTicketReview({ source }: { source: ImportSource }) {
         <legend>{source.label} export</legend>
         <p>{source.instructions} Supply up to 100 tickets and 1 MiB per review.</p>
         <label>Source account slug<input name="account" required maxLength={80} pattern="[a-z0-9][a-z0-9\-]*" placeholder="your-company" /></label>
+        {source.id === 'servicedesk-plus' && <label><input type="checkbox" name="utc" required /> This export uses UTC</label>}
         <SourceFiles source={source} invalidate={invalidate} />
         <button className="action secondary">Preview files</button>
       </fieldset>
