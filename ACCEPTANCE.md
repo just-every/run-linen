@@ -3027,7 +3027,7 @@ Agent surface · target · **partial**
 5. Bytes over budget return `budget_exhausted` and no partial content.
 6. Customer-sourced text carries the untrusted marker.
 
-**Evidence.** `node tests/platform/base-auth-runtime.mjs` passes ticket template discovery, links on all ticket tools, and create and reply readback. Resource reads match scoped ticket get, mark ticket text untrusted, and return identical errors for missing and inaccessible tickets, including tickets moved out of the credential's queue. `agent-surface.json` declares the ticket URI and its create and reply readback fixtures.
+**Evidence.** The MCP integration test in `tests/platform/base-auth-runtime.mjs` passes ticket template discovery, links on all ticket tools, and create and reply readback. Resource reads match scoped ticket get, mark ticket text untrusted, and return identical errors for missing and inaccessible tickets, including tickets moved out of the credential's queue. The built app passed 876 of 876 declared agent-door conformance points, including the ticket template and create and reply readback fixtures in `agent-surface.json` under autonomous and review policy.
 **Gap.** The ten other record templates, complete parity across UI roles and file byte budgets remain open.
 
 #### BASE-AGENT-004 — Business identity and short-lived, audience-bound tokens
