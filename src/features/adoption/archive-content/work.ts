@@ -62,8 +62,11 @@ export async function projectWork(table: string, row: Row, subjects: ContentSubj
             return await subjects.people(row.owner_id, row.completed_by) || await subjects.work(row.work_id)
                 ? columns(row, { title: '[erased]' }) : row;
         case 'work_obligations':
-            return row.template_json != null && await subjects.person(row.beneficiary_id)
-                ? columns(row, { title: '[erased]', last_error: null }) : row;
+            if (row.template_json != null && await subjects.person(row.beneficiary_id))
+                return columns(row, { title: '[erased]', last_error: null });
+            if ((row.delivery_tracking_number != null || row.delivery_exception != null) && await subjects.person(row.beneficiary_id))
+                return columns(row, { delivery_tracking_number: null, delivery_exception: null });
+            return row;
         case 'work_side_conversations':
             return await subjects.person(row.actor_id) || await subjects.work(row.work_id)
                 ? columns(row, { vendor_email: '[erased]' }) : row;
