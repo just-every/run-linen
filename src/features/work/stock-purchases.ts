@@ -2,19 +2,89 @@ import { ApiError, id, now, requiredString } from "../../platform/http";
 import { currentWorkPrincipal } from "./identity";
 import type { WorkContext } from "./core";
 import { evidenceText, readStockLine, stockKeeper } from "./stock";
+import { assertAdoptionEffectAllowed } from "../adoption/authority";
+import { purseConnection, purseDraftBody, purseDraftSender } from "./stock-purse";
 
-/** ASSET-005 purchase requests raised by a stock threshold. Linen never sends them: the owner or operator records
- * the order they placed with the buyer and its reference, cancels with a reason, or receives the ordered quantity,
- * which adds it to the line's count. */
-interface Purchase { id: string; line_id: string; quantity: number; state: string }
+interface Purchase {
+  id: string;
+  line_id: string;
+  quantity: number;
+  unit_cents: number;
+  estimate_cents: number;
+  buyer: string;
+  state: string;
+  raised_at: string;
+  item: string;
+  location: string;
+  purse_generation: string | null;
+  purse_body: string | null;
+  purse_reference: string | null;
+}
 
 async function loadPurchase(ctx: WorkContext, purchaseId: string) {
   await currentWorkPrincipal(ctx);
   stockKeeper(ctx);
-  const purchase = await ctx.env.DB.prepare("SELECT id,line_id,quantity,state FROM work_stock_purchases WHERE workspace_id=? AND id=?")
+  const purchase = await ctx.env.DB.prepare(`SELECT p.*,l.item,l.location FROM work_stock_purchases p
+    JOIN work_stock_lines l ON l.workspace_id=p.workspace_id AND l.id=p.line_id WHERE p.workspace_id=? AND p.id=?`)
     .bind(ctx.principal.workspaceId, purchaseId).first<Purchase>();
   if (!purchase) throw new ApiError(404, "not_found", "Purchase request not found");
   return purchase;
+}
+
+export async function sendStockPurchase(ctx: WorkContext, purchaseId: string, automatic = false) {
+  const purchase = await loadPurchase(ctx, purchaseId);
+  if (purchase.purse_reference) return purchase.line_id;
+  if (purchase.buyer !== "Purse" || purchase.state !== "raised")
+    throw new ApiError(409, "purchase_state", "Only a raised Purse request can be sent");
+  if (ctx.env.RER_DEMO === "1") {
+    if (automatic) return purchase.line_id;
+    throw new ApiError(409, "purse_demo", "Purse delivery is disabled in the demo");
+  }
+  const connection = await purseConnection(ctx);
+  if (!connection) {
+    if (automatic) return purchase.line_id;
+    throw new ApiError(409, "purse_setup", "An owner must connect Purse first");
+  }
+  if (purchase.purse_generation && purchase.purse_generation !== connection.generation)
+    throw new ApiError(409, "purse_connection_changed", "The Purse connection changed. Check the previous connection for the draft.");
+  const send = await purseDraftSender(ctx.env, connection);
+  const body = purchase.purse_body ?? purseDraftBody(connection, purchase);
+  const db = ctx.env.DB, w = ctx.principal.workspaceId, me = ctx.principal.userId;
+  await currentWorkPrincipal(ctx);
+  stockKeeper(ctx);
+  await assertAdoptionEffectAllowed(ctx, { resource: "stock_purchase", action: "send_purse_draft" });
+  // The provider deduplicates exact bytes within one integration. Pin both before sending,
+  // including when Linen stops after the write or loses Purse's response.
+  const intent = await db.prepare(`UPDATE work_stock_purchases SET purse_generation=?,purse_body=?,purse_attempts=purse_attempts+1,purse_rejected=0
+    WHERE workspace_id=? AND id=? AND buyer='Purse' AND state='raised' AND purse_reference IS NULL
+    AND (purse_generation IS NULL OR (purse_generation=? AND purse_body=?))
+    AND EXISTS(SELECT 1 FROM work_stock_purse_connection WHERE workspace_id=? AND generation=?)
+    RETURNING purse_attempts`)
+    .bind(connection.generation, body, w, purchase.id, connection.generation, body, w, connection.generation).first<{ purse_attempts: number }>();
+  if (!intent) {
+    const current = await loadPurchase(ctx, purchaseId);
+    if (current.purse_reference) return current.line_id;
+    throw new ApiError(409, "purse_delivery_changed", "The request or Purse connection changed. Reload stock.");
+  }
+  const reference = await send(purchase.id, body, purchase.estimate_cents);
+  if (reference === null) {
+    // A definitive refusal can be corrected only when no other attempt might have made the draft.
+    if (intent.purse_attempts === 1) {
+      await db.prepare(`UPDATE work_stock_purchases SET purse_generation=NULL,purse_body=NULL,purse_attempts=0,purse_rejected=1
+        WHERE workspace_id=? AND id=? AND purse_generation=? AND purse_reference IS NULL AND purse_attempts=1`)
+        .bind(w, purchase.id, connection.generation).run();
+    }
+    throw new ApiError(422, "purse_rejected", "Purse declined this delivery attempt. Check the connection and purchasing codes.");
+  }
+  const at = now();
+  await db.batch([
+    db.prepare("UPDATE work_stock_purchases SET purse_reference=? WHERE workspace_id=? AND id=? AND purse_generation=? AND purse_reference IS NULL")
+      .bind(reference, w, purchase.id, connection.generation),
+    db.prepare("INSERT INTO audit_events SELECT ?,?,?,?,?,?,? WHERE changes()>0")
+      .bind(id(), w, me, "work.stock_purchase_purse_draft", purchase.id,
+        JSON.stringify({ reference, currency: "USD", estimateCents: purchase.estimate_cents }), at),
+  ]);
+  return purchase.line_id;
 }
 
 async function decide(ctx: WorkContext, purchase: Purchase, from: string[], to: string, set: string, values: unknown[], action: string, detail: unknown) {

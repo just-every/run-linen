@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { action, fields } from './connected-helpers.mjs';
+import { startPurseEndpoint } from '../work/purse-endpoint.mjs';
 // ASSET-010: audit a stock room at phone and desktop width; 18 of 20 expected devices scanned, two missing open follow-ups.
 export async function assetAuditJourney({page,api,base,out}) {
   for (const [width,location] of [[390,'Denver stock room'],[1440,'Denver IT closet']]) {
@@ -100,4 +101,40 @@ export async function stockJourney({page,api,base,out}) {
     process.env.LINEN_CAPTURE && await line.screenshot({path:`${out}/ASSET-005-received-${width}.png`});
   }
   console.log('PASS ASSET-005 browser: last two spare monitors in Denver at 390 and 1440 raise a CDW request for 10 at $2,499.90 labelled not sent; order reference recorded and received into stock');
+}
+
+export async function purseStockJourney({page,api,base}) {
+  const purse = await startPurseEndpoint({ loseFirst: true });
+  const person = (await api('/people')).items.find(p => p.active);
+  const item = 'Purse reorder monitor';
+  try {
+    await page.setViewportSize({width:390,height:1000});
+    await page.goto(base+'/app#/assets');
+    await action(page,'Connect Purse',purse.config,'/stock-purchases/purse','Save Purse connection');
+    await page.getByText(purse.config.origin,{exact:true}).waitFor();
+    await action(page,'Add a stock line',{location:purse.location,item,kind:'accessory',onHand:1,threshold:0,reorderQuantity:10,unitEstimateUsd:'249.99',buyer:'Purse'},'/stock-lines','Add stock line',201);
+    const line = page.getByRole('article',{name:`${item} at ${purse.location}`,exact:true});
+    await scoped(page,line,'Allocate from stock',{personId:person.id,quantity:1,evidence:'Monitor handed to the employee'},'/allocate','Allocate');
+    const purchase = line.getByRole('article',{name:`Purchase request for ${item} at ${purse.location}`,exact:true});
+    await purchase.getByText('Awaiting Purse confirmation',{exact:true}).waitFor();
+    await purchase.getByText('$2,499.90 (10 × $249.99)',{exact:true}).waitFor();
+    assert.equal(await purchase.getByText('Draft created in Purse',{exact:true}).count(),0);
+    await scoped(page,purchase,'Retry Purse delivery',{},'/send','Retry delivery');
+    const reference = purse.attempts[0].request.id;
+    await purchase.getByText('Draft created in Purse',{exact:true}).waitFor();
+    for (const width of [390,1440]) {
+      await page.setViewportSize({width,height:1000});
+      await page.reload();
+      await purchase.getByText('Purse draft reference',{exact:true}).waitFor();
+      await purchase.getByText(reference,{exact:true}).waitFor();
+      assert.equal(await purchase.getByText('Retry Purse delivery',{exact:true}).count(),0);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Purse stock fits ${width}`);
+    }
+    assert.deepEqual(purse.errors,[]);
+    assert.deepEqual(purse.attempts.map(r=>r.duplicate),[false,true]);
+    assert.equal(purse.drafts.size,1);
+    console.log('PASS ASSET-005 browser: lost Purse response, retry and confirmed draft reference at 390 and 1440');
+  } finally {
+    await purse.close();
+  }
 }

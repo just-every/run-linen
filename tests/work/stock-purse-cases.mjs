@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { startPurseEndpoint } from './purse-endpoint.mjs';
+
+export async function purseStockChecks(api, personId) {
+  const purse = await startPurseEndpoint({ actual: true });
+  const connection = '/stock-purchases/purse';
+  const employee = { 'x-user': 'employee', 'x-roles': '["employee"]' };
+  const other = { 'x-workspace': 'purse-other-company' };
+  const ok = (response, status = 200) => {
+    assert.equal(response.status, status, JSON.stringify(response.value));
+    return response.value;
+  };
+  const create = item => api('/stock-lines', {
+    item, location: purse.location, kind: 'accessory', buyer: 'Purse',
+    onHand: 2, threshold: 1, reorderQuantity: 10, unitCents: 24999,
+  });
+  const allocate = line => api(`/stock-lines/${line.id}/allocate`, {
+    revision: line.revision, quantity: 1, personId, evidence: 'Monitor handed to the employee',
+  });
+  const retry = (purchase, headers) => api(`/stock-purchases/${purchase.id}/send`, {}, headers);
+  try {
+    assert.equal((await api(connection, purse.config, employee, 'PUT')).status, 403);
+    assert.equal((await api(connection, { ...purse.config, origin: purse.config.origin + '/path' }, {}, 'PUT')).status, 422);
+    assert.equal((await api(connection, { ...purse.config, origin: 'https://169.254.169.254' }, {}, 'PUT')).status, 422);
+    assert.equal(ok(await api(connection)).configured, false);
+
+    const oldLine = ok(await create('Unconfigured reorder cable'), 201);
+    const unsent = ok(await allocate(oldLine)).line.openPurchase;
+    assert.equal(unsent.sent, false);
+    assert.equal((await retry(unsent)).status, 409);
+    assert.equal(purse.attempts.length, 0);
+
+    const saved = ok(await api(connection, purse.config, {}, 'PUT'));
+    assert.deepEqual(Object.keys(saved).sort(), ['canConfigure', 'configured', 'origin', 'revision']);
+    assert.deepEqual(ok(await api(connection)), saved);
+    assert.equal(ok(await api(connection, undefined, other)).configured, false);
+
+    const healthy = ok(await allocate(ok(await create('Spare monitor'), 201))).line.openPurchase;
+    assert.equal(healthy.sent, true, 'The threshold allocation sends a draft immediately');
+    assert.equal(healthy.purse_reference, purse.attempts[0].request.id);
+    assert.equal(healthy.order_reference, null);
+    assert.equal(healthy.state, 'raised');
+
+    purse.dropNextResponse();
+    const line = ok(await create('USB-C monitor'), 201);
+    const allocated = ok(await allocate(line));
+    const pending = allocated.line.openPurchase;
+    assert.deepEqual([allocated.line.on_hand, pending.sent, pending.purse_unconfirmed, pending.purse_reference], [1, false, true, null]);
+    const secondAllocation = ok(await allocate(allocated.line));
+    assert.equal(secondAllocation.purchaseRaised, null);
+    assert.equal(purse.attempts.length, 2, 'An allocation with an open request does not send again');
+    assert.equal((await retry(pending, employee)).status, 403);
+    assert.equal((await retry(pending, other)).status, 404);
+    const sent = ok(await retry(pending)).openPurchase;
+    const [created, replay] = purse.attempts.slice(1);
+    assert.equal(created.duplicate, false);
+    assert.equal(replay.duplicate, true);
+    assert.equal(created.key, replay.key);
+    assert.equal(created.body, replay.body);
+    assert.deepEqual([created.request.status, created.request.currency, created.request.lines[0].quantity, created.request.lines[0].unitMinor, created.request.totalMinor],
+      ['draft', 'USD', '10', 24999, 249990]);
+    assert.equal(replay.request.id, created.request.id);
+    assert.equal(purse.drafts.size, 2, 'The lost response creates only one additional draft');
+    assert.deepEqual([sent.sent, sent.purse_unconfirmed, sent.purse_reference, sent.order_reference], [true, false, created.request.id, null]);
+    assert.equal(ok(await api(`/stock-lines/${line.id}`)).openPurchase.purse_reference, created.request.id);
+    assert.equal(ok(await retry(pending)).openPurchase.purse_reference, created.request.id);
+    assert.equal(purse.attempts.length, 3, 'An already confirmed draft is not sent again');
+    assert.deepEqual(purse.errors, []);
+    console.log(`PASS ASSET-005 Purse ${purse.actual ? 'local instance' : 'HTTP fixture'}: automatic draft, exact replay after loss, one draft and a persisted reference`);
+  } finally {
+    await purse.close();
+  }
+}

@@ -26,6 +26,7 @@ import { assetFinancialChecks } from './asset-financial-cases.mjs';
 import { timeChecks } from "./time-cases.mjs";
 import { problemChecks } from "./problem-cases.mjs";
 import { assetCustodyChecks, assetAuditChecks, assetStockChecks } from "./asset-custody-cases.mjs";
+import { purseStockChecks } from "./stock-purse-cases.mjs";
 import { assetContractChecks } from "./asset-contract-cases.mjs";
 import { classificationChecks, classificationEncryptionKey } from "./classification-cases.mjs";
 import { lifecycleEvidenceChecks } from "./lifecycle-evidence-cases.mjs";
@@ -74,7 +75,7 @@ const options = {
       compatibilityDate: "2026-09-01",
       d1Databases: { DB: "work-test" },
       r2Buckets: ["ATTACHMENTS"],
-      bindings: { ENCRYPTION_KEY: classificationEncryptionKey, APP_ORIGIN: 'https://help.example.test', MAIL_PROVIDER: 'sendgrid', MAIL_API_KEY: 'synthetic-linen-2', MAIL_FROM: 'reports@example.test' },
+      bindings: { ENCRYPTION_KEY: classificationEncryptionKey, APP_ORIGIN: 'https://help.example.test', AUTH_LOCAL: 'true', AUTH_ORIGIN: 'http://localhost', MAIL_PROVIDER: 'sendgrid', MAIL_API_KEY: 'synthetic-linen-2', MAIL_FROM: 'reports@example.test' },
     },
   ],
   d1Persist: join(dir, "d1"),
@@ -322,6 +323,8 @@ try {
   await assetCustodyChecks(api, person.value.id, await mf.getR2Bucket('ATTACHMENTS'));
   await assetAuditChecks(api, person.value.id);
   await assetStockChecks(api, person.value.id);
+  await db.exec(`INSERT INTO workspaces VALUES('purse-other-company','Purse test workspace','2026-01-01'); INSERT INTO memberships VALUES('purse-other-company','owner','["owner"]',1)`);
+  await purseStockChecks(api, person.value.id);
   await assetContractChecks(api,db);
   await assetFinancialChecks(api,(path,headers={})=>mf.dispatchFetch(`http://localhost${path}`,{headers}));
   const lifecycle = {
