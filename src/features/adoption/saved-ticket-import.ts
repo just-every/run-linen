@@ -4,7 +4,7 @@ import type { AppEnv } from '../../platform/types';
 import { ApiError, requiredString } from '../../platform/http';
 import { importBody } from './body';
 import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, sha256 } from '../../modules/import-kit/src/d1/index';
-import { parseExport, requireInput, type ImportInput } from './freshservice-import/format';
+import { parseExport, requireInput, type ImportInput, type ParsedExport } from './freshservice-import/format';
 import { mapping as freshserviceMapping } from './freshservice-import/mapping';
 import { identityMatcher } from '../history/identity';
 import { requestContext, jobContext } from './freshservice-import/context';
@@ -26,9 +26,19 @@ async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:T
   // Identity review grants record visibility only, never a membership or provider right.
   for (const userId of Object.values(parsed.identities)) requireInput(await c.env.DB.prepare('SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(context.destination,userId).first(), 'Identity mapping must name a current member of this workspace');
   const plan = await planD1Import(parsed.source,importer.map(parsed,context.destination,namespace),context);
-  return {plan,context};
+  return {plan,context,parsed};
 }
-const report = (plan:Awaited<ReturnType<typeof planD1Import>>) => ({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,artifacts:plan.source.artifacts.map(({original,...metadata})=>({...metadata,status:original?.status})),records:plan.entries.map(entry=>({sourceId:entry.source.sourceId,targets:entry.effects.map(e=>({kind:e.targetKind,id:e.targetId})),omissions:entry.unmapped,rejection:entry.rejection}))});
+function report(plan: Awaited<ReturnType<typeof planD1Import>>, freshservice?: ParsedExport) {
+  const records = plan.entries.map(entry => {
+    const sourceId = entry.source.sourceId;
+    const attachments = entry.effects.length ? freshservice?.tickets.get(sourceId)?.attachments ?? [] : [];
+    return {sourceId, targets:entry.effects.map(e=>({kind:e.targetKind,id:e.targetId})), omissions:entry.unmapped, rejection:entry.rejection,
+      ...(freshservice ? {attachments:attachments.map(({base64,...metadata}) => metadata)} : {}) };
+  });
+  return {fingerprint:plan.fingerprint, counts:{...plan.counts,
+    ...(freshservice ? {attachments:records.reduce((count, record) => count + (record.attachments?.length ?? 0), 0)} : {})},
+    diagnostics:plan.diagnostics, artifacts:plan.source.artifacts.map(({original,...metadata})=>({...metadata,status:original?.status})), records};
+}
 /** Mount behind Linen authenticated/CSRF middleware, alongside native adoption. */
 export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:TicketImporter) {
   const app=new Hono<AppEnv>();
@@ -41,7 +51,7 @@ export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:Ti
     const code=/^[A-Z][A-Z0-9_]+$/.test(message)?message:message.includes('IMPORT_ATOMIC_GUARD')?'IMPORT_ATOMIC_GUARD':'freshservice_import_failed';
     return c.json({error:{code,message:'Import refused; refresh the review or resolve the recorded conflict'}},code==='freshservice_import_failed'?422:409);
   });
-  app.post(`${base}/dry-run`,async c=>{const {plan}=await review(c,await importBody(c.req.raw),importer);return c.json(report(plan));});
+  app.post(`${base}/dry-run`,async c=>{const {plan,parsed}=await review(c,await importBody(c.req.raw),importer);return c.json(report(plan,importer.namespacePrefix==='freshservice'?parsed:undefined));});
   app.post(base,async c=>{
     const body=await importBody(c.req.raw),{plan,context}=await review(c,body,importer);
     requireInput(body.acceptOmissions===true,'Review and explicitly accept the listed omissions');

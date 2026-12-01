@@ -30,6 +30,8 @@ try{
  const stranger=await ok('/members','POST',{email:'stranger@example.test',name:'Stranger',password:'fixture stranger password',roles:['employee']},owner,201);
  const strangerAuth=await login('stranger@example.test','fixture stranger password');
  const input={account:'documented-fixture',identities:{'alex@example.test':employee.id},files:[{name:'tickets.csv',format:'tickets-csv',base64:(await readFile('tests/adoption/fixtures/freshservice/tickets.csv')).toString('base64')},{name:'conversations-101.json',format:'conversations-json',ticketId:'101',base64:(await readFile('tests/adoption/fixtures/freshservice/conversations-101.json')).toString('base64')}]};
+ const privateBytes=Buffer.alloc(42,0xff);
+ input.files.push({name:'diagnostic.txt',format:'attachment-file',ticketId:'101',conversationId:'802',attachmentId:'901',base64:privateBytes.toString('base64')});
  const before=await snapshot(),review=await ok(`${base}/dry-run`,'POST',{input},owner,200,{'X-Test-Read-Only':'1'});
  assert.equal(await snapshot(),before,'Dry-run changed persistent state');assert.equal(review.counts.input,2);assert.equal(review.counts.effects,2);assert.ok(review.records.every(r=>r.omissions.length>=3));
  assert.equal((await request(`${base}/dry-run`,'POST',{input},employeeAuth)).status,403);
@@ -57,12 +59,19 @@ try{
  const partial=await ok(`${base}/${job.id}/apply`,'POST',{},owner);assert.equal(partial.checkpoint,1);assert.equal(partial.state,'applying');
  await h.stop();await h.start();await complete(job.id,owner);await complete(job.id,owner);
  const workId=review.records.find(r=>r.sourceId==='101').targets[0].id;
- const native=await ok('/work/'+workId,'GET',undefined,owner);assert.equal(native.work.state,'paused');assert.equal(native.messages.length,3);assert.ok(native.messages.some(m=>m.visibility==='private'&&m.body.includes('PRIVATE diagnostic')));assert.equal(native.attachments.length,0);
+ const native=await ok('/work/'+workId,'GET',undefined,owner);assert.equal(native.work.state,'paused');assert.equal(native.messages.length,3);assert.ok(native.messages.some(m=>m.visibility==='private'&&m.body.includes('PRIVATE diagnostic')));assert.equal(native.attachments.length,1);
+ const [privateFile]=native.attachments, download=await request('/attachments/'+privateFile.id,'GET',undefined,owner);
+ assert.equal(privateFile.visibility,'private');
+ assert.equal(download.status,200);
+ assert.equal(privateFile.sha256,createHash('sha256').update(privateBytes).digest('hex'));
+ assert.equal(createHash('sha256').update(Buffer.from(await download.arrayBuffer())).digest('hex'),privateFile.sha256);
+ assert.equal((await request('/attachments/'+privateFile.id,'GET',undefined,employeeAuth)).status,404);
  const employeeRead=await ok('/work/'+workId,'GET',undefined,employeeAuth);assert.equal(employeeRead.messages.length,2);assert.ok(!JSON.stringify(employeeRead).includes('PRIVATE diagnostic'));
+ assert.equal(employeeRead.attachments.length,0);
  assert.equal((await request('/work/'+workId,'GET',undefined,strangerAuth)).status,404);
  assert.equal((await request(`${base}/${job.id}/artifacts/0`,'GET',undefined,employeeAuth)).status,404);
- const artifacts=await ok(`${base}/${job.id}/artifacts`,'GET',undefined,owner);assert.equal(artifacts.artifacts.length,2);
- for(let i=0;i<2;i++){const artifact=artifacts.artifacts[i],response=await request(`${base}/${job.id}/artifacts/${i}`,'GET',undefined,owner);assert.equal(response.status,200);assert.deepEqual(Buffer.from(await response.arrayBuffer()),Buffer.from(input.files.find(f=>f.name===artifact.name).base64,'base64'));}
+ const artifacts=await ok(`${base}/${job.id}/artifacts`,'GET',undefined,owner);assert.equal(artifacts.artifacts.length,input.files.length);
+ for(const [i,artifact] of artifacts.artifacts.entries()){const response=await request(`${base}/${job.id}/artifacts/${i}`,'GET',undefined,owner);assert.equal(response.status,200);assert.deepEqual(Buffer.from(await response.arrayBuffer()),Buffer.from(input.files.find(f=>f.name===artifact.name).base64,'base64'));}
  assert.equal((await ok(`${base}/${job.id}/history`,'GET',undefined,owner)).records.length,2);
  const db=await h.db();for(const table of ['execution_grants','execution_plans','execution_outbox','work_intake_events','work_obligations'])assert.equal((await db.prepare(`SELECT count(*) n FROM ${table}`).first()).n,0,table+' must stay inert');
  console.log('PASS durable partial apply/restart/resume, idempotence, native relational readback, private-note fences, exact retained artifacts and inert import');
@@ -89,6 +98,7 @@ try{
  assert.equal((await request('/session','GET',undefined,employeeAuth)).status,401);
  const after=await snapshot();assert.ok(!after.includes('PRIVATE diagnostic'),'Private source remains after erasure');assert.ok(!after.includes('Public update: a replacement dock'),'Retained original still contains erased source');
  assert.equal((await request(`${base}/${job.id}/artifacts/0`,'GET',undefined,owner)).status,410);
+ assert.equal((await request('/attachments/'+privateFile.id,'GET',undefined,owner)).status,404);
  const replay=await request(`${base}/dry-run`,'POST',{input},owner);assert.ok([409,422].includes(replay.status),await replay.clone().text());
  // A retained pre-bridge session has no issued version proof and cannot
  // authorize the owner; a fresh sign-in retains access to the same import.

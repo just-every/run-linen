@@ -166,7 +166,9 @@ export function assertNoCredentials(value: unknown, policy?: PaginationCursorPol
       }
     } else if (typeof item === 'string') {
       // Relative pagination links receive the same check as absolute links.
-      if (!looksLikeUrl(item)) return;
+      // Opaque values such as attachment base64 can start with a slash. Without
+      // userinfo, query or percent delimiters there is no URL credential to check.
+      if (!looksLikeUrl(item) || !/[@?%]/.test(item)) return;
       const url = new URL(item, 'https://credential-check.invalid');
       const structure = decodedCredentialText(credentialUrlStructure(item, policy).split('#')[0]);
       const decodedUrl = new URL(structure, 'https://credential-check.invalid');

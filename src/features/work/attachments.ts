@@ -5,6 +5,7 @@ import { safeFileName, safeContentType, sha256Hex } from "./mail-attachment";
 import { ApiError, id, now } from "../../platform/http";
 import { QUOTE_VISIBILITY, readCatalogQuote } from "./catalog-quotes";
 import { getWork, type WorkContext } from "./core";
+import { attachmentObject } from './attachment-bytes';
 export async function storeAttachment(
   ctx: WorkContext,
   workId: string,
@@ -72,7 +73,7 @@ export async function readAttachment(ctx: WorkContext, attachmentId: string) {
   const work = await getWork(ctx, row.work_id);
   if (!workAttachmentAllowed(ctx.principal,work,row.visibility==='private'))
     throw new ApiError(404, "not_found", "Attachment not found");
-  const blob = await ctx.env.ATTACHMENTS.get(row.blob_key);
+  const blob = await attachmentObject(ctx.env, ctx.principal.workspaceId, row.blob_key);
   if (!blob)
     throw new ApiError(
       503,
@@ -81,5 +82,8 @@ export async function readAttachment(ctx: WorkContext, attachmentId: string) {
     );
   const current=await getWork(ctx,row.work_id);
   if(!workAttachmentAllowed(ctx.principal,current,row.visibility==='private'))throw new ApiError(404,'not_found','Attachment not found');
+  const present = await ctx.env.DB.prepare('SELECT 1 FROM work_attachments WHERE workspace_id=? AND id=? AND work_id=? AND visibility=? AND blob_key=?')
+    .bind(ctx.principal.workspaceId, attachmentId, row.work_id, row.visibility, row.blob_key).first();
+  if (!present) throw new ApiError(404, 'not_found', 'Attachment not found');
   return { blob, name: row.name };
 }
