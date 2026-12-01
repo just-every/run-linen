@@ -6612,7 +6612,7 @@
       "executable": false
     },
     "tests/adoption/runtime.mjs": {
-      "sha256": "22fd687377eb9769a7041e8c49609f8ad039f2859cf87a30b2792788999bb295",
+      "sha256": "777bc72e8a4c5bed4eef90e4da329d2ce715e6517367fb6b5e7c765ff4b6c468",
       "executable": false
     },
     "tests/adoption/servicenow-import-cases.mjs": {

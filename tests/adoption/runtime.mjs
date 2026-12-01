@@ -41,7 +41,12 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  assert.ok(manifest.excluded.some(reason=>reason.startsWith('work_ticket_workflow_notices:')));
  const archivedWorkflow=manifest.chunks.filter(chunk=>chunk.kind==='records')
   .flatMap(chunk=>JSON.parse(chunks.get(chunk.ordinal).toString())).find(record=>record.table==='work_ticket_workflow_versions');
- const retainedWorkflow=(await ok(`/imports/${imp.id}/records`,'GET',undefined,dest)).data.find(row=>row.table_name==='work_ticket_workflow_versions');
+ let retainedWorkflow,cursor;
+ do {
+  const page=await ok(`/imports/${imp.id}/records${cursor?`?cursor=${encodeURIComponent(cursor)}`:''}`,'GET',undefined,dest);
+  retainedWorkflow=page.data.find(row=>row.table_name==='work_ticket_workflow_versions');
+  cursor=page.cursor;
+ } while(!retainedWorkflow&&cursor);
  assert.equal(retainedWorkflow?.state,'history_only');
  assert.deepEqual(JSON.parse(retainedWorkflow.row_json),archivedWorkflow.row);
  assert.equal((await ok('/ticket-workflow','GET',undefined,dest)).current,null,'Workspace restore preserves the rule as history without publishing it');
