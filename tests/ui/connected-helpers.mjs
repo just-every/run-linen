@@ -2,16 +2,6 @@ import assert from 'node:assert/strict';
 export const local = ms => new Date(Date.now() + ms).toISOString().slice(0,16);
 export const later = ms => new Date(Date.now() + ms).toISOString();
 export async function finishFirstRun(page, base) {
-  // The isolated legacy password fixtures have no native claim configured.
-  const setup = await page.request.get(base + '/api/v1/setup');
-  assert.ok(setup.ok(), 'Read the installation setup mode');
-  if ((await setup.json()).bootstrapTokenRequired === false) {
-    const session = await page.request.get(base + '/api/v1/session');
-    assert.ok(session.ok(), 'Legacy setup created a session');
-    assert.ok((await session.json()).principal.roles.includes('owner'), 'Legacy setup created an owner');
-    await page.getByRole('heading', {name:'Requests', exact:true}).waitFor();
-    return;
-  }
   await page.goto(base + '/setup');
   await page.getByRole('heading', {name:'Finish setup',exact:true}).waitFor();
   await page.getByLabel('I confirm this owner account is ready to use.').check();

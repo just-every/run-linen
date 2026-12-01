@@ -4,7 +4,7 @@ Start with a fresh local checkout from the [source setup instructions](../ONBOAR
 
 | What you want to change | Where to change it |
 | --- | --- |
-| Portal name, colours, logo and wording | In **Settings → Connections & setup → Portal branding**, set **Portal name**, **Primary color**, **Accent color** and an optional **New request prompt**. The name and colours appear in the signed-in portal. The prompt labels the new-request message box. |
+| Portal name, colours, logo and wording | In **Settings → Connections & setup → Portal branding**, set **Portal name**, **Primary color** and **Accent color**. Upload a **Logo** and set a **New request prompt** if desired. The prompt labels the new-request message box. |
 | A site, branch, depot or terminal on a request | In **Portal branding**, set **Location field label** and enter the approved choices one per line. The list appears on new requests and is optional. Leave both fields blank to disable it. |
 | Default assignment | Create an agent group, then add a routing rule with no conditions. Place it after any specific rules you want to take precedence. See [the Northwind example](../examples/northwind-freight/README.md#route-new-requests-to-dispatch). |
 | A spreadsheet of requests by location | In **Reports → Custom reports → Build a custom report**, choose **Tickets** and **Location**. Select **Preview report**, save the report, then use **Export CSV** or **Export XLSX**. Add **Record ID** and **Title** to identify individual tickets, or group by **Location** for counts. |

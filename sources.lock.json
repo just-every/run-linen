@@ -663,7 +663,7 @@
       "executable": false
     },
     "docs/adapt-linen.md": {
-      "sha256": "3f998d417abc9033ebff45098cdefc7dd0d5ea44df9da3ae1347090b175e7ea5",
+      "sha256": "94f0f442c5751bb9e8c7f1b787ec58e081d5fe6d36ee9eb75f840688bbe6ba82",
       "executable": false
     },
     "docs/agents.md": {
@@ -1319,7 +1319,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "25d8ebb91bbd5030657f3ab61b2ca112a88897e93f5e5ce20418fe628985aeb7",
+      "sha256": "53f180b1277acd6fdcea397567beb50d1b90056ead45caa0d23e6bad9351349e",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -7027,7 +7027,7 @@
       "executable": false
     },
     "tests/ui/connected-helpers.mjs": {
-      "sha256": "5f29a78730ba43ea678f5666e2df4bae3f3bccc8eceeecefda2228017b594f27",
+      "sha256": "6405c481029c47f1842b4b465e999340233c2851693c39b45aed3d1941301961",
       "executable": false
     },
     "tests/ui/connected-lifecycle.mjs": {

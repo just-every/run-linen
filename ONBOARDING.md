@@ -59,12 +59,13 @@ local settings private and use the ready address reported by RER for this
 checkout. Leave the dev command running while you open the Lobby or use the app.
 
 For headless owner entry, RER prepares Chromium on the first run. Allow time
-for that download and for the first render. If setup reports that the app is
-running and then fails opening it, run `rer dev --foreground` with the same
-checkout and owner settings. Wait for `RER_READY`. `RER_OPEN` is a private
-owner-entry URL. Use it privately, and confirm the owner on **Finish setup**
-if the app presents that page. Browser tests use the checkout's Playwright
-version. After setup, developers can install its Chromium with
+for that download and for the first render. In a container that leaves exited
+child processes unreaped, `rer setup` can exit 1 during cleanup after printing
+**First owner claimed**. Run `rer dev --foreground` in the same checkout so RER
+can reuse the saved owner and database. Wait for `RER_READY`. Keep the
+`RER_OPEN` owner-entry URL private, and confirm the owner on **Finish setup**
+if the app presents that page. After setup, developers can install the
+checkout's Playwright Chromium with
 `pnpm exec playwright install chromium`.
 
 With an owner session, continue with [Adapt Linen to a business](docs/adapt-linen.md).
