@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "348b315e665a2bfc0b462649a0c02341fa8c43372a30a30fe2e42efed723298a",
+      "sha256": "484742cb168d45a058564abab4cc7d59134af1a9de83086215017de6f9a162ab",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "89567a3f04ce6f0e188e0700a57600bd9fabaab9a40eed2db45c52ce7d970af9",
+      "sha256": "c7c57a89271737afa3bdb74124894c5e3c028875af8c67b3c90f2ac493dbe30b",
       "executable": false
     },
     "DEMO.md": {
@@ -676,11 +676,11 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "6fd79911f79b7f62af789eb2e54fd172d6d25cbc9313c136ead4ca4b32397916",
+      "sha256": "69465f4a544deaf20ae51680d5e8f3b87a6cbdea8b653e6ae31b083311d8471b",
       "executable": false
     },
     "docs/connections.md": {
-      "sha256": "3a8eaa449b0c21c3b08866dbaf012979d75126089d4700074f3b1ce97f84c78f",
+      "sha256": "95bf50d3a125e93ea564181ed13e50431226a2356fdb33192039677cee2d8bec",
       "executable": false
     },
     "docs/contract/adopted-defaults.md": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/features/connections/API.md": {
-      "sha256": "ca33bfa367dae74ed83634125ec13437ccb59571573a79dd8c6c2b3030d231ee",
+      "sha256": "c593c5f7cb0a327f61ba0b81da78f9288c87834b9c7435c05b000cc2f3075189",
       "executable": false
     },
     "src/features/connections/core.ts": {
@@ -2244,7 +2244,7 @@
       "executable": false
     },
     "src/features/connections/index.ts": {
-      "sha256": "8d938c38cc90401f244ca10484217e82b0b12692cb1ab22774aef866f355aa02",
+      "sha256": "8e688d786ba461c805f94ff2a90d37670f97779a4d56328df6ebc78a4e49517b",
       "executable": false
     },
     "src/features/connections/mailbox-provider.ts": {
@@ -2276,7 +2276,15 @@
       "executable": false
     },
     "src/features/connections/validation.ts": {
-      "sha256": "5e0b8ac554544f91505ddad64d8c7930ebf81bc1739dcdb35b84d43d5d7781e5",
+      "sha256": "1326bc85b36609120f70e3a1c121b0da83bd50b7c7671cd734f43e934d616749",
+      "executable": false
+    },
+    "src/features/connections/willow-roster.ts": {
+      "sha256": "dcba05ce1307ca6e5889449c24638bfde9c884cc32710febb4f93ccb4e94062a",
+      "executable": false
+    },
+    "src/features/connections/willow.ts": {
+      "sha256": "fa2c5d27c2a4abe0952911a68f971fc3201e3a3dc3060e70418ecbc186f829b0",
       "executable": false
     },
     "src/features/execution/access.ts": {
@@ -3420,7 +3428,7 @@
       "executable": false
     },
     "src/features/work/lifecycle-amend.ts": {
-      "sha256": "5fa5985926256e97df8ff2ea273ff3788b3bec27adf599d1ce717d3e998b3461",
+      "sha256": "d70282ae3fd886388c47b39cd08ad6feb1b6599b28fe63ebf649de1f5213abe1",
       "executable": false
     },
     "src/features/work/lifecycle-evidence.ts": {
@@ -3436,7 +3444,7 @@
       "executable": false
     },
     "src/features/work/lifecycle-tasks.ts": {
-      "sha256": "cade569a2ad7938bbd9c0dde22efd27ef0be25d5b47c1e591b7366f13c1d547e",
+      "sha256": "fe465b454d6b395cc21f157779c0b8c85e13e1d6842f5b1ad048469963b5014c",
       "executable": false
     },
     "src/features/work/lifecycle-template-routes.ts": {
@@ -3448,7 +3456,7 @@
       "executable": false
     },
     "src/features/work/lifecycle.ts": {
-      "sha256": "f13fc5ba1fe0a97dbc77d3cf0134f16c4b59dbcc35103860bc8a70791cfa4816",
+      "sha256": "20c3799ddd0c09d510a9513edcd82d66a9eca1aa87d0bbebf3d252cbcec5e0ad",
       "executable": false
     },
     "src/features/work/mail-attachment.ts": {
@@ -3584,7 +3592,7 @@
       "executable": false
     },
     "src/features/work/resources.ts": {
-      "sha256": "a2b51cda505c8fb3fd06f8be9685d551d10fe08177b16b71b32654f8837c2554",
+      "sha256": "676269554efae587e5788e65dc4af4ddbed51c5a42696900d92af67766ec0b98",
       "executable": false
     },
     "src/features/work/response-assistance.ts": {
@@ -5624,7 +5632,7 @@
       "executable": false
     },
     "src/platform/connection-config.ts": {
-      "sha256": "bd7e22d7a98eba9c7cfb01e09a86a3bd13ef95018ae00311e8c320abd0d0ff90",
+      "sha256": "ed7984935230658a1e820dda55bd508008321070c5a5432956967958f0ca3b72",
       "executable": false
     },
     "src/platform/crypto.ts": {
@@ -5715,6 +5723,10 @@
       "sha256": "786029d3795e68b11c0ad346fbda92473297f29374d56ab11facf83f8bf6dce7",
       "executable": false
     },
+    "src/platform/willow-config.ts": {
+      "sha256": "5b51dfff8d3be5d233570c71f2e705ad1d7ce38a0253ecccd8749da83368608d",
+      "executable": false
+    },
     "src/router.tsx": {
       "sha256": "8e28d274af3e0490efcc0de2537d6808583814cc1f18298f2d9516f30cdc1af4",
       "executable": false
@@ -5732,7 +5744,7 @@
       "executable": false
     },
     "src/scheduler.ts": {
-      "sha256": "717cd239e7bcecd971b168fca23b27f7bddebf914564856cd9720c27ca460476",
+      "sha256": "82e30b0ddc25d7e81341e0f39a4a0b821635e25644e241963a35c0ffff3e68bd",
       "executable": false
     },
     "src/server.dev.ts": {
@@ -6040,11 +6052,11 @@
       "executable": false
     },
     "src/ui/connection-form.tsx": {
-      "sha256": "c7ec33cedf00ab28778beeb7b6285676f1debfd471fa8fc9e1f43a8a4677be62",
+      "sha256": "2c101e8e4509eeb8bee764a026aee21cc55a3bdc94187b4bc82dd2327d371f6c",
       "executable": false
     },
     "src/ui/connections.tsx": {
-      "sha256": "1f9c07ebe77c53f7a0d757b58ede40daa3e061b79aa5e953d95539d97cc66160",
+      "sha256": "312fe59ee3a5a50ab1f93a862d82eec572ebb9109af0cf907a2bdd7cd3fd63af",
       "executable": false
     },
     "src/ui/context.tsx": {
@@ -7436,7 +7448,7 @@
       "executable": false
     },
     "tests/work/runtime.mjs": {
-      "sha256": "06ba227b88c0e1d988fc1723d4ab77edc9be38e629d2755547c85f09c9a133a1",
+      "sha256": "8f74e78a352e2ba2aa1adb5e2073f55bd689a48a3054c3b3f4a439f62e5aac50",
       "executable": false
     },
     "tests/work/search-cases.mjs": {
@@ -7457,6 +7469,10 @@
     },
     "tests/work/walkup-cases.mjs": {
       "sha256": "44d20a86a1c9e69625fedc314990f1acc0513832a0a8fb076d84d425a31404a9",
+      "executable": false
+    },
+    "tests/work/willow-cases.mjs": {
+      "sha256": "aa83622e0c1734d26eb94d54da155c670799825cd4a4111588756014f4c685c1",
       "executable": false
     },
     "tests/work/work-saved-cases.mjs": {

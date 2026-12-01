@@ -8,7 +8,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | --- | --- | --- | --- |
 | 1 | Everyone set up. Everything working. Linen answers IT requests, grants access, sets up new hires, offboards leavers, tracks every laptop, and checks that everyone can work. | `E1` partial; `E2` partial; `E3` partial; `E4` partial; `AGENT-003` partial | partial |
 | 2 | 100% free, open source alternative to ServiceNow, Freshservice and Jira Service Management. | `BASE-001` partial | partial |
-| 3 | Hired in Rippling. Planned in Linen. Rippling adds a new hire, and Linen dates every task for IT, HR and her manager back from her first day. | `LIFE-001` missing; `LIFE-002` partial | partial |
+| 3 | Hired in Rippling. Planned in Linen. Rippling adds a new hire, and Linen dates every task for IT, HR and her manager back from her first day. | `LIFE-001` partial; `LIFE-002` partial | partial |
 | 4 | Her laptop, at her door. Linen takes it from stock, sets up zero-touch enrollment before it ships, tracks the box and fixes what stalls it. | `LIFE-004` partial; `ASSET-005` partial | partial |
 | 5 | Day one, checked. An item counts only when Linen sees it work: a sign-in, a message, a compliant laptop. | `AGENT-003` partial; `A4` done | partial |
 | 6 | Commitment: every new hire signs in to every baseline app on day one. | `AGENT-009` done; `F1` done | done |

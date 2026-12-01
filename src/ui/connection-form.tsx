@@ -8,6 +8,7 @@ export const providers = [
   { value: "microsoft-graph", label: "Microsoft identity & licenses" },
   { value: "github", label: "GitHub repository access" },
   { value: "freshservice", label: "Freshservice existing desk" },
+  { value: "willow", label: "Willow HRIS" },
   { value: "workflow-probe", label: "Independent workflow verifier" },
   { value: "openai", label: "OpenAI reasoning" },
   { value: "controlled-deployment", label: "Owned release endpoint" },
@@ -37,7 +38,25 @@ export function ConnectionForm({
     old = existing ? JSON.parse(text(existing.config_json, "{}")) : {},
     required = !existing;
   const fields: Field[] =
-    provider === "okta"
+    provider === "willow"
+      ? [
+          { name: "rosterUrl", label: "Willow roster API URL", value: old.rosterUrl, required: true,
+            hint: "Use the JSON roster link from your Willow installation. HTTPS is required outside local development." },
+          { name: "token", label: "Read-only roster credential", type: "password", required },
+          { name: "timezone", label: "Employment timezone", value: old.timezone ?? "UTC", required: true,
+            hint: "Use an IANA timezone such as America/Chicago. Date-only changes take effect at local midnight." },
+          { name: "effectiveFrom", label: "Start tracking changes on", type: "date", value: old.effectiveFrom, required: true,
+            hint: "Linen starts new plans for dates on or after this day." },
+          { name: "itemsPath", label: "Roster list JSON Pointer", value: old.itemsPath, hint: "Leave blank if Willow returns the list at the root." },
+          { name: "idPath", label: "Employee ID JSON Pointer", value: old.idPath, required: true },
+          { name: "namePath", label: "Display name JSON Pointer", value: old.namePath, required: true },
+          { name: "startPath", label: "Start date JSON Pointer", value: old.startPath, required: true },
+          { name: "endPath", label: "Termination date JSON Pointer", value: old.endPath, required: true,
+            hint: "This field must be null while employment has no termination date." },
+          { name: "nextPath", label: "Next page cursor JSON Pointer", value: old.nextPath },
+          { name: "cursorParam", label: "Cursor query parameter", value: old.cursorParam },
+        ]
+      : provider === "okta"
       ? [
           { name: "orgUrl", label: "Okta organization URL", required: true, value: old.orgUrl, hint: "Your exact HTTPS Okta organization origin." },
           { name: "apiToken", label: "Scoped API token", type: "password", required },
@@ -211,7 +230,11 @@ export function ConnectionForm({
           providers.find((p) => p.value === provider)?.label,
       );
     let config: RecordValue, secret: unknown;
-    if (provider === "okta") {
+    if (provider === "willow") {
+      const { token, ...mapping } = values;
+      config = { itemsPath: "", ...mapping };
+      secret = token;
+    } else if (provider === "okta") {
       config = { orgUrl: values.orgUrl };
       secret = values.apiToken ? JSON.stringify({ apiToken: values.apiToken }) : undefined;
     } else if (provider === "microsoft-graph") {
@@ -311,7 +334,9 @@ export function ConnectionForm({
         </select>
       </label>
       <p>
-        {provider === "microsoft-graph"
+        {provider === "willow"
+          ? "Connect one employer’s Willow roster. Copy the field paths from its JSON response, such as /employment/startDate. After the read check passes, select Willow as the workspace’s HR source."
+          : provider === "microsoft-graph"
           ? "Use your administrator-approved application. Linen reads the supported directory facts before you review actual service ownership."
           : provider === "github"
             ? "Bind one workspace member to their GitHub identity and one repository. Checking reads current repository permission; it does not change access."

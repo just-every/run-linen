@@ -9,6 +9,7 @@ its details. Credentials are encrypted and never shown again.
 | Connection | What you enter |
 |---|---|
 | Microsoft identity & licenses | Your tenant ID and an approved application's client ID and secret |
+| Willow HRIS | Your roster JSON URL, scoped read credential, field paths and the date to start tracking changes |
 | Freshservice existing desk | Your exact `tenant.freshservice.com` domain and an API key |
 | GitHub repository access | One repository, the workspace member ID, their exact GitHub login and numeric user ID, and a token authorized to read that repository's metadata |
 | OpenAI reasoning | An API key, the model to use, price estimates and spending limits |
@@ -19,6 +20,32 @@ its details. Credentials are encrypted and never shown again.
 Each connection card shows its state. **Check connection** runs its read check again; a passed
 check proves only that read. **Edit connection** changes its details, and **Disconnect this
 source** removes the stored credential.
+
+## Connect a self-hosted Willow roster
+
+1. In Willow, issue an employer-scoped API credential that can read the roster and
+   its employee identifiers, display names, start dates and termination dates. Use
+   the JSON roster link under **For agents and integrations** in your installation.
+2. In Linen, add **Willow HRIS**. Enter the exact roster URL and credential. Map the
+   roster array and the four fields using JSON Pointers. For example, a roster
+   object with an `employees` array uses `/employees`, and an employee with a
+   nested `employment.startDate` field uses `/employment/startDate`.
+   Active employees need an explicit null termination date. For cursor
+   pagination, enter the next-cursor pointer and its query parameter name.
+3. Choose the employment timezone and the date from which Linen should open new
+   plans. For date-only values, Linen uses midnight in that timezone. Start-date
+   changes can still move an already admitted plan before that cutoff.
+4. Select **Check connection**, then **Use as HR source**. Use **Sync Willow now** to run
+   the same read on demand. The configured workspace scheduler reads the selected
+   source at its usual interval. View the resulting work in **People**.
+
+Create join and leave task templates and one business calendar for the employment
+timezone to add dated team tasks. Linen uses Willow's stable employee ID within
+the connection. It creates no account bindings from names or email addresses.
+A later start date reschedules open work in the same plan and preserves completed
+tasks. A termination date opens a separate offboarding plan. Repeated reads keep
+existing plans and task IDs. A removed or revised termination date is flagged for
+owner review. The connector uses read-only roster requests.
 
 ## Keep a repository commitment
 

@@ -31,6 +31,15 @@ const zoned = (y: number, m: number, d: number, hour: number, zone: string) => {
   for (let i = 0; i < 3; i++) { const w = wall(t, zone); t = Date.UTC(y, m - 1, d, hour) - (Date.UTC(w.y, w.m - 1, w.d, w.h, w.mi, w.s) - t); }
   return t;
 };
+/** Convert a provider calendar date at local midnight, rejecting a skipped local date. */
+export function localLifecycleDate(date: string, timezone: string) {
+  const [year, month, day] = date.split('-').map(Number);
+  const instant = zoned(year, month, day, 0, timezone);
+  const local = wall(instant, timezone);
+  if (local.y !== year || local.m !== month || local.d !== day || local.h !== 0)
+    throw new ApiError(422, 'ambiguous_time', 'The employment date requires an explicit effective time in this timezone');
+  return new Date(instant).toISOString();
+}
 /** The instant `days` business days before (negative) or after the anchor's local day, at the calendar's opening hour. Zero keeps the anchor. */
 export function shiftBusinessDays(calendar: BusinessCalendar, anchor: string, days: number) {
   if (days === 0) return new Date(anchor).toISOString();
@@ -76,11 +85,11 @@ export const taskStatements = (ctx: WorkContext, workId: string, lifecycleId: st
   .bind(t.obligationId, ctx.principal.workspaceId, workId, lifecycleId, `template:${t.source.templateId}:${t.source.key}`, personId, t.dueAt, t.state, t.ownerId, t.note, t.title, t.groupId, t.remindAt, JSON.stringify(t.source)),obligationHistory(ctx,{id:t.obligationId,work_id:workId,beneficiary_id:personId,owner_id:t.ownerId},'lifecycle.task_created',null,{state:t.state,title:t.title,owner:t.ownerId,group:t.groupId,dueAt:t.dueAt,remindAt:t.remindAt},now())]);
 
 /** An effective-date amendment re-dates every open template task from its recorded anchor; a cancellation cancels them. */
-export async function redateLifecycleTasks(ctx: WorkContext, lifecycleId: string, change: { effectiveAt: string | null; cancel: boolean; timezone: string; ownerId: string }) {
+export async function lifecycleTaskDateStatements(ctx: WorkContext, lifecycleId: string, change: { effectiveAt: string | null; cancel: boolean; timezone: string; ownerId: string }) {
   const db = ctx.env.DB, w = ctx.principal.workspaceId;
-  if (!change.cancel&&!change.effectiveAt) return;
+  if (!change.cancel&&!change.effectiveAt) return [];
   const rows = (await db.prepare("SELECT * FROM work_obligations WHERE workspace_id=? AND lifecycle_id=? AND kind='task.manual' AND state IN ('pending','blocked') AND template_json IS NOT NULL").bind(w,lifecycleId).all<any>()).results;
-  if(!rows.length)return;
+  if(!rows.length)return [];
   const calendar=change.cancel?null:await calendarFor(ctx,change.timezone,change.ownerId);
   const writes:D1PreparedStatement[]=[],at=now();
   for(const row of rows){
@@ -93,7 +102,7 @@ export async function redateLifecycleTasks(ctx: WorkContext, lifecycleId: string
       writes.push(db.prepare('UPDATE work_obligations SET due_at=?,remind_at=?,reminded_at=NULL,revision=revision+1 WHERE workspace_id=? AND id=? AND revision=? AND state=?').bind(dueAt,remindAt,w,row.id,row.revision,row.state),obligationHistory(ctx,row,'lifecycle.task_rescheduled',{dueAt:row.due_at,remindAt:row.remind_at,revision:row.revision},{dueAt,remindAt,revision:row.revision+1},at));
     }
   }
-  if(writes.length)await db.batch(writes);
+  return writes;
 }
 
 interface TaskRow { id: string; work_id: string; lifecycle_id: string; owner_id: string; group_id: string | null; state: string; revision: number; title: string; due_at: string; remind_at: string | null; reminded_at: string | null; beneficiary_id: string; cancelled_at: string | null; kind: string; effective_at: string; person_name: string }

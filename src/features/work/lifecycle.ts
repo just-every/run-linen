@@ -42,7 +42,10 @@ export function effectiveInstant(value: string, timezone: string) {
     );
   return new Date(value).toISOString();
 }
-export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
+/** An internal connector can fence its source selection in the same write as a plan. */
+export type LifecycleSourceGuard = (key: string) => D1PreparedStatement;
+
+export async function createLifecycle(ctx: WorkContext, input: LifecycleInput, sourceGuard?: LifecycleSourceGuard) {
   await currentWorkPrincipal(ctx);
   permit(ctx, ["owner", "hr", "integration"]);
   if (
@@ -241,6 +244,7 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
   }, {
     admittedLifecycleBeneficiary: input.personId,
     statements: (workId) => [
+      ...(sourceGuard ? [sourceGuard(`${lifecycleId}:source`)] : []),
       ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN NOT EXISTS(SELECT 1 FROM work_lifecycle WHERE workspace_id=? AND source=? AND person_id=? AND source_revision>?) THEN 1 ELSE 0 END)`).bind(lifecycleId, ctx.principal.workspaceId, input.source, input.personId, input.sourceRevision),
       // Plain INSERT makes a concurrent source replay roll back the entire intake.
       ctx.env.DB.prepare(
@@ -265,7 +269,7 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
       ...taskStatements(ctx, workId, lifecycleId, input.personId, taskPlan.planned),
       ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN ${templateGuardSql} THEN 1 ELSE 0 END)`)
         .bind(`${lifecycleId}:templates`, ctx.principal.workspaceId, templateFingerprint(activeTemplates)),
-      ctx.env.DB.prepare("DELETE FROM work_fulfilment_link_guards WHERE id IN (?,?,?)").bind(lifecycleId, `${lifecycleId}:policies`, `${lifecycleId}:templates`),
+      ctx.env.DB.prepare("DELETE FROM work_fulfilment_link_guards WHERE id IN (?,?,?,?)").bind(lifecycleId, `${lifecycleId}:policies`, `${lifecycleId}:templates`, `${lifecycleId}:source`),
     ],
   }); } catch (error) {
     if (String(error).includes("UNIQUE constraint failed: work_lifecycle"))

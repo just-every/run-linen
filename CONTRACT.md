@@ -2949,8 +2949,8 @@ Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0c
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 4 | 21 | 0 | 25 |
-| Target and push further | 34 | 103 | 37 | 174 |
-| All | 38 | 124 | 37 | 199 |
+| Target and push further | 34 | 104 | 36 | 174 |
+| All | 38 | 125 | 36 | 199 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -3041,7 +3041,7 @@ Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0c
 | `ACCESS-008` | Application catalog and owners | target | done | `src/features/work/application-registry.ts`, `src/features/work/application-catalog.ts`, `tests/work/application-cases.mjs`, `tests/adoption/application-cases.mjs`, `tests/ui/application-journey.mjs`; `tests/work/application-cases.mjs` (applicationChecks); `tests/adoption/application-cases.mjs` (checkArchiveApplications); `tests/ui/application-journey.mjs` (applicationJourney) | |
 | `ACCESS-009` | User access reviews | target | missing |  | No access reviews. |
 | `ACCESS-010` | On-premises Active Directory (hybrid identity) | target | missing |  | No on-premises AD relay, source-of-authority routing or domain-controller readback. |
-| `LIFE-001` | HRIS-triggered lifecycle | target | missing |  | No Rippling, Gusto, BambooHR, Workday or Willow connector; lifecycle accepts HR facts through the API only. |
+| `LIFE-001` | HRIS-triggered lifecycle | target | partial | `tests/work/willow-cases.mjs` through `tests/work/runtime.mjs`: local HTTP roster fixture through connection and lifecycle routes, covering hire, start-date amendment, termination, replay and company isolation. | Native Willow instance verification, Willow manager/department/title changes and rehires, and Rippling, Gusto, BambooHR and Workday connectors remain outstanding. |
 | `LIFE-002` | Dated task plans across teams | target | partial | `tests/work/lifecycle-template-cases.mjs`, `tests/work/runtime.mjs`, `tests/ui/lifecycle-template-journey.mjs` | The Slack reminder two business days before start has no door (CHANNEL-001 mapping/consent and a real adapter are unbuilt; CHANNEL-001/002 cannot carry it under pattern 1); future owner-channel delivery inherits CHANNEL-002 and NOTIFY-001/002. The Sales/Austin Monday template and the 1099 benefits omission are proved. |
 | `LIFE-008` | Lifecycle task completion, reminders and privacy | target | partial | `tests/work/lifecycle-template-cases.mjs`, `tests/work/runtime.mjs`, `tests/ui/lifecycle-template-journey.mjs` | Reminders reach only the portal; no outbound reminder message is sent, and chat delivery is unbuilt (CHANNEL-001/002, NOTIFY-001/002). |
 | `LIFE-003` | Birthright access baselines | target | partial | `tests/work/access-policy-cases.mjs`, `tests/work/runtime.mjs`, `tests/ui/connected-lifecycle.mjs`, `tests/platform/base-auth-transfer.mjs` | Not asserted: that the record keeps each policy's revision; that a later policy edit leaves an admitted record's retained, added and removed access unchanged (only a replay returning the same record is asserted); and that access the admission lists explicitly is added to the policy result. The Sales-to-Marketing move with readback, owner-only writes and HR reads, reviewed values and entitlement kinds, matching per named dimension, the union of active policies, join, move and leave baselines, the policy names on the record, and the contradiction refusal are asserted. |

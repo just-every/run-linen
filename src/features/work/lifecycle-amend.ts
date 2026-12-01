@@ -1,15 +1,16 @@
 import {obligationHistory} from './work-history';
 import { currentWorkPrincipal } from "./identity";
-import { ApiError, id, now } from "../../platform/http";
-import { createWork, getWork, permit, type WorkContext } from "./core";
-import { effectiveInstant } from "./lifecycle";
-import { calendarFor, redateLifecycleTasks } from "./lifecycle-tasks";
+import { ApiError, now } from "../../platform/http";
+import { getWork, permit, type WorkContext } from "./core";
+import { effectiveInstant, type LifecycleSourceGuard } from "./lifecycle";
+import { lifecycleTaskDateStatements } from "./lifecycle-tasks";
 export async function amendLifecycle(
   ctx: WorkContext,
   id: string,
   revision: number,
   effectiveAt: string | undefined,
   cancel: boolean,
+  sourceGuard?: LifecycleSourceGuard,
 ) {
   await currentWorkPrincipal(ctx);
   permit(ctx, ["owner", "hr"]);
@@ -21,8 +22,7 @@ export async function amendLifecycle(
   if (!row) throw new ApiError(404, "not_found", "Lifecycle not found");
   await getWork(ctx, row.work_id);
   const due = effectiveAt ? effectiveInstant(effectiveAt, row.timezone) : null;
-  if (due && !cancel && await ctx.env.DB.prepare("SELECT 1 FROM work_obligations WHERE workspace_id=? AND lifecycle_id=? AND kind='task.manual' AND state IN ('pending','blocked') AND template_json IS NOT NULL")
-    .bind(ctx.principal.workspaceId, id).first()) await calendarFor(ctx, row.timezone, row.owner_id);
+  const taskDates = await lifecycleTaskDateStatements(ctx, id, { effectiveAt: due, cancel, timezone: row.timezone, ownerId: row.owner_id });
   const at=now(),duties=(await ctx.env.DB.prepare("SELECT * FROM work_obligations WHERE workspace_id=? AND lifecycle_id=? AND state<>'verified' AND kind<>'task.manual'").bind(ctx.principal.workspaceId,id).all<any>()).results;
   const [result]=await ctx.env.DB.batch([ctx.env.DB.prepare('UPDATE work_lifecycle SET revision=revision+1,effective_at=COALESCE(?,effective_at),cancelled_at=? WHERE workspace_id=? AND id=? AND revision=?').bind(due,cancel?at:null,ctx.principal.workspaceId,id,revision),
     // Fail the entire transaction if the caller's source revision lost; no detached duty changes.
@@ -31,14 +31,13 @@ export async function amendLifecycle(
       const state=o.operation_id?'unknown':cancel&&!o.is_expiry?'cancelled':'pending',dueAt=o.is_expiry?o.due_at:due??o.due_at,error=o.operation_id?'Source changed; reconcile existing effect before replacement or compensation':null;
       return [ctx.env.DB.prepare('UPDATE work_obligations SET revision=revision+1,due_at=?,state=?,last_error=? WHERE workspace_id=? AND id=? AND revision=? AND state=? AND operation_id IS ?').bind(dueAt,state,error,ctx.principal.workspaceId,o.id,o.revision,o.state,o.operation_id),obligationHistory(ctx,o,'work.obligation_changed',{state:o.state,dueAt:o.due_at,revision:o.revision,error:o.last_error},{state,dueAt,revision:o.revision+1,error},at)];
     }),
-    ctx.env.DB.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(id+':history-amend')]).catch(error=>{if(/CHECK constraint failed/.test(String(error)))throw new ApiError(409,'revision_conflict','Lifecycle changed');throw error;});
+    ...taskDates,
+    ctx.env.DB.prepare("UPDATE work_records SET revision=revision+1,updated_at=? WHERE workspace_id=? AND id=?")
+      .bind(at, ctx.principal.workspaceId, row.work_id),
+    ...(sourceGuard ? [sourceGuard(id+':source-amend')] : []),
+    ctx.env.DB.prepare('DELETE FROM work_fulfilment_link_guards WHERE id IN (?,?)').bind(id+':history-amend',id+':source-amend')
+  ]).catch(error=>{if(/CHECK constraint failed/.test(String(error)))throw new ApiError(409,'revision_conflict','Lifecycle or its source changed');throw error;});
   if(!result.meta.changes)throw new ApiError(409,'revision_conflict','Lifecycle changed');
-  await redateLifecycleTasks(ctx, id, { effectiveAt: due, cancel, timezone: row.timezone, ownerId: row.owner_id });
-  await ctx.env.DB.prepare(
-    "UPDATE work_records SET revision=revision+1,updated_at=? WHERE workspace_id=? AND id=?",
-  )
-    .bind(now(), ctx.principal.workspaceId, row.work_id)
-    .run();
   if (cancel) {
     const applied = (
       await ctx.env.DB.prepare(

@@ -1,4 +1,5 @@
 import { processDueReporting, processDueBiExports } from './features/work';
+import { syncWillow } from './features/connections/willow'
 import { expireMcpCredentials } from './features/mcp/credentials'
 import type { Env, Principal, Role } from './platform/types'
 import { ApiError, id, now } from './platform/http'
@@ -58,6 +59,10 @@ export async function processScheduledWork(env: Env) {
       runLane(env, 'software-renewals', principal.workspaceId, () => processSoftwareRenewals(ctx)),
       runLane(env, 'notifications', principal.workspaceId, () => processNotifications(ctx)),
       runLane(env, 'mail', principal.workspaceId, () => pollMailboxes(ctx)),
+      runLane(env, 'willow', principal.workspaceId, async () => {
+        const result = await syncWillow(ctx);
+        if (result?.needsReview) throw new ApiError(409, 'willow_lifecycle_review', 'Willow lifecycle changes need owner review');
+      }),
       runLane(env, 'phone', principal.workspaceId, () => pollPhoneLines(ctx)),
       runLane(env, 'handoff', principal.workspaceId, () => processDueHandoffs(ctx)),
     ])

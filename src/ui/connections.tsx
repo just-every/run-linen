@@ -144,6 +144,7 @@ export function Connections() {
 const providerIcons: Record<string, string> = {
   "microsoft-graph": "users",
   freshservice: "monitor",
+  willow: "users",
   openai: "file",
   sendgrid: "mail",
   gmail: "mail",
@@ -160,6 +161,9 @@ function ConnectionCard({
   refresh: () => void;
   onEdit: () => void;
 }) {
+  const { session } = useSession();
+  const isOwner = session.principal.roles.includes("owner");
+  const selectedWillow = settings?.settings.hrSourceConnectionId === connection.id;
   const action = useMutation(),
     [result, setResult] = useState<RecordValue | null>(null),
     [snapshot, setSnapshot] = useState<RecordValue | null>(null);
@@ -194,6 +198,17 @@ function ConnectionCard({
     });
     if (next) {
       setResult(next);
+      refresh();
+    }
+  }
+  async function selectWillow() {
+    if (!settings) return;
+    const next = await action.mutate<RecordValue>("/settings", {
+      revision: settings.revision,
+      settings: { ...settings.settings, hrSourceConnectionId: connection.id },
+    }, "PATCH");
+    if (next) {
+      setResult(null);
       refresh();
     }
   }
@@ -233,6 +248,14 @@ function ConnectionCard({
                 : "Discover available facts"}
             </button>
           )}
+        {connection.provider === "willow" && connection.status === "active" && isOwner &&
+          (selectedWillow ? (
+            <button className="action primary" disabled={action.pending || settings?.settings.executionHeld === true}
+              onClick={() => run("sync-willow")}>Sync Willow now</button>
+          ) : (
+            <button className="action primary" disabled={action.pending || !settings}
+              onClick={selectWillow}>Use as HR source</button>
+          ))}
         {connection.provider === "openai" &&
           connection.status === "active" &&
           (settings?.settings.defaultModelConnectionId === connection.id ? (
@@ -248,9 +271,16 @@ function ConnectionCard({
           ))}
       </div>
       <ErrorNotice error={action.error} />
-      {result && (
-        <Evidence value={result} title="Latest check and its limits" />
+      {selectedWillow && connection.provider === "willow" && connection.status === "active" && (
+        <p className="fact-note">Willow is the HR source. Sync creates or reschedules plans in <a href="#/lifecycle">Lifecycle</a>.</p>
       )}
+      {result && Object.hasOwn(result, "onboarded") ? (
+        <Notice>
+          <strong>Willow sync</strong>
+          <p>{text(result.onboarded)} onboarding, {text(result.rescheduled)} rescheduled, {text(result.offboarded)} offboarding.</p>
+          {Number(result.needsReview) > 0 && <p>{text(result.needsReview)} changes need review. Check the current lifecycle plans and task calendar.</p>}
+        </Notice>
+      ) : result && <Evidence value={result} title="Latest check and its limits" />}
       <details className="evidence manage">
         <summary>Manage</summary>
         <button className="text-button" onClick={onEdit}>

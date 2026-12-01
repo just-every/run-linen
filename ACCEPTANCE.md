@@ -8,10 +8,10 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 38 | 111 | 29 | 178 |
+| Core | 38 | 112 | 28 | 178 |
 | Agent surface | 0 | 13 | 8 | 21 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 38 | 124 | 37 | 199 |
+| Full target | 38 | 125 | 36 | 199 |
 
 Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0cfc` (21 October 2026). Field proof register: 8 rows; 0 passed, 0 failed, 8 not run.
 
@@ -1479,7 +1479,7 @@ Core · target · **missing**
 
 #### LIFE-001 — HRIS-triggered lifecycle
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Rippling, Gusto, BambooHR, Workday and Willow connectors read new hires, start-date changes, department/title/manager changes and terminations (webhook where offered, polling otherwise) and start E3 work; the HRIS stays authoritative and Linen never writes employment facts.
 
@@ -1488,8 +1488,8 @@ Core · target · **missing**
 2. Repeat the hire and termination paths for Rippling, Gusto, a Workday implementation tenant (Workers and Staffing events) and a local Willow instance.
 3. A manager change in each re-points the employee's approvals.
 
-**Evidence.** None.
-**Gap.** No Rippling, Gusto, BambooHR, Workday or Willow connector; lifecycle accepts HR facts through the API only.
+**Evidence.** `tests/work/willow-cases.mjs` through `tests/work/runtime.mjs`: local HTTP roster fixture through connection and lifecycle routes, covering hire, start-date amendment, termination, replay and company isolation.
+**Gap.** Native Willow instance verification, Willow manager/department/title changes and rehires, and Rippling, Gusto, BambooHR and Workday connectors remain outstanding.
 
 #### LIFE-002 — Dated task plans across teams
 

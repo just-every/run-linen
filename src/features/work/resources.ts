@@ -1,4 +1,5 @@
 import { normalizeAttributes, validateValues, attributeDimensions } from './catalog-audience';
+import type { LifecycleSourceGuard } from './lifecycle';
 import { currentWorkPrincipal } from "./identity";
 import { ApiError, id, now } from "../../platform/http";
 import { permit, type WorkContext } from "./core";
@@ -14,6 +15,7 @@ export async function upsertPerson(
     attributes?: unknown;
     expectedRevision?: number;
   },
+  sourceGuard?: LifecycleSourceGuard,
 ) {
   await currentWorkPrincipal(ctx);
   permit(ctx, ["owner", "hr", "integration"]);
@@ -60,6 +62,7 @@ export async function upsertPerson(
     );
   const db=ctx.env.DB,w=ctx.principal.workspaceId,guard=id(),personId=id();
   await db.batch([
+    ...(sourceGuard ? [sourceGuard(`${guard}:source`)] : []),
     db.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN
       EXISTS(SELECT 1 FROM memberships m,json_each(m.roles_json) r WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND r.value IN ('owner','hr','integration'))
       AND (?=0 OR EXISTS(SELECT 1 FROM memberships m,json_each(m.roles_json) r WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND r.value IN ('owner','hr')))
@@ -76,7 +79,7 @@ export async function upsertPerson(
     db.prepare(`INSERT INTO audit_events SELECT ?,?,?,?,id,?,? FROM work_people
       WHERE workspace_id=? AND source=? AND source_id=? AND changes()>0`)
       .bind(id(),w,ctx.principal.userId,'work.person_source_reviewed',JSON.stringify({managerReviewed:reviewsManager,...(reviewsAttributes?{attributeDimensions:Object.keys(input.attributes as object)}:{})}),now(),w,input.source,input.sourceId),
-    db.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard),
+    db.prepare('DELETE FROM work_fulfilment_link_guards WHERE id IN (?,?)').bind(guard,`${guard}:source`),
   ]);
   return ctx.env.DB.prepare(
     "SELECT * FROM work_people WHERE workspace_id=? AND source=? AND source_id=?",

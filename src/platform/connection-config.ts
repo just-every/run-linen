@@ -1,3 +1,4 @@
+import { willowDate, willowPointer, willowRosterUrl, willowTimezone } from './willow-config'
 import { oktaOrigin } from "./okta-origin";
 import { ApiError } from './http'
 
@@ -35,6 +36,12 @@ const schemas: Record<string, Record<string, Check>> = {
  'workflow-probe': endpoint,
  'controlled-deployment': {...endpoint, targets:list(text(1000))},
  'notification-webhook': endpoint,
+ willow: {
+  rosterUrl: willowRosterUrl, itemsPath: willowPointer, idPath: willowPointer, namePath: willowPointer,
+  startPath: willowPointer, endPath: willowPointer, nextPath: willowPointer,
+  cursorParam: v => typeof v === 'string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/.test(v),
+  timezone: willowTimezone, effectiveFrom: willowDate,
+ },
  'monitoring-webhook': {}, // Inbound HMAC signingSecret belongs only in encrypted secret.
  sendgrid: {from:email,webhookPublicKey:publicKey},
  github: {repositoryOwner:githubLogin,repositoryName:githubRepository,memberId:uuid,githubLogin,githubUserId:number(1,Number.MAX_SAFE_INTEGER,true)},

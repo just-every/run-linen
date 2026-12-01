@@ -1,3 +1,4 @@
+import { willowLifecycleChecks } from './willow-cases.mjs';
 import { departmentRoleChecks } from './department-role-cases.mjs';
 import { reportBuilderChecks, biReadChecks, biExportChecks, reportScheduleChecks } from './report-cases.mjs';
 import { biAdapterChecks } from './bi-adapter-cases.mjs';
@@ -108,6 +109,7 @@ try {
   await db.exec(
     `INSERT INTO workspaces VALUES('a','A','2026-01-01'); INSERT INTO users VALUES('owner','owner@test','Owner','unused','2026-01-01'); INSERT INTO users VALUES('employee','employee@test','Employee','unused','2026-01-01'); INSERT INTO users VALUES('stranger','stranger@test','Stranger','unused','2026-01-01'); INSERT INTO memberships VALUES('a','owner','["owner"]',1); INSERT INTO memberships VALUES('a','employee','["employee"]',1); INSERT INTO memberships VALUES('a','stranger','["employee"]',1);`,
   );
+  await willowLifecycleChecks(api, db);
   await historyErasureChecks(api,db);
   await departmentSpaceChecks(api,db,uploadBytes);
   await departmentReportChecks(api,db);
