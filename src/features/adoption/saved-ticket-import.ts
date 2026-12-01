@@ -3,34 +3,42 @@ import { Hono, type Context } from 'hono';
 import type { AppEnv } from '../../platform/types';
 import { ApiError, requiredString } from '../../platform/http';
 import { importBody } from './body';
-import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, sha256 } from '../../modules/import-kit/src/d1/index';
-import { parseExport, requireInput, type ImportInput } from './freshservice-import/format';
-import { mapping as freshserviceMapping } from './freshservice-import/mapping';
+import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, sha256, type ImportMapping } from '../../modules/import-kit/src/d1/index';
+import { requireInput, type ImportInput, type ParsedExport } from './freshservice-import/format';
 import { identityMatcher } from '../history/identity';
 import { requestContext, jobContext } from './freshservice-import/context';
 
 
-interface TicketImporter { base:string; namespacePrefix:string; mappingVersion:string; parse:(input:ImportInput,destination:string)=>ReturnType<typeof parseExport>; map:typeof freshserviceMapping }
-async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:TicketImporter) {
+type ParsedTickets = Pick<ParsedExport, 'source' | 'identities'>;
+interface TicketImporter<Parsed extends ParsedTickets> {
+  base: string;
+  namespacePrefix: string;
+  mappingVersion: string;
+  parse: (input: ImportInput, destination: string) => Parsed;
+  map: (parsed: Parsed, destination: string, namespace: string) => ImportMapping;
+  preview?: (parsed: Parsed) => object;
+}
+async function review<Parsed extends ParsedTickets>(c:Context<AppEnv>, body:Record<string,unknown>, importer:TicketImporter<Parsed>) {
+  if (!c.get('principal').roles.includes('owner')) throw new ApiError(403, 'owner_required', 'Saved ticket imports require a current owner');
   const input = body.input as ImportInput, parsed = importer.parse(input,c.get('principal').workspaceId);
   const namespace = parsed.source.records[0].namespace, context = await requestContext(c,namespace);
   context.mappingVersion=importer.mappingVersion;
   const values=new Set<string>();
   const visit=(value:unknown):void=>{if(typeof value==='string'){values.add(value);values.add(value.trim().toLowerCase());}else if(value&&typeof value==='object')for(const [key,child]of Object.entries(value)){if(['requester_id','user_id'].includes(key))values.add(`user:${child}`);visit(child);}};
   parsed.source.records.forEach(record=>visit(record.payload));
+  const historyDigests=JSON.stringify((await c.env.DB.prepare('SELECT digest FROM history_identity_tombstones WHERE workspace_id=?').bind(context.destination).all<{digest:string}>()).results.map(r=>r.digest));
   const matches=await identityMatcher(c.env,context.destination);
   for(const value of values)if(await matches(value))throw new ApiError(409,'identity_erased','Source includes an erased identity; supply a sanitized export');
-  const historyDigests=JSON.stringify((await c.env.DB.prepare('SELECT digest FROM history_identity_tombstones WHERE workspace_id=?').bind(context.destination).all<{digest:string}>()).results.map(r=>r.digest));
   const hashes=JSON.stringify([...values].map(value=>sha256(value))), priorPredicate=context.authorization.predicate;
   context.authorization.predicate=(action,destination)=>{const prior=priorPredicate(action,destination);return {sql:`(${prior.sql}) AND NOT EXISTS(SELECT 1 FROM adoption_tombstones WHERE workspace_id=? AND identity_hash IN (SELECT value FROM json_each(?))) AND NOT EXISTS(SELECT 1 FROM history_identity_tombstones WHERE workspace_id=? AND digest NOT IN (SELECT value FROM json_each(?)))`,params:[...prior.params??[],destination,hashes,destination,historyDigests]};};
   // Identity review grants record visibility only, never a membership or provider right.
   for (const userId of Object.values(parsed.identities)) requireInput(await c.env.DB.prepare('SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(context.destination,userId).first(), 'Identity mapping must name a current member of this workspace');
   const plan = await planD1Import(parsed.source,importer.map(parsed,context.destination,namespace),context);
-  return {plan,context};
+  return {plan,context,parsed};
 }
 const report = (plan:Awaited<ReturnType<typeof planD1Import>>) => ({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,artifacts:plan.source.artifacts.map(({original,...metadata})=>({...metadata,status:original?.status})),records:plan.entries.map(entry=>({sourceId:entry.source.sourceId,targets:entry.effects.map(e=>({kind:e.targetKind,id:e.targetId})),omissions:entry.unmapped,rejection:entry.rejection}))});
 /** Mount behind Linen authenticated/CSRF middleware, alongside native adoption. */
-export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:TicketImporter) {
+export function registerSavedTicketImportRoutes<Parsed extends ParsedTickets>(parent:Hono<AppEnv>, importer:TicketImporter<Parsed>) {
   const app=new Hono<AppEnv>();
   const base=importer.base;
   const contextForJob=async(c:Context<AppEnv>,id:string)=>{const context=await jobContext(c,id,importer.namespacePrefix);context.mappingVersion=importer.mappingVersion;return context;};
@@ -41,7 +49,7 @@ export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:Ti
     const code=/^[A-Z][A-Z0-9_]+$/.test(message)?message:message.includes('IMPORT_ATOMIC_GUARD')?'IMPORT_ATOMIC_GUARD':'freshservice_import_failed';
     return c.json({error:{code,message:'Import refused; refresh the review or resolve the recorded conflict'}},code==='freshservice_import_failed'?422:409);
   });
-  app.post(`${base}/dry-run`,async c=>{const {plan}=await review(c,await importBody(c.req.raw),importer);return c.json(report(plan));});
+  app.post(`${base}/dry-run`,async c=>{const {plan,parsed}=await review(c,await importBody(c.req.raw),importer);return c.json({...report(plan),...importer.preview?.(parsed)});});
   app.post(base,async c=>{
     const body=await importBody(c.req.raw),{plan,context}=await review(c,body,importer);
     requireInput(body.acceptOmissions===true,'Review and explicitly accept the listed omissions');

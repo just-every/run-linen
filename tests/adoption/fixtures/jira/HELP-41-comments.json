@@ -1,0 +1,36 @@
+{
+  "start": 0,
+  "limit": 50,
+  "size": 4,
+  "isLastPage": true,
+  "_links": {"self": "https://synthetic-linen.atlassian.net/rest/servicedeskapi/request/HELP-41/comment?start=0&limit=50"},
+  "values": [
+    {
+      "id": "2001",
+      "body": "A spare display is available.",
+      "public": true,
+      "author": {"accountId": "historical-reporter", "displayName": "Jordan Reporter"},
+      "created": {"iso8601": "2025-03-12T09:15:00-0400"}
+    },
+    {
+      "id": "2002",
+      "body": "Internal diagnostic details.",
+      "public": false,
+      "author": {"accountId": "historical-technician", "displayName": "Casey Technician"},
+      "created": {"iso8601": "2025-03-12T09:17:00-0400"}
+    },
+    {
+      "id": "2003",
+      "body": "Unknown visibility content.",
+      "author": {"accountId": "historical-technician", "displayName": "Casey Technician"},
+      "created": {"iso8601": "2025-03-12T09:19:00-0400"}
+    },
+    {
+      "id": "2004",
+      "body": "Conflicting visibility content.",
+      "public": true,
+      "author": {"accountId": "historical-technician", "displayName": "Casey Technician"},
+      "created": {"iso8601": "2025-03-12T09:21:00-0400"}
+    }
+  ]
+}

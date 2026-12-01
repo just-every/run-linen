@@ -4,6 +4,7 @@ import { pendingPersonJourney } from './pending-person-journey.mjs';
 import { catalogTaskJourney } from './catalog-task-journey.mjs';
 import { sandboxJourney, sandboxBoundaryJourney } from './sandbox-journey.mjs';
 import { lifecycleTemplateJourney } from './lifecycle-template-journey.mjs';
+import { jiraImportJourney } from './jira-import-journey.mjs';
 import { lightweightImportJourney } from './lightweight-import-journey.mjs';
 import { applicationJourney, catalogFormJourney, catalogAudienceJourney } from './application-journey.mjs';
 import { catalogQuoteJourney } from './catalog-quote-journey.mjs';
@@ -588,6 +589,7 @@ try {
     await journey('sandboxBoundaryJourney', () => sandboxBoundaryJourney({page,api,base,out,...sandboxBoundary}));
     await journey('lifecycleTemplateJourney', () => lifecycleTemplateJourney({browser,page,context,api,base,out}));
     await journey('lightweightImportJourney', () => lightweightImportJourney({page,api,base,out}));
+    await journey('jiraImportJourney', () => jiraImportJourney({page,base}));
     await journey('applicationJourney', () => applicationJourney({page,api,base,out}));
     await journey('catalogFormJourney', () => catalogFormJourney({page,api,base,out}));
     await journey('catalogAudienceJourney', () => catalogAudienceJourney({browser,page,api,base,out}));

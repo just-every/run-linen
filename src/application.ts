@@ -13,6 +13,7 @@ import { registerServiceRoutes, registerServiceWebhooks } from './features/servi
 import { registerIntelligenceRoutes, setStandingIntakeExecution } from './features/intelligence'
 import { registerEngineeringAgentRoutes } from './features/intelligence/engineering'
 import { registerFreshserviceImportRoutes, freshserviceErasurePort } from './features/adoption/freshservice-import'
+import { registerJiraImportRoutes } from './features/adoption/jira-import'
 import { registerServiceNowImportRoutes, servicenowErasurePort } from './features/adoption/servicenow-import'
 import { registerAdoptionErasurePort } from './features/adoption'
 import { registerAdoptionRoutes } from './features/adoption'
@@ -68,6 +69,7 @@ export function createApplication() {
   registerIntelligenceRoutes(authenticated)
   registerAdoptionRoutes(authenticated)
   registerFreshserviceImportRoutes(authenticated)
+  registerJiraImportRoutes(authenticated)
   registerServiceNowImportRoutes(authenticated)
   registerSnipeitImportRoutes(authenticated)
   registerLightweightImportRoutes(authenticated)

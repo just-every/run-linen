@@ -24,7 +24,7 @@ export function MovingIn() {
         <div className="moving-left">
           <SectionHead id="moving-title" eyebrow="Moving in" title={<Lines parts={['Switch desks,', 'keep every ticket.']} />}
             lede="Tickets, private notes, assets, catalog and knowledge come across. Run both until you switch." />
-          <p className="also">Also from Jira Service Management, ServiceNow and CSV.</p>
+          <p className="also">Import <a href="/docs/jira-saved-files">Jira Service Management ticket history</a> from saved files. Also from ServiceNow and CSV.</p>
           <div className="terminal" role="group" aria-label="Start Linen on your computer">
             <span className="lights" aria-hidden="true"><i /><i /><i /></span>
             <pre><code><span className="line"><span className="prompt" aria-hidden="true">$ </span>{words(START)}</span><span className="line comment"><span aria-hidden="true"># </span>{words(ALTERNATIVE)}</span></code></pre>

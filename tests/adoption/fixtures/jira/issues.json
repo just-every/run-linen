@@ -1,0 +1,58 @@
+{
+  "isLast": true,
+  "issues": [
+    {
+      "id": "10401",
+      "key": "HELP-41",
+      "fields": {
+        "summary": "Conference room display offline",
+        "issuetype": {"name": "Incident"},
+        "status": {"name": "Resolved"},
+        "reporter": {"accountId": "historical-reporter", "displayName": "Jordan Reporter"},
+        "created": "2025-03-12T08:30:00.000-0400",
+        "updated": "2025-03-12T10:00:00.000-0400",
+        "description": {
+          "version": 1,
+          "type": "doc",
+          "content": [{"type": "paragraph", "content": [{"type": "text", "text": "The conference room has a blank display."}]}]
+        },
+        "attachment": [{"id": "31", "filename": "display.png"}],
+        "comment": {
+          "startAt": 0,
+          "total": 1,
+          "comments": [{
+            "id": "2004",
+            "author": {"accountId": "historical-technician", "displayName": "Casey Technician"},
+            "created": "2025-03-12T13:21:00.000Z",
+            "body": "This Jira copy marks the comment internal.",
+            "jsdPublic": false
+          }]
+        }
+      }
+    },
+    {
+      "id": "10402",
+      "key": "HELP-42",
+      "fields": {
+        "summary": "Replacement laptop request",
+        "issuetype": {"name": "Service Request"},
+        "status": {"name": "Waiting for customer"},
+        "reporter": {"accountId": "historical-reporter", "displayName": "Jordan Reporter"},
+        "created": "2025-03-14T08:30:00.000Z",
+        "updated": "2025-03-14T10:00:00.000Z",
+        "comment": {
+          "startAt": 0,
+          "total": 1,
+          "comments": [{
+            "id": "2100",
+            "author": {"accountId": "historical-technician", "displayName": "Casey Technician"},
+            "created": "2025-03-14T09:17:00.000Z",
+            "body": {"version": 1, "type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Reserved a laptop."}]}]},
+            "jsdPublic": true,
+            "visibility": {"type": "role", "value": "Service Desk Team"}
+          }]
+        }
+      }
+    }
+  ]
+}
