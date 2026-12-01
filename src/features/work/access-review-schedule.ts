@@ -3,6 +3,10 @@ import { permit, type WorkContext } from './core';
 import { currentWorkPrincipal } from './identity';
 import { laterAccessEvidence } from './access-review-evidence';
 
+const activeDepartment = `(json_extract(a.data_json,'$.departmentId') IS NULL OR EXISTS (
+  SELECT 1 FROM work_departments d WHERE d.workspace_id=a.workspace_id
+    AND d.id=json_extract(a.data_json,'$.departmentId') AND d.active=1))`;
+
 interface Schedule {
   application_id: string;
   first_on: string;
@@ -32,7 +36,7 @@ export async function scheduleAccessReview(ctx: WorkContext, input: Record<strin
       SELECT a.workspace_id,a.id,?,? FROM svc_records a
       JOIN memberships reviewer ON reviewer.workspace_id=a.workspace_id AND reviewer.user_id=a.owner_id AND reviewer.active=1
       JOIN memberships actor ON actor.workspace_id=a.workspace_id AND actor.user_id=? AND actor.active=1
-      WHERE a.workspace_id=? AND a.id=? AND a.kind='application'
+      WHERE a.workspace_id=? AND a.id=? AND a.kind='application' AND ${activeDepartment}
       AND EXISTS(SELECT 1 FROM json_each(actor.roles_json) WHERE value='owner')`)
       .bind(firstOn, firstOn, ctx.principal.userId, workspace, applicationId),
     db.prepare('INSERT INTO audit_events SELECT ?,?,?,?,?,?,? WHERE changes()=1')
@@ -64,7 +68,7 @@ export async function processDueAccessReviews(ctx: WorkContext) {
   const schedules = (await db.prepare(`SELECT s.* FROM work_access_review_schedules s
     JOIN svc_records a ON a.workspace_id=s.workspace_id AND a.id=s.application_id AND a.kind='application'
     JOIN memberships m ON m.workspace_id=a.workspace_id AND m.user_id=a.owner_id AND m.active=1
-    WHERE s.workspace_id=? AND s.next_on<=?
+    WHERE s.workspace_id=? AND s.next_on<=? AND ${activeDepartment}
     ORDER BY s.next_on,s.application_id LIMIT 20`).bind(workspace,today).all<Schedule>()).results;
   let opened = 0;
   for (const schedule of schedules) {
@@ -75,14 +79,16 @@ export async function processDueAccessReviews(ctx: WorkContext) {
         FROM work_access_review_schedules s
         JOIN svc_records a ON a.workspace_id=s.workspace_id AND a.id=s.application_id AND a.kind='application'
         JOIN memberships m ON m.workspace_id=a.workspace_id AND m.user_id=a.owner_id AND m.active=1
-        WHERE s.workspace_id=? AND s.application_id=? AND s.next_on=?`)
+        WHERE s.workspace_id=? AND s.application_id=? AND s.next_on=? AND ${activeDepartment}`)
         .bind(reviewId,openedAt,workspace,schedule.application_id,schedule.next_on),
       db.prepare(`WITH candidates AS (
         SELECT r.workspace_id,r.id AS review_id,o.id AS source_operation_id,
           json_extract(f.application_json,'$.entitlementId') AS entitlement_id,
           json_extract(f.application_json,'$.entitlementName') AS entitlement_name,
           f.beneficiary_id,
-          row_number() OVER (PARTITION BY o.resource,json_extract(o.step_json,'$.action')
+          row_number() OVER (PARTITION BY json_extract(o.step_json,'$.connectionId'),
+            json_extract(o.step_json,'$.target'),json_extract(o.step_json,'$.beneficiaryId'),f.beneficiary_id,
+            json_extract(o.step_json,'$.action')
             ORDER BY v.observed_at DESC,o.created_at DESC,o.id DESC,f.id) AS rank
         FROM work_access_reviews r
         JOIN work_fulfilments f ON f.workspace_id=r.workspace_id

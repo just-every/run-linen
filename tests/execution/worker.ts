@@ -199,7 +199,7 @@ app.post("/fixture", async (c) => {
   if (b.mailLost) mailLost = true;
   invalidProbe = !!b.invalidProbe;
   probeMutation = b.probeMutation || "";
-  return c.json({ present, writes, mailWrites, oktaWrites, ...(b.notificationPackets?{notificationPackets}: {}) });
+  return c.json({ present, writes, mailWrites, oktaWrites, ...(b.notificationPackets?{notificationPackets}: {}), ...(b.reviewGroups?{reviewGroups:[...reviewGroups]}:{}) });
 });
 app.post("/fixture/secret", async (c) =>
   c.json({

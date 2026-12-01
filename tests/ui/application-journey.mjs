@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {action} from './connected-helpers.mjs';
 import {captureJourney} from './viewport-evidence.mjs';
 
 export async function applicationJourney({page,api,base,out}) {
@@ -62,6 +64,29 @@ export async function applicationJourney({page,api,base,out}) {
   await page.goto(base+'/app#/work/'+work.id);
   await page.getByRole('region',{name:'Requested applications',exact:true}).getByText('$165.00 / month',{exact:true}).waitFor();
   await captureJourney(page,{path:out+'/ACCESS-008-retained-request.png',fullPage:true});
+
+  await page.goto(base+'/app#/connections');
+  await registry.getByRole('link',{name:'Quarterly access reviews'}).click();
+  await page.getByRole('heading',{name:'Quarterly access reviews',exact:true}).waitFor();
+  const appId=(await api('/applications')).items.find(item=>item.data.name==='Salesforce').id;
+  const firstOn=new Date().toISOString().slice(0,10);
+  await action(page,'Schedule a quarterly review',{applicationId:appId,firstOn},'/access-review-schedules','Schedule review',201);
+  await action(page,'Open due reviews',{},'/access-review-schedules/process','Open due reviews');
+  await page.getByRole('link',{name:/Salesforce/}).click();
+  await page.getByRole('heading',{name:'Salesforce access review',exact:true}).waitFor();
+  await page.getByText('No verified entitlements were recorded for this review.',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Record decision'}).count(),0,'a requested entitlement alone cannot be certified');
+  const downloading=page.waitForEvent('download');
+  await page.getByRole('link',{name:'Download audit record (JSON)',exact:true}).click();
+  const download=await downloading;
+  const evidence=JSON.parse(await readFile(await download.path(),'utf8'));
+  assert.equal(evidence.reviewerId,session.user.id);
+  assert.equal(evidence.scheduledOn,firstOn);
+  assert.equal(evidence.state,'complete');
+  assert.deepEqual(evidence.items,[]);
+  await page.goto(base+'/app#/decisions');
+  await page.getByRole('link',{name:'Quarterly access reviews'}).waitFor();
+  console.log('PASS ACCESS-009 native application registry schedule, review history, Decisions link and JSON download');
 
 }
 

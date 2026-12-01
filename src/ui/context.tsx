@@ -58,7 +58,7 @@ export function ContextSpace({
       ) : (
         <div className="layout layout-full">
           <main>
-            {section === "access-reviews" ? (<AccessReviewSpace selectedId={selectedId}/>) : section === "sandboxes" ? (<SandboxSpace selectedId={selectedId}/>) : section === "software-licenses" ? (<SoftwareLicenses selectedId={selectedId}/>) : section === "preferences" ? (<><Hero title="Your notifications"/><NotificationSettings/><SoftwareLicenseNotices/></>) : section === "billing" ? (<BillingSettings />) : section === "lifecycle" ? (
+            {section === "access-reviews" ? (<AccessReviewSpace key={selectedId ?? "list"} selectedId={selectedId}/>) : section === "sandboxes" ? (<SandboxSpace selectedId={selectedId}/>) : section === "software-licenses" ? (<SoftwareLicenses selectedId={selectedId}/>) : section === "preferences" ? (<><Hero title="Your notifications"/><NotificationSettings/><SoftwareLicenseNotices/></>) : section === "billing" ? (<BillingSettings />) : section === "lifecycle" ? (
               <LifecycleSpace selectedId={selectedId} />
             ) : section === "assets" ? (
               <AssetsSpace selectedId={selectedId} />

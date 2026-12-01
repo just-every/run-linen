@@ -780,7 +780,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "d8bb3abac4c8d3264b6e6b11fabf078d0db9baef7aff0387e93099e67ed180ee",
+      "sha256": "da3d881e414a6ba3055dc88596e13a273cbb8be6f08e6ec45c8f28d151117f23",
       "executable": false
     },
     "migrations/0001_platform.sql": {
@@ -2956,7 +2956,7 @@
       "executable": false
     },
     "src/features/work/access-review-evidence.ts": {
-      "sha256": "5b5bbc43cdfd269e8f0ab1797d4f6307a59cc755f504a86b6f7cbdf8a869c57a",
+      "sha256": "16e71f78f01cb05174876b80f13915a544942c58e91d1f942138ff05a7401d10",
       "executable": false
     },
     "src/features/work/access-review-execution.ts": {
@@ -2968,7 +2968,7 @@
       "executable": false
     },
     "src/features/work/access-review-schedule.ts": {
-      "sha256": "38b5a25749787643bab328ad943964ee241e25a200e8afeba4d078bac28c3809",
+      "sha256": "e91a829eed765796fae00653dd4fcef1b84a768f1ef963c88a8c035a282b206b",
       "executable": false
     },
     "src/features/work/access-reviews.ts": {
@@ -6080,7 +6080,7 @@
       "executable": false
     },
     "src/ui/context.tsx": {
-      "sha256": "6a3a3acfecb0b74d8406897706c10174477d8c2efd86834c46bcb7965df4b8da",
+      "sha256": "3db44167b3e8814849f78e455a67e3e586efe4c022e792f4cc998a22bf113710",
       "executable": false
     },
     "src/ui/decisions.tsx": {
@@ -6676,7 +6676,7 @@
       "executable": false
     },
     "tests/execution/access-review-cases.mjs": {
-      "sha256": "87f099db915da77f729fcd3b89c31fb735cf598ca00542a2e4e9381770ac6fd5",
+      "sha256": "a7e63eaf95ae6b38319799d98e4f1b0586762534d9c694e45de66f95c5159143",
       "executable": false
     },
     "tests/execution/authority-harness.mjs": {
@@ -6724,7 +6724,7 @@
       "executable": false
     },
     "tests/execution/worker.ts": {
-      "sha256": "35aab2518518e7a5d6586aa0aea5994eb2c38afe574247f3df638eaa081bce31",
+      "sha256": "2823e39e7dbecd2c4d39eb2591285fbfd6ee9bb95158c5679a8f052aefa944d4",
       "executable": false
     },
     "tests/fixtures/operations-kpis.mjs": {
@@ -6948,7 +6948,7 @@
       "executable": false
     },
     "tests/ui/application-journey.mjs": {
-      "sha256": "ea82ff69f2a977dcde65439462285bf4cc06a55587d2f52ef012146d5273f93b",
+      "sha256": "aa96259a57750bc9144d2e2bc23d445493acf5389440f2e3ac181a2b2ff81889",
       "executable": false
     },
     "tests/ui/approval-chain-journey.mjs": {

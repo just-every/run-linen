@@ -18,7 +18,7 @@ export async function accessReviewChecks(call, db) {
     connectionId:'graph', verifierConnectionId:'probe', principalId:'actor', maxUses:5,
     validFrom:new Date(Date.now()-60000).toISOString(), validUntil:new Date(Date.now()+3600000).toISOString(),
   },'issuer',201);
-  const operations = {};
+  const operations = {}, workByEntitlement = {};
   for (const entitlement of app.data.entitlements) {
     const {id:catalogId} = await ok('/catalog', {
       name:`GitHub ${entitlement.name}`, kind:'access', applicationId:app.id, entitlementId:entitlement.id,
@@ -34,6 +34,7 @@ export async function accessReviewChecks(call, db) {
     const [operation] = await ok(`/plans/${plan.id}/dispatch`,{expectedRevision:plan.revision},'actor');
     await ok('/execution/process',{});
     operations[entitlement.name] = operation;
+    workByEntitlement[entitlement.name] = work;
     if (entitlement.name!=='unverified')
       await ok(`/operations/${operation.id}/verify`,{verifierVersion:1});
   }
@@ -73,6 +74,7 @@ export async function accessReviewChecks(call, db) {
   assert.equal(pending.state,'removals_pending');
   assert.equal(pending.items[1].status,'removal_pending');
   assert.equal(pending.items[1].execution,null,'a review decision does not execute');
+  assert.ok((await ok('/fixture',{reviewGroups:true})).reviewGroups.includes('review-write'));
 
   const removal = await grant('review-write','group.remove');
   const wrongGrant = await grant('review-read','group.remove');
@@ -86,6 +88,8 @@ export async function accessReviewChecks(call, db) {
   assert.equal((await ok(removePath+'/removal',{grantId:removal.id,grantVersion:removal.version})).operationId,queued.operationId);
   assert.equal((await call(removePath+'/verify',{},'issuer')).status,409,'queued effect is still pending');
   await ok('/execution/process',{});
+  const observedGroups=(await ok('/fixture',{reviewGroups:true})).reviewGroups;
+  assert.ok(!observedGroups.includes('review-write') && observedGroups.includes('review-read'),'only the exact flagged access is removed');
   const afterExecution = await ok(path);
   assert.equal(afterExecution.items[1].execution.state,'effect_verified');
   assert.equal(afterExecution.items[1].status,'removal_pending','effect-only readback does not settle the review');
@@ -110,7 +114,22 @@ export async function accessReviewChecks(call, db) {
     .bind(app.id).run();
   assert.equal((await ok('/access-review-schedules/process',{})).opened,1);
   const later = (await ok('/access-reviews',undefined,'other')).items.find(r=>r.id!==scheduled.id);
-  assert.deepEqual((await ok(`/access-reviews/${later.id}`,undefined,'other')).items.map(i=>i.entitlementName),['read']);
+  const nextReview = await ok(`/access-reviews/${later.id}`,undefined,'other');
+  assert.deepEqual(nextReview.items.map(i=>i.entitlementName),['read']);
+  const nextItemPath = `/access-reviews/${later.id}/items/${nextReview.items[0].id}`;
+  await ok(nextItemPath+'/decision',{decision:'remove'},'other');
+  // An independently verified snapshot cannot remove a re-grant made after that snapshot.
+  const newGrant = await grant('review-read','group.add');
+  const originalRead = workByEntitlement.read;
+  const newPlan = await ok('/plans',{workId:originalRead.id,revision:originalRead.revision,
+    idempotencyKey:'review-new-grant',steps:[{
+      ...JSON.parse(operations.read.step_json),grantId:newGrant.id,grantVersion:newGrant.version,
+    }]},'actor',201);
+  await ok(`/plans/${newPlan.id}/dispatch`,{expectedRevision:newPlan.revision},'actor');
+  await ok('/execution/process',{});
+  const staleResult = await call(nextItemPath+'/removal',{grantId:wrongGrant.id,grantVersion:wrongGrant.version},'issuer');
+  assert.equal(staleResult.status,409);
+  assert.equal(staleResult.body.error.code,'access_review_source_changed');
   const {nextOn} = (await ok('/access-review-schedules')).items[0];
   assert.ok(nextOn>today);
   const nextDate = new Date(nextOn);
