@@ -7209,7 +7209,7 @@
       "executable": false
     },
     "tests/ui/typed-history-journey.mjs": {
-      "sha256": "dccb8bb99dd0a1eef0ac63ae22b895f0fb4397e9f15313f9e8d2b7518033ec7f",
+      "sha256": "7c40c06336d458a89cd6987effaf884e1df64fcfcf77ff6425d242323c20be1f",
       "executable": false
     },
     "tests/ui/viewport-evidence.mjs": {
