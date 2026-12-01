@@ -21,7 +21,7 @@ async function formAction(page,root,title,path,values,button='Save',expected=200
 }
 async function capture(page,name,width) {
   await page.setViewportSize({width,height:1000});
-  // Each step waits for its own content. Other panes can refresh while the layout is checked.
+  // The calling step waits for the content under review. Other panels may still be loading.
   await page.evaluate(()=>document.fonts.ready);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name} fits ${width}`);
   process.env.LINEN_CAPTURE && await page.screenshot({path:`${out}/DESK-011-${name}-${width}.png`,fullPage:true});
@@ -86,6 +86,7 @@ try {
   for(const [kind,name] of [['it','Replace a laptop adapter'],['facilities','Repair a desk socket']])items[kind]={...await formAction(page,registry,'Add catalog item','/catalog',{
     name,departmentId:departments[kind].id,kind:'service',target:kind==='it'?'Laptop adapter replacement':'Desk socket repair',ownerId:owner.user.id,
   },'Save catalog item',201,kind==='it'?'catalog-item-create':undefined),name};
+  await registry.locator('summary').filter({hasText:items.facilities.name}).first().waitFor({state:'attached'});
   for(const width of [1440])await capture(page,'catalog-settings',width);
   // Edit catalog ownership and the quote requirement with the actual native editor at each width.
   const formsPanel=registry.locator('details').filter({has:page.locator(':scope > summary').getByText('Manage catalog forms',{exact:true})}).first();await formsPanel.locator(':scope > summary').click();
@@ -95,8 +96,14 @@ try {
     await page.setViewportSize({width,height:1000});await catalogForm.getByLabel('Service workspace',{exact:true}).selectOption(departments.it.id);
     await catalogForm.getByLabel('Require a vendor quote (PDF)',{exact:true}).check();await capture(page,'catalog-form-workspace-editing',width);
   }
+  const catalogRefreshed=page.waitForResponse(r=>r.url().endsWith('/api/v1/catalog')&&r.request().method()==='GET');
   let saved=page.waitForResponse(r=>r.url().endsWith(`/catalog/${items.it.id}/form`)&&r.request().method()==='POST');
   await catalogForm.getByRole('button',{name:'Save catalog form',exact:true}).click();assert.equal((await saved).status(),200);
+  const refreshedCatalog=await catalogRefreshed;
+  assert.equal(refreshedCatalog.status(),200);
+  const savedItem=(await refreshedCatalog.json()).items.find(item=>item.id===items.it.id);
+  assert.equal(savedItem.form.quoteRequired,true);
+  await catalogForm.getByLabel('Require a vendor quote (PDF)',{exact:true}).and(page.locator(':checked')).waitFor({state:'attached'});
   await captureBoth(page,'catalog-form-workspace-saved');
   // The registry and its catalog offer have their own service-workspace selectors.
   await registry.getByText('Register application',{exact:true}).click();
@@ -115,6 +122,7 @@ try {
   await application.getByText('Edit application',{exact:true}).click();const appEdit=application.locator('details').filter({has:page.locator(':scope > summary').getByText('Edit application',{exact:true})}).first().locator('form');
   for(const width of [1440]) {await page.setViewportSize({width,height:1000});await appEdit.getByLabel('Service workspace',{exact:true}).selectOption(departments.it.id);await appEdit.getByLabel('Connector description',{exact:true}).fill('IT owns the registration; provider not connected');await capture(page,'application-workspace-edit',width);}
   saved=page.waitForResponse(r=>/\/applications\/[^/]+$/.test(r.url())&&r.request().method()==='POST');await appEdit.getByRole('button',{name:'Save application',exact:true}).click();assert.equal((await saved).status(),200);
+  await application.getByText('IT owns the registration; provider not connected',{exact:true}).waitFor();
   await captureBoth(page,'application-workspace-saved');
   const loanerItem=await formAction(page,registry,'Add catalog item','/catalog',{name:'Set up a laptop loaner',departmentId:departments.it.id,kind:'service',target:'Laptop loaner preparation',ownerId:owner.user.id},'Save catalog item',201);
   const audienceValue=await api('/catalog-values',{dimension:'department',label:'Finance team'});
@@ -215,6 +223,7 @@ try {
     assert.equal(after.work.department_id,departments.it.id);assert.equal(after.work.sensitivity,before.sensitivity);assert.equal(after.work.assignee_id,itAgent.id);
     for(const message of messages)assert.ok(after.messages.some(m=>m.id===message.id&&m.body===message.body),'Handoff keeps original public and private history');
     assert.deepEqual(afterSla.policy,sla.policy,'Handoff retains the original bound SLA policy');assert.equal(afterSla.resolution.dueAt,sla.resolution.dueAt,'Handoff does not reset elapsed SLA time');
+    await page.locator('.meta-line').getByText(itAgent.name,{exact:true}).waitFor();
     await capture(page,'owner-handoff-history',width);
     const ticketGroup=page.getByRole('region',{name:'Group and owner',exact:true});await ticketGroup.getByLabel('Accountable group',{exact:true}).selectOption(groups.it.id);await ticketGroup.getByLabel('Owner (an agent in the group)',{exact:true}).selectOption(itAgent.id);await capture(page,'ticket-workspace-group-editing',width);
     const groupSaved=page.waitForResponse(r=>r.url().endsWith(`/work/${workId}/group`)&&r.request().method()==='POST');await ticketGroup.getByRole('button',{name:'Save group and owner',exact:true}).click();assert.equal((await groupSaved).status(),200);
