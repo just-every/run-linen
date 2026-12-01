@@ -84,6 +84,7 @@ const measuredSeconds = {
   "Connection and authority browser": 67,
   "software provider browser": 67,
   "notification rules browser": 49,
+  "ticket workflow browser": 55, // Local isolated Worker and browser run.
   "Employee service desk browser": 180,
   "Service operations": 38,
   "Native transport": 13,
