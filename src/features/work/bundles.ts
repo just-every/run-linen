@@ -13,7 +13,7 @@ import { prepareFulfilmentApproval, type FulfilmentApprovalInput } from './fulfi
 
 interface BundleItem { catalogId: string; revision: number; name: string; kind: string; requiresManager: boolean }
 interface BundleRow { id: string; name: string; items_json: string; owner_id: string; revision: number }
-const deliveryKinds = ['device.deliver', 'access.grant'];
+const deliveryKinds = ['device.deliver', 'device.pickup', 'access.grant'];
 
 async function bundleRow(ctx: WorkContext, bundleId: string) {
   const row = await ctx.env.DB.prepare('SELECT * FROM work_catalog_bundles WHERE workspace_id=? AND id=?').bind(ctx.principal.workspaceId, bundleId).first<BundleRow>();
@@ -134,21 +134,24 @@ async function bundleRequest(ctx: WorkContext, workId: string) {
   if (!row) throw new ApiError(404, 'not_found', 'This request is not a bundle');
   return { bundleId: row.bundle_id, bundleRevision: row.bundle_revision, items: JSON.parse(row.items_json) as BundleItem[] };
 }
-/** Per-child delivery state; complete only when every child's delivery obligation is verified. */
+/** Each delivery must be verified and each collected swap's return must be settled. */
 export async function bundleStatus(ctx: WorkContext, workId: string) {
   await currentWorkPrincipal(ctx);
   const request = await bundleRequest(ctx, workId), w = ctx.principal.workspaceId;
-  const obligations = (await ctx.env.DB.prepare(`SELECT o.id,o.kind,o.state,o.target,o.revision,f.catalog_id FROM work_obligations o JOIN work_fulfilments f ON f.workspace_id=o.workspace_id AND f.work_id=o.work_id
-    JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id AND c.target=o.target WHERE o.workspace_id=? AND o.work_id=? AND o.kind IN ('device.deliver','access.grant')`)
-    .bind(w, workId).all<{ id: string; kind: string; state: string; target: string; revision: number; catalog_id: string }>()).results;
+  const obligations = (await ctx.env.DB.prepare(`SELECT o.id,o.kind,o.state,o.target,o.revision,f.catalog_id,r.state return_state FROM work_obligations o JOIN work_fulfilments f ON f.workspace_id=o.workspace_id AND f.work_id=o.work_id
+    JOIN work_catalog c ON c.workspace_id=f.workspace_id AND c.id=f.catalog_id AND ((o.kind='device.pickup' AND c.id=o.catalog_id) OR (o.kind<>'device.pickup' AND c.target=o.target))
+    LEFT JOIN work_obligations r ON r.workspace_id=o.workspace_id AND r.work_id=o.work_id AND r.kind='device.swap_return' AND r.depends_on=o.id
+    WHERE o.workspace_id=? AND o.work_id=? AND o.kind IN ('device.deliver','device.pickup','access.grant')`)
+    .bind(w, workId).all<{ id: string; kind: string; state: string; target: string; revision: number; catalog_id: string; return_state: string | null }>()).results;
   const approved = new Set((await ctx.env.DB.prepare('SELECT f.catalog_id FROM work_fulfilment_approvals a JOIN work_fulfilments f ON f.workspace_id=a.workspace_id AND f.id=a.fulfilment_id WHERE a.workspace_id=? AND a.work_id=?')
     .bind(w, workId).all<{ catalog_id: string }>()).results.map(r => r.catalog_id));
   const decisions = (await ctx.env.DB.prepare("SELECT COUNT(*) n FROM audit_events WHERE workspace_id=? AND action='work.bundle_approved' AND target=?").bind(w, workId).first<{ n: number }>())?.n ?? 0;
   const children = request.items.map(i => {
     const o = obligations.find(x => x.catalog_id === i.catalogId && deliveryKinds.includes(x.kind));
     return { catalogId: i.catalogId, name: i.name, kind: i.kind, obligationId: o?.id ?? null, obligationRevision: o?.revision ?? null, target: o?.target ?? null,
+      ...(o?.kind === 'device.pickup' ? { returnDuty: o.return_state } : {}),
       delivery: o?.state ?? 'missing', approval: !i.requiresManager ? 'not_required' : approved.has(i.catalogId) ? 'recorded' : 'needed' };
   });
   return { workId, bundleId: request.bundleId, bundleRevision: request.bundleRevision, decisions, children,
-    state: children.every(c => c.delivery === 'verified') ? 'complete' : 'in_progress' };
+    state: children.every(c => c.delivery === 'verified' && (c.returnDuty === undefined || ['done','verified'].includes(c.returnDuty ?? ''))) ? 'complete' : 'in_progress' };
 }

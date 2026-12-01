@@ -38,7 +38,9 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
       items.push({needsAction: !['pending','interpreting'].includes(state),state,happened,next,ownerId,ownerLabel:await ownerLabel(ownerId,fallback)});
     }
   }
-  const duties = (await db.prepare('SELECT kind,state,owner_id,target,due_at,title FROM work_obligations WHERE workspace_id=? AND work_id=? ORDER BY due_at,id').bind(w,workId).all<any>()).results;
+  const duties = (await db.prepare(`SELECT o.kind,o.state,o.owner_id,o.target,o.due_at,o.title,o.catalog_id,a.state asset_state
+    FROM work_obligations o LEFT JOIN work_assets a ON o.kind='device.swap_return' AND a.workspace_id=o.workspace_id AND a.id=o.target
+    WHERE o.workspace_id=? AND o.work_id=? ORDER BY o.due_at,o.id`).bind(w,workId).all<any>()).results;
   for (const duty of duties) {
     let ownerId = duty.owner_id, state = duty.state, unowned = 'Service team — assignment needed';
     let happened = state === 'verified' ? 'Independent evidence verifies this responsibility.' : state === 'blocked' ? 'This responsibility is blocked.' : state === 'failed' ? 'This responsibility failed.' : state === 'cancelled' ? 'This responsibility is cancelled; existing effects remain recorded.' : 'This responsibility remains open.';
@@ -49,10 +51,24 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
       if (state === 'done') { happened = 'The named team recorded this task as done. That is a recorded completion, not independent verification.'; next = 'No acknowledgement is needed. Other responsibilities remain separate.'; }
       else if (!['waived','cancelled'].includes(state)) { happened = 'This team task is open.'; next = 'A member of the named team completes it in this request once the request is ready and its earlier steps are settled, or its owner waives it with a reason.'; }
     }
-    if (['access.grant','device.deliver'].includes(duty.kind) && !['verified','cancelled','failed'].includes(state)) {
-      const catalog = await db.prepare('SELECT id FROM work_catalog WHERE workspace_id=? AND target=? ORDER BY id LIMIT 2').bind(w,duty.target).all<{id:string}>();
-      if (catalog.results.length === 1) {
-        const gate = await getFulfilmentReadiness(ctx,workId,catalog.results[0].id);
+    if (duty.kind === 'device.swap_return') {
+      happened = state === 'done' ? 'The workspace owner recorded the old laptop as written off.' : 'The old laptop is still an open custody duty.';
+      next = state === 'done' ? 'This swap is closed.' : 'Return the old laptop, or ask the workspace owner to record why it cannot be returned.';
+      if (state === 'pending' && duty.asset_state === 'returned') {
+        happened = 'The old laptop was returned.';
+        next = 'The swap remains open pending wipe verification.';
+      }
+    }
+    if (duty.kind === 'device.pickup' && state === 'verified') happened = 'The replacement laptop was handed over at the desk.';
+    if (['access.grant','device.deliver','device.pickup'].includes(duty.kind) && !['verified','cancelled','failed'].includes(state)) {
+      const catalog = duty.catalog_id ? [{id:duty.catalog_id}] : (await db.prepare('SELECT id FROM work_catalog WHERE workspace_id=? AND target=? ORDER BY id LIMIT 2').bind(w,duty.target).all<{id:string}>()).results;
+      if (catalog.length === 1) {
+        const gate = await getFulfilmentReadiness(ctx,workId,catalog[0].id);
+        if (duty.kind === 'device.pickup' && gate.ready) {
+          state = 'pending';
+          happened = 'The replacement is approved for desk pickup.';
+          next = 'Arrange pickup with the service team. They will record the replacement serial and its handoff.';
+        }
         if (!gate.ready) {
           ownerId = gate.ownerId;
           state = 'blocked';
@@ -98,7 +114,7 @@ export async function progressFor(ctx: WorkContext, work: Pick<WorkRecord, 'id' 
       }
     }
     const needsAction = !['verified','cancelled','done','waived'].includes(state) && !(duty.kind === 'access.revoke' && duty.due_at > new Date().toISOString() && state === 'pending');
-    items.push({needsAction,title:duty.kind === 'task.manual' ? duty.title : titles[duty.kind] || 'Service responsibility',dueAt:duty.due_at,state,happened,next,ownerId,ownerLabel:await ownerLabel(ownerId,unowned)});
+    items.push({needsAction,title:duty.title || titles[duty.kind] || 'Service responsibility',dueAt:duty.due_at,state,happened,next,ownerId,ownerLabel:await ownerLabel(ownerId,unowned)});
   }
   return items;
 }

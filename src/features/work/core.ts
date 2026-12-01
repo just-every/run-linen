@@ -13,7 +13,7 @@ import { closeResolution, pauseStatus } from "./desk-fields";
 import { participantView } from "./relationships";
 import { sharedListClause, sharedReplyAllowed, sharedView } from "./sharing";
 import { currentPrincipal, currentWorkPrincipal } from "./identity";
-import { assertCloseable } from "./catalog-tasks";
+import { assertCloseable, closeDutiesGuard } from "./catalog-tasks";
 import { quotesForRequest } from "./catalog-quotes";
 import { groupMember } from "./desk-groups";
 import { routeUnplaced } from "./desk-routing";
@@ -497,7 +497,8 @@ export async function transitionWork(
   const priorPause=await ctx.env.DB.prepare('SELECT waiting_on,status_id FROM work_sla_pauses WHERE workspace_id=? AND work_id=? AND resumed_at IS NULL ORDER BY paused_at DESC LIMIT 1').bind(ctx.principal.workspaceId,workId).first<{waiting_on:string|null;status_id:string|null}>();
   const priorResolution=await ctx.env.DB.prepare('SELECT code,close_notes FROM work_resolutions WHERE workspace_id=? AND work_id=?').bind(ctx.principal.workspaceId,workId).first<{code:string|null;close_notes:string|null}>();
   const commitment=work.paused_at?await pauseCommitmentStatement(ctx,workId,work.paused_at,t):null;
-  const cancelledTasks=command==='cancel'?(await ctx.env.DB.prepare("SELECT * FROM work_obligations WHERE workspace_id=? AND work_id=? AND kind IN ('access.grant','device.deliver','identity.create','task.manual') AND state NOT IN ('verified','done','waived')").bind(ctx.principal.workspaceId,workId).all<any>()).results:[];
+  // Cancel an uncollected replacement, while retaining an existing return duty after handoff.
+  const cancelledTasks=command==='cancel'?(await ctx.env.DB.prepare("SELECT * FROM work_obligations WHERE workspace_id=? AND work_id=? AND kind IN ('access.grant','device.deliver','device.pickup','identity.create','task.manual') AND state NOT IN ('verified','done','waived')").bind(ctx.principal.workspaceId,workId).all<any>()).results:[];
   const transitionStatements = [ctx.env.DB.prepare(
     `UPDATE work_records SET state=?,revision=revision+1,updated_at=?,closed_at=?,paused_at=?,paused_ms=paused_ms+?,assignee_id=COALESCE(?,assignee_id) WHERE workspace_id=? AND id=? AND revision=?`,
   )
@@ -523,7 +524,10 @@ export async function transitionWork(
     ...(work.paused_at||command==='pause'?slaPauseStatements(ctx,workId,command,waiting,t,statusId):[]),
   ];
   if(work.revision!==revision)throw new ApiError(409,'revision_conflict','Work changed; refresh before deciding');
-  const [result]=await departmentWorkBatch(ctx,work,transitionStatements,['reopen','cancel'].includes(command)?'participantTransition':command==='assign'?'staff':'transition');
+  const [result]=await departmentWorkBatch(ctx,work,[
+    ...transitionStatements,
+    ...(command==='close' ? closeDutiesGuard(ctx,workId) : []),
+  ],['reopen','cancel'].includes(command)?'participantTransition':command==='assign'?'staff':'transition');
   if (!result.meta.changes)
     throw new ApiError(
       409,

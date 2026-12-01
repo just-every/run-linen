@@ -3,7 +3,7 @@ import type { WorkContext } from './core';
 
 /** Capture the decision's authority inputs before evaluating them. The transaction compares these again before any
  * decision/token write, including group withdrawal, delegation changes and competing decisions on a parallel stage. */
-export async function approvalGuard(ctx: WorkContext, workId: string, catalogId: string) {
+export async function approvalGuard(ctx: WorkContext, workId: string, catalogId: string, checkEffect = false) {
   const db = ctx.env.DB, w = ctx.principal.workspaceId, guardId = id();
   const sources = [
     ['work_records', 'id,revision,state', 'id=?', [workId]],
@@ -23,6 +23,26 @@ export async function approvalGuard(ctx: WorkContext, workId: string, catalogId:
     const params = [w, ...args];
     const row = await db.prepare(sql).bind(...params).first<{ value: string }>();
     conditions.push(`(${sql})=?`); bindings.push(...params, row!.value);
+  }
+  if (checkEffect) {
+    // Manager-grant revocation/expiry and capacity loss also fence a local fulfillment effect.
+    const effectSources = [
+      [`SELECT json_group_array(json_array(id,grant_id,grant_version)) value FROM (
+        SELECT a.id,a.grant_id,a.grant_version FROM work_fulfilment_approvals a
+        WHERE a.workspace_id=? AND a.work_id=? AND (a.grant_id IS NULL OR EXISTS(
+          SELECT 1 FROM execution_grants g WHERE g.workspace_id=a.workspace_id AND g.id=a.grant_id AND g.version=a.grant_version
+          AND g.valid_from<=strftime('%Y-%m-%dT%H:%M:%fZ','now') AND g.valid_until>strftime('%Y-%m-%dT%H:%M:%fZ','now')
+          AND NOT EXISTS(SELECT 1 FROM execution_grant_revocations r WHERE r.workspace_id=g.workspace_id AND r.grant_id=g.id AND r.version=g.version)
+          AND NOT EXISTS(SELECT 1 FROM execution_grants n WHERE n.workspace_id=g.workspace_id AND n.id=g.id AND n.version>g.version)))
+        ORDER BY a.id)`, [w,workId]],
+      [`SELECT json_group_array(json_array(work_id,beneficiary_id)) value FROM (
+        SELECT work_id,beneficiary_id FROM work_catalog_reservations WHERE workspace_id=? AND catalog_id=? AND released_at IS NULL ORDER BY work_id)`,
+        [w,catalogId]],
+    ] as const;
+    for (const [sql,params] of effectSources) {
+      const snapshot=await db.prepare(sql).bind(...params).first<{value:string}>();
+      conditions.push(`(${sql})=?`); bindings.push(...params,snapshot!.value);
+    }
   }
   // Compare effective holders too: a delegation can start/expire during the decision without any row being edited.
   // SQLite evaluates 'now' again at the guarded write, so crossing that boundary cannot record stale authority.

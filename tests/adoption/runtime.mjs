@@ -13,6 +13,7 @@ import { problemArchiveChecks } from "./problem-cases.mjs";
 import { joinerDeliveryArchiveChecks } from "./joiner-delivery-cases.mjs";
 import { retentionChecks } from './retention-cases.mjs';
 import { attachArchiveContracts, checkArchiveContracts } from "./asset-contract-cases.mjs";
+import { assetSwapArchiveChecks } from './asset-swap-cases.mjs';
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {adoptionHarness} from './harness.mjs'
@@ -73,5 +74,6 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  await platformPrivacyChecks({ok,request,auth,owner:source,database:harness.database,restart:async()=>{await stop();await start();}});
  const auditTenant=await ok('/fixtures/tenant','POST',{},source);
  await auditLogChecks({ok,request,auth,tenantOwner:await auth(await request('/login','POST',{email:auditTenant.email,password:'destination secure password'})),foreignOwner:source,database:harness.database});
+ await assetSwapArchiveChecks(ok,request,auth,source,harness.database);
  console.log('PASS adoption local Worker + real D1/R2: snapshot isolation, chunk hashes, second-generation native restore and retained import artifacts, private history/bytes/assets/knowledge/calendars/costs, foreign tenant/CSRF denial, corrupt/missing bytes, native materialization work/services/intelligence/unknown operations, no live imported grants, crash/restart/resume, duplicate apply, held effects, Freshservice fixture polling/approval invalidation/dual executor/source conflict/writeback replay, late cutover rejection, unknown mapping quarantine, duplicate import and tombstone replay, complete domain/platform person erasure and real R2 deletion. No provider tenant used.')
 }}finally{await harness.close()}

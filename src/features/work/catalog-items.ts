@@ -21,6 +21,7 @@ export async function createCatalogItem(
     applicationId?: string;
     entitlementId?: string;
     requiresManager?: boolean;
+    deskPickupSwap?: boolean;
     capacity?: number;
     form?: unknown;
     audience?: unknown;
@@ -50,6 +51,8 @@ export async function createCatalogItem(
       "catalog_invalid",
       "Name, target, owner, kind and nonnegative capacity required",
     );
+  if (input.deskPickupSwap !== undefined && (typeof input.deskPickupSwap !== 'boolean' || (input.deskPickupSwap && input.kind !== 'device')))
+    throw new ApiError(422, 'desk_pickup_swap', 'Desk-pickup swaps require a hardware catalog item');
   const departmentId = await assertDepartmentConfig(ctx,input.departmentId);
   const itemId = id(), form = normalizeCatalogForm(input.form), audience=normalizeAudience(input.audience), values=await validateValues(ctx,audience), guard=id(),
     tasks=await normalizeTaskPlan(ctx,input.tasks??[]);
@@ -58,7 +61,7 @@ export async function createCatalogItem(
       AND (? IS NULL OR EXISTS(SELECT 1 FROM work_departments WHERE workspace_id=? AND id=? AND active=1))
       AND EXISTS(SELECT 1 FROM memberships m,json_each(m.roles_json) r WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND r.value='owner') THEN 1 ELSE 0 END)`)
       .bind(guard,...values.bindings,departmentId,ctx.principal.workspaceId,departmentId,ctx.principal.workspaceId,ctx.principal.userId),
-    ctx.env.DB.prepare("INSERT INTO work_catalog(id,workspace_id,name,kind,target,owner_id,requires_manager,capacity,revision,application_id,entitlement_id,form_json,audience_json,tasks_json,department_id) VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)")
+    ctx.env.DB.prepare("INSERT INTO work_catalog(id,workspace_id,name,kind,target,owner_id,requires_manager,capacity,revision,application_id,entitlement_id,form_json,audience_json,tasks_json,department_id,desk_pickup_swap) VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?,?,?,?)")
     .bind(
       itemId,
       ctx.principal.workspaceId,
@@ -66,7 +69,7 @@ export async function createCatalogItem(
       input.kind,
       input.target,
       input.ownerId,
-      Number(input.requiresManager || false),
+      Number(Boolean(input.deskPickupSwap || input.requiresManager)),
       input.capacity ?? null,
       input.applicationId || null,
       input.entitlementId || null,
@@ -74,6 +77,7 @@ export async function createCatalogItem(
       JSON.stringify(audience),
       JSON.stringify(tasks),
       departmentId,
+      Number(input.deskPickupSwap ?? false),
     ),
     ctx.env.DB.prepare("INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)")
       .bind(id(),ctx.principal.workspaceId,ctx.principal.userId,'catalog.created',itemId,JSON.stringify({revision:1}),now()),
@@ -116,5 +120,5 @@ export async function catalogRequestSnapshot(ctx: WorkContext, workId: string, c
   const quote=form.quoteRequired ? await ctx.env.DB.prepare(`SELECT id,sha256,size FROM work_attachments WHERE workspace_id=? AND work_id=? AND catalog_id=?
     AND visibility=? AND fulfilment_id IS NULL ORDER BY created_at DESC,id LIMIT 1`).bind(ctx.principal.workspaceId,workId,catalog.id,QUOTE_VISIBILITY).first<{id:string;sha256:string;size:number}>() : null;
   if(form.quoteRequired && !quote)throw new ApiError(422,'catalog_quote_required',quoteRequiredMessage);
-  return {catalogId:catalog.id,requiresManager:Boolean(catalog.requires_manager),departmentId:catalog.department_id??null,revision:catalog.revision,name:catalog.name,submittedBy:ctx.principal.userId,form,answers,...(quote?{quote}:{})};
+  return {catalogId:catalog.id,requiresManager:Boolean(catalog.desk_pickup_swap || catalog.requires_manager),departmentId:catalog.department_id??null,revision:catalog.revision,name:catalog.name,submittedBy:ctx.principal.userId,form,answers,...(quote?{quote}:{})};
 }

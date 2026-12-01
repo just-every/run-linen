@@ -178,8 +178,8 @@ export async function restoreAdoptionRecord(
         .bind(ctx.principal.workspaceId, row.lifecycle_id, row.work_id, row.beneficiary_id, row.delivery_receipt_id, row.target).first())
       throw new ApiError(422, "restore_custody", "Restore the matching new-hire laptop receipt before its verified delivery");
   }
-  // A team task has no source operation to reconcile; its done or waived record travels with the request.
-  if (input.table === "work_obligations" && !["verified", "done", "waived"].includes(String(row.state)) && row.kind !== "task.manual") {
+  // Team tasks and desk swaps are local duties without source operations to reconcile.
+  if (input.table === "work_obligations" && !["verified", "done", "waived"].includes(String(row.state)) && !['task.manual','device.pickup','device.swap_return'].includes(String(row.kind))) {
     row.state = "blocked";
     row.last_error = `Restored held obligation; reconcile source operation ${row.operation_id || "none"} before resuming`;
     row.operation_id = null;

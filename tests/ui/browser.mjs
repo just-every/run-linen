@@ -22,6 +22,7 @@ import { problemJourney } from "./problem-journey.mjs";
 import { classificationJourney } from "./classification-journey.mjs";
 import { timeJourney } from './time-journey.mjs';
 import { nativeCreate, dstJourney, incidentNativeDetails, namedApproverJourney } from "./native-regressions.mjs";
+import { assetSwapJourney } from './asset-swap-journey.mjs';
 import { custodyJourney } from "./custody-journey.mjs";
 import { joinerDeliveryJourney } from "./joiner-delivery-journey.mjs";
 import { fulfilmentDecisionJourney } from "./fulfilment-decision-journey.mjs";
@@ -311,6 +312,7 @@ try {
     checks.push("Distinct move and urgent-leave forms persist obligations through reload at desktop width");
     await journey('custodyJourney', () => custodyJourney(page, api, person.id, uid, out));
     await journey('joinerDeliveryJourney', () => joinerDeliveryJourney(page, api, person.id, out));
+    await journey('assetSwapJourney', () => assetSwapJourney({browser,page,api,base,out,ownerId:uid}));
     for (const width of [1440]) await classificationJourney({page,api,base,out,width});
     checks.push("Native device creation, assignment, receipt and return verify physical duty without certifying pending security work");
     const incidentId = await nativeCreate(page, base, 'incidents', 'Add incident', {

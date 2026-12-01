@@ -36,8 +36,8 @@ export async function getFulfilmentReadiness(ctx: WorkContext, workId: string, c
     if(!reservation || catalog.capacity<=0 || (count?.n||0)>catalog.capacity)
       return blocked('Current catalogue capacity and an owned reservation are required');
   }
-  const held=await db.prepare("SELECT 1 FROM work_obligations WHERE workspace_id=? AND work_id=? AND target=? AND last_error LIKE 'Restored held obligation%' LIMIT 1")
-    .bind(w,workId,catalog.target).first();
+  const held=await db.prepare("SELECT 1 FROM work_obligations WHERE workspace_id=? AND work_id=? AND (target=? OR (kind='device.pickup' AND catalog_id=?)) AND last_error LIKE 'Restored held obligation%' LIMIT 1")
+    .bind(w,workId,catalog.target,catalogId).first();
   if(held)return blocked('Restored fulfilment is held for source-effect reconciliation');
   const prepared=await db.prepare("SELECT 1 FROM work_fulfilment_amendments WHERE workspace_id=? AND work_id=? AND state='prepared'").bind(w,workId).first();
   if(prepared)return blocked('Expiry correction is being reconciled; retain the existing effect');

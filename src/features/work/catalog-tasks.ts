@@ -15,7 +15,7 @@ import { mayDoTask } from './lifecycle-tasks';
  * completion by a team member, not independent verification; a waiver is the owner's recorded decision and reason.
  * A request closes only when each of these is verified, done or waived (or cancelled with the request). */
 export const SATISFIED = "('verified','done','waived')";
-const CLOSE_GATED = "((kind IN ('access.grant','device.deliver','task.manual') AND lifecycle_id IS NULL) OR (kind='task.manual' AND lifecycle_id IS NOT NULL))";
+const CLOSE_GATED = "((kind IN ('access.grant','device.deliver','device.pickup','device.swap_return','task.manual') AND lifecycle_id IS NULL) OR (kind='task.manual' AND lifecycle_id IS NOT NULL))";
 const OPEN = "('pending','blocked','executing','unknown','failed')";
 const audit = (ctx: WorkContext, action: string, target: string, detail: unknown, conditional = false) =>
   ctx.env.DB.prepare(`INSERT INTO audit_events SELECT ?,?,?,?,?,?,? ${conditional ? 'WHERE changes()=1' : ''}`)
@@ -116,6 +116,10 @@ export async function describeObligations(ctx: WorkContext, workId: string, rows
     ready.set(row.catalog_id, (await getFulfilmentReadiness(ctx, workId, row.catalog_id)).ready);
   return Promise.all(rows.map(async row => {
     const { catalog_id, after_json, lifecycle_id, ...visible } = row;
+    if (row.kind==='device.pickup' && ['pending','blocked'].includes(row.state)) {
+      const gate=await getFulfilmentReadiness(ctx,workId,catalog_id);
+      return {...visible,state:gate.ready?'pending':'blocked',last_error:gate.reason,owner_id:gate.ready?row.owner_id:gate.ownerId};
+    }
     if (row.kind !== 'task.manual') return { ...visible, can_waive: canAct && mayWaive(ctx, row) && waivable(row) };
     // LIFE-008: a template task of a lifecycle record is done by its team or named person and waived by the owner.
     if (lifecycle_id) return { ...visible, group_name: staff ? groups.get(row.group_id) ?? null : undefined, waiting_for: [],
@@ -128,9 +132,21 @@ export async function describeObligations(ctx: WorkContext, workId: string, rows
   }));
 }
 
-/** CATALOG-003: the request closes only when every one of its catalog responsibilities is settled. */
-export async function assertCloseable(ctx: WorkContext, workId: string) {
-  const open = await ctx.env.DB.prepare(`SELECT COUNT(*) n FROM work_obligations WHERE workspace_id=? AND work_id=? AND ${CLOSE_GATED} AND state IN ${OPEN}`)
+/** Check the same closure duties both for the user's error and within the write transaction. */
+function openCloseDuties(swapsOnly: boolean) {
+  const kinds = swapsOnly ? "kind IN ('device.pickup','device.swap_return')" : CLOSE_GATED;
+  return `FROM work_obligations WHERE workspace_id=? AND work_id=? AND ${kinds} AND state IN ${OPEN}`;
+}
+
+export function closeDutiesGuard(ctx: WorkContext, workId: string, swapsOnly = false) {
+  const guard = id();
+  return [ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN NOT EXISTS(SELECT 1 ${openCloseDuties(swapsOnly)}) THEN 1 ELSE 0 END)`)
+    .bind(guard,ctx.principal.workspaceId,workId),
+    ctx.env.DB.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard)];
+}
+
+export async function assertCloseable(ctx: WorkContext, workId: string, swapsOnly = false) {
+  const open = await ctx.env.DB.prepare(`SELECT COUNT(*) n ${openCloseDuties(swapsOnly)}`)
     .bind(ctx.principal.workspaceId, workId).first<{ n: number }>();
-  if (open?.n) throw new ApiError(409, 'obligations_open', `${open.n} responsibilit${open.n === 1 ? 'y is' : 'ies are'} not yet verified, done or waived. Finish each, or ask its owner to waive it with a reason, before closing`);
+  if (open?.n) throw new ApiError(409, 'obligations_open', `${open.n} responsibilit${open.n === 1 ? 'y is' : 'ies are'} still open. Resolve the remaining duties before closing`);
 }

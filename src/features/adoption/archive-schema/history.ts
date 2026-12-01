@@ -29,7 +29,9 @@ export const historyMetadataReferences: Readonly<Record<string, readonly Referen
     history_archive_identity_digests: [linkedAlias],
     history_archive_slots: [linkedAlias, business('event_id')],
     history_redactions: [business('event_id'), ...historyReferences('envelope_json')],
-    audit_events: [...historyReferences('detail_json'), { ...person('target', []), when: ({ row }) => [
+    audit_events: [...historyReferences('detail_json'),
+        { ...business('target'), applies: ({row}) => row.action === 'work.asset_custody_changed' },
+        { ...person('target', []), when: ({ row }) => [
         'member.created', 'member.changed', 'work.person_erased', 'work.person_source_reviewed',
         'platform.identity_erased', 'platform.identity.erased',
     ].includes(String(row.action)) }],

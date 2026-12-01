@@ -1,3 +1,4 @@
+import { assertCloseable, closeDutiesGuard } from './catalog-tasks';
 import {registeredHistory,historyEventStatement} from '../history/event';
 import {historyProtection} from './work-history';
 import {ticketHistory} from './work-history';
@@ -34,6 +35,7 @@ export async function mergeWork(ctx: WorkContext, duplicateId: string, input: { 
     throw new ApiError(422, "merge_sensitivity", "HR and restricted tickets are never merged");
   if(duplicate.department_kind==='hr'||into.department_kind==='hr'||JSON.parse(duplicate.protected_departments_json??'[]').length||JSON.parse(into.protected_departments_json??'[]').length)throw new ApiError(422,'merge_sensitivity','HR workspace tickets are never merged');
   if (!open(duplicate) || !open(into)) throw new ApiError(409, "merge_state", "Both tickets must be open and not already merged");
+  await assertCloseable(ctx,duplicate.id,true);
   const at = now(), db = ctx.env.DB, ws = ctx.principal.workspaceId;
   // DESK-023: the merge is an automatic close, recorded with the Duplicate code and its public closing line as close notes.
   const closedLine = `This ticket was merged into ticket ${ref(into.id)} as a duplicate. Updates continue there; this conversation is closed.`;
@@ -49,6 +51,7 @@ export async function mergeWork(ctx: WorkContext, duplicateId: string, input: { 
     publicNote(ctx, duplicate.id, `merged-into:${into.id}`, closedLine, at, eventId),
     resolution,
     ticketHistory(ctx,into,'work.duplicate_merged',{duplicate:null},{duplicate:duplicate.id},at,{conditional:false}),
+    ...closeDutiesGuard(ctx,duplicate.id,true),
   ],'staff');
   if (!moved.meta.changes) throw new ApiError(409, "merge_conflict", "The duplicate changed; refresh before merging");
   return readRelationships(ctx, into.id);

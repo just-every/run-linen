@@ -55,6 +55,9 @@ export const scalarReferences: Readonly<Record<string, readonly ReferenceSelecto
         { ...business('target', 'work_assets'), when: ({ row }) => row.lifecycle_id != null && (row.kind === 'device.deliver' || row.kind === 'device.return') },
         { ...person('target', ['work_people']), when: ({ row }) => row.lifecycle_id != null && row.target === row.beneficiary_id
             && ['identity.create', 'identity.disable', 'sessions.revoke'].includes(String(row.kind)) },
+        { ...business('target', 'work_assets'), when: ({ row }) => row.kind === 'device.swap_return' },
+        { ...business('target', 'work_catalog'), when: ({ row }) => row.kind === 'device.pickup' },
+        business('custody_event_id', 'work_custody'),
         business('delivery_receipt_id', 'work_custody'), { ...business('id'), identity: true }],
     work_knowledge: [person('reviewer_id'), business('department_id', 'work_departments'), { ...business('id'), identity: true }],
     work_erasure: [person('person_id')],

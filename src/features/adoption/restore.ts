@@ -1,6 +1,7 @@
 import { archiveMutationRun } from './archive-fence';
 import { mapArchiveRow } from './archive-schema';
 import { isArchiveAlias } from '../history/archive-identities.mjs';
+import { decodeHistory } from '../history/registry';
 import { restoreAdoptionRecord as restoreWork } from '../work/restore';
 import { now } from '../../platform/http';
 import { check, sha, encode, type AdoptionContext, type Row } from './core';
@@ -24,3 +25,20 @@ export async function mapRow(ctx: AdoptionContext, source: string, row: Row, tab
     return mapArchiveRow(table,row,{workspaceId:ctx.principal.workspaceId,person:replace,business:replace}) as Row;
 }
 export async function restoreNativeWork(ctx: AdoptionContext, r: NativeRecord, source: string) { check(workRestoreTables.has(r.table), 'unsupported_work_restore'); const result = await restoreWork(ctx, { table: r.table, row: r.row, sourceId: source, sourceKey: `${r.table}:${r.key}` }); return { state: 'restored' as const, reason: result.state }; }
+
+/** Only materialize typed swap receipts whose serial-level custody was restored from this source. */
+export async function restoreSwapReceipt(ctx: AdoptionContext, row: Row, source: string) {
+    const event = decodeHistory(row.detail_json);
+    if (event?.action !== 'work.asset_custody_changed' || event.record.kind !== 'asset' ||
+        event.record.id !== row.target || event.protection !== 'normal') return false;
+    const db = ctx.env.DB, w = ctx.principal.workspaceId;
+    const result = await archiveMutationRun(ctx, db.prepare(`INSERT INTO audit_events
+        SELECT c.id,c.workspace_id,?,? ,c.asset_id,?,c.created_at FROM work_custody c
+        JOIN work_restore_records r ON r.workspace_id=c.workspace_id AND r.record_id=c.id AND r.table_name='work_custody'
+        WHERE c.workspace_id=? AND c.id=? AND c.asset_id=? AND c.created_at=? AND c.kind IN ('desk_pickup','write_off')
+          AND r.source_id=? ON CONFLICT(id) DO NOTHING`)
+        .bind(row.actor_id,row.action,row.detail_json,w,row.id,row.target,row.created_at,source));
+    return Boolean(result.meta.changes || await db.prepare(
+        "SELECT 1 FROM audit_events WHERE workspace_id=? AND id=? AND target=? AND action='work.asset_custody_changed'")
+        .bind(w,row.id,row.target).first());
+}

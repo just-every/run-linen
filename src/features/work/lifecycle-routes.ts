@@ -1,9 +1,10 @@
+import { listAssetSwaps, recordSwapPickup, writeOffSwapLaptop } from './asset-swaps';
 import { reassignSponsor, reattestAccess, sponsoredAccess } from "./contractor-sponsor";
 import { registerAssetFinancialRoutes } from './asset-financials';
 import { registerAssetAuditRoutes } from './asset-audits';
 import { registerStockRoutes } from './stock';
 import { registerAssetContractRoutes } from "./asset-contracts";
-import { assetHistory } from "./assets";
+import { assetHistory, openSwapReturn } from "./assets";
 import { lifecycleEvidencePack } from "./lifecycle-evidence";
 import { listJoinerDeliveries, recordJoinerTracking } from "./joiner-delivery";
 import { reviewPersonBinding } from './person-binding';
@@ -62,13 +63,19 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
       201,
     ),
   );
+  app.get('/asset-swaps', async c => c.json(await listAssetSwaps({env:c.env,principal:c.get('principal')})));
+  app.post('/asset-swaps/:id/pickup', async c => c.json(await recordSwapPickup(
+    {env:c.env,principal:c.get('principal')},c.req.param('id'),await jsonBody(c) as Record<string,unknown>)));
+  app.post('/asset-swaps/:id/write-off', async c => c.json(await writeOffSwapLaptop(
+    {env:c.env,principal:c.get('principal')},c.req.param('id'),await jsonBody(c) as Record<string,unknown>)));
   app.get("/assets", async (c) => {
     const ctx = { env: c.env, principal: c.get("principal") };
     permit(ctx, ["owner", "operator"]);
     return c.json({
       items: (
         await c.env.DB.prepare(
-          "SELECT * FROM work_assets WHERE workspace_id=? ORDER BY serial",
+          `SELECT *, ${openSwapReturn('work_assets.workspace_id','work_assets.id')} AS swap_return_open
+           FROM work_assets WHERE workspace_id=? ORDER BY serial`,
         )
           .bind(ctx.principal.workspaceId)
           .all()

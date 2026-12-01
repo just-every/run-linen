@@ -26,6 +26,7 @@ export function WorkOutcome({ work, onChanged, pendingPerson }: { work: WorkReco
     operator = session.principal.roles.some((r) =>
       ["owner", "operator", "hr"].includes(r),
     );
+  const managesDevices = session.principal.roles.some(r => ["owner", "operator"].includes(r));
   return (
     <section className="work-outcome">
       <SubmittedCatalogForms key={saved ? JSON.stringify(saved) : workId} workId={workId}/>
@@ -51,11 +52,14 @@ export function WorkOutcome({ work, onChanged, pendingPerson }: { work: WorkReco
                   entries={[
                     ["Next owner", personName(item.owner_id)],
                     ...([["Team", item.group_name], ["Waiting for", Array.isArray(item.waiting_for) ? item.waiting_for.join(", ") : ""], ["Recorded done by", item.completed_by ? personName(item.completed_by) : null], ["Waived by", item.waived_by ? personName(item.waived_by) : null]] as [string, unknown][]).filter(([, value]) => Boolean(value)),
-                    ["Target", catalog.data?.items.find((c) => c.target === item.target)?.name ?? item.target],
+                    ["Target", item.target_label ?? catalog.data?.items.find((c) => c.target === item.target)?.name ?? item.target],
                     ["Remaining issue", item.last_error],
                     ...(operator ? [["Effect identity", item.operation_id] as [string, unknown]] : []),
                   ]}
                 />
+                {managesDevices && ['device.pickup','device.swap_return'].includes(text(item.kind)) &&
+                  <p><a href="#/assets">Open laptop swaps in Devices</a></p>}
+                {item.kind === 'device.swap_return' && item.state === 'done' && <p>Old laptop written off by the workspace owner.</p>}
                 <ObligationActions workId={workId} item={item} onChanged={() => { obligations.refresh(); onChanged?.(); }} />
               </details>
             ))}

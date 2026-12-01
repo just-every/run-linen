@@ -17,12 +17,12 @@ export function AssetAudits({ onChanged }: { onChanged: () => void }) {
   return <section className="connection-record">
     <div className="section-heading"><h2>Physical audits</h2></div>
     <p>Scan each device's asset tag or serial at a location. The expected list is every device recorded there in stock, reserved, returned or retired when the audit starts; devices with a person are not expected on the shelf. Completing the audit opens a follow-up request for each expected device not scanned.</p>
-    {audits.loading ? <Loading /> : <ErrorNotice error={audits.error} retry={audits.refresh} />}
-    {open.map((audit) => <OpenAudit key={`${audit.id}:${audit.revision}`} audit={audit} onChanged={() => { audits.refresh(); onChanged(); }} />)}
-    {recent.map((audit) => <AuditResult key={audit.id} audit={audit} />)}
     <ActionForm title="Start a physical audit" path="/asset-audits" submit="Start audit"
       fields={[{ name: "location", label: "Location to audit", required: true, hint: "Matches each device's recorded location, ignoring case and extra spaces." }]}
       onSaved={audits.refresh} />
+    {audits.loading ? <Loading /> : <ErrorNotice error={audits.error} retry={audits.refresh} />}
+    {open.map((audit) => <OpenAudit key={`${audit.id}:${audit.revision}`} audit={audit} onChanged={() => { audits.refresh(); onChanged(); }} />)}
+    {recent.map((audit) => <AuditResult key={audit.id} audit={audit} />)}
   </section>;
 }
 
