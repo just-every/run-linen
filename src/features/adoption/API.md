@@ -210,7 +210,8 @@ a different file under the same account. Tickets are paused and restricted,
 with opaque requester identities and no live assignments or workflow effects.
 Fields without native equivalents remain in the exact original. Erasure
 withdraws related originals and refuses replay. A workspace with erasure
-history may need smaller files for identity review.
+history may need smaller files for identity review. Linen audits source
+history reads and original downloads without copying source content to the log.
 
 ### Masked sandbox ticket copies
 

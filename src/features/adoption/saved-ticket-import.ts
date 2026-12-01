@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { Hono, type Context } from 'hono';
 import type { AppEnv } from '../../platform/types';
-import { ApiError, requiredString } from '../../platform/http';
+import { ApiError, audit, requiredString } from '../../platform/http';
 import { legacyIdentityContent } from '../history/redact';
 import { importBody } from './body';
 import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, type D1ImportContext } from '../../modules/import-kit/src/d1/index';
@@ -90,14 +90,18 @@ export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:Ti
   app.get(`${base}/:id/history`,async c=>{
     const context=await contextForJob(c,c.req.param('id')); await readD1ImportJob(c.req.param('id'),context);
     const records=(await c.env.DB.prepare('SELECT record_json FROM ik_provenance WHERE job_id=? AND destination=? ORDER BY ordinal,effect_ordinal').bind(c.req.param('id'),context.destination).all<{record_json:string}>()).results.map(row=>JSON.parse(row.record_json));
+    await audit(c,'adoption.saved-ticket.history.read',c.req.param('id'));
     await readD1ImportJob(c.req.param('id'),context); return c.json({records});
   });
   app.get(`${base}/:id/artifacts`,async c=>{const originals=await readD1ImportOriginals(c.req.param('id'),await contextForJob(c,c.req.param('id')));return c.json({artifacts:originals.map(({original,...item})=>({...item,status:original.status}))});});
   app.get(`${base}/:id/artifacts/:ordinal`,async c=>{
-    const originals=await readD1ImportOriginals(c.req.param('id'),await contextForJob(c,c.req.param('id'))),ordinal=Number(c.req.param('ordinal'));
+    const jobId=c.req.param('id'),context=await contextForJob(c,jobId);
+    const originals=await readD1ImportOriginals(jobId,context),ordinal=Number(c.req.param('ordinal'));
     const artifact=Number.isSafeInteger(ordinal)&&ordinal>=0?originals[ordinal]:undefined;
     if(!artifact)throw new ApiError(404,'not_found','Artifact not found');
     if(artifact.original.status!=='retained')throw new ApiError(410,'artifact_unavailable','The original file was not supplied, or was removed when someone’s data was erased');
+    await audit(c,'adoption.saved-ticket.artifact.download',jobId,{ordinal});
+    await readD1ImportJob(jobId,context);
     return new Response(Buffer.from(artifact.original.base64,'base64'),{headers:{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(artifact.name)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
   });
   parent.route('/',app);

@@ -1948,7 +1948,7 @@
       "executable": false
     },
     "src/features/adoption/API.md": {
-      "sha256": "f8bdf23d855d57c84d1c5d9585130afed46ed7f689ddef4ab2fb795745788523",
+      "sha256": "72061a15567490c55daaab5b621571d3967146fb8873bd2ceaea206007f488ce",
       "executable": false
     },
     "src/features/adoption/archive-content/application.ts": {
@@ -2176,7 +2176,7 @@
       "executable": false
     },
     "src/features/adoption/saved-ticket-import.ts": {
-      "sha256": "7d023a69ae3c13101eefc758a0d2217c1666b6c84ade92a868bbd467d29bdf95",
+      "sha256": "02ea2d008b10c23a842873daca7ed607b9661d31eca0b4931a86e85b1b355873",
       "executable": false
     },
     "src/features/adoption/schema.ts": {
@@ -6620,7 +6620,7 @@
       "executable": false
     },
     "tests/adoption/servicedesk-plus-import.mjs": {
-      "sha256": "f4ea9d217f582596669bebed4935fb11929f35466ac746ee1648a540a353dc00",
+      "sha256": "d009730e38ec8206ba4b8b9bd8ecfc8aeeedc2a3d47c439c739b2828d99e3788",
       "executable": false
     },
     "tests/adoption/servicenow-import-cases.mjs": {

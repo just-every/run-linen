@@ -148,12 +148,26 @@ try {
   assert.equal(await count('work_intake_events'), 0);
 
   const original = `${base}/${job.id}/artifacts/0`;
-  assert.equal(await (await request(original, 'GET', undefined, owner)).text(), file);
+  const originalResponse = await request(original, 'GET', undefined, owner);
+  assert.equal(originalResponse.status, 200);
+  assert.equal(originalResponse.headers.get('cache-control'), 'private, no-store');
+  assert.equal(await originalResponse.text(), file);
+  const history = `${base}/${job.id}/history`;
+  assert.equal((await ok(history, 'GET', undefined, owner)).records.length, 12);
   for (const auth of [employee, operator, other]) {
     assert.equal((await request('/work/' + incidentId, 'GET', undefined, auth)).status, 404);
     assert.equal((await request(original, 'GET', undefined, auth)).status, 404);
+    assert.equal((await request(history, 'GET', undefined, auth)).status, 404);
     assert.equal((await request(`${base}/${job.id}/resume`, 'POST', {}, auth)).status, 404);
   }
+  const custodyReads = (await db.prepare(`
+    SELECT workspace_id, actor_id, action, detail_json FROM audit_events
+    WHERE target=? AND action LIKE 'adoption.saved-ticket.%' ORDER BY action
+  `).bind(job.id).all()).results;
+  assert.deepEqual(custodyReads, [
+    { workspace_id: job.destination, actor_id: job.principalId, action: 'adoption.saved-ticket.artifact.download', detail_json: '{"ordinal":0}' },
+    { workspace_id: job.destination, actor_id: job.principalId, action: 'adoption.saved-ticket.history.read', detail_json: '{}' },
+  ]);
   const repeat = await ok(base, 'POST', { ...body, operationKey: 'sdp-northwind-repeat' }, owner, 201);
   await complete(repeat.id, owner);
   assert.equal(await count('work_records'), 12, 'A new operation cannot duplicate the same source rows');
