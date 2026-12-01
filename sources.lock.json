@@ -3240,7 +3240,7 @@
       "executable": false
     },
     "src/features/work/department-spaces.ts": {
-      "sha256": "97ac34ae1c730a0a266202c042f3c60cc48e7af8ff262251c556c1a89b23975b",
+      "sha256": "f637214c36d8981391db9cc6cc27c757bf3f35ceee1f5809f3581e47dd09ca12",
       "executable": false
     },
     "src/features/work/depreciation.ts": {
@@ -7316,7 +7316,7 @@
       "executable": false
     },
     "tests/work/department-role-cases.mjs": {
-      "sha256": "8ee77f793f7849cca96f4d7070e6bbf8b97eb5bc9c3a552fb0837b18b0ecc645",
+      "sha256": "6e409985fa938d1d654757f4025aef5d7dede6fd1bee420bde15ff6b762afa16",
       "executable": false
     },
     "tests/work/department-space-cases.mjs": {

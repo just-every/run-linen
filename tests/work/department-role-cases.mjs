@@ -152,7 +152,13 @@ export async function departmentRoleChecks(api, db, uploadBytes) {
   assert.equal(assignPermissions.assign,true);
   assert.equal(assignPermissions.transition,false);
   await call(path+'/command-options',undefined,agent,403);
-  assert.deepEqual((await call(assignmentPath,undefined,agent)).assignees.map(person=>person.id).sort(),[ownerId,facilitiesOperator].sort());
+  // Adding an operator role and department membership cannot make an integration an assignee.
+  await db.prepare('UPDATE memberships SET roles_json=? WHERE workspace_id=? AND user_id=?')
+    .bind(JSON.stringify(['integration','operator']),workspace,botId).run();
+  const assigneeDepartment=(await call('/departments')).items.find(department=>department.id===facilities.id);
+  await call('/departments/'+facilities.id+'/members',{revision:assigneeDepartment.revision,userId:botId,active:true});
+  assert.deepEqual((await call(assignmentPath,undefined,agent)).assignees.map(person=>person.id).sort(),[ownerId,facilitiesOperator].sort(),
+    'An integration with the operator role and department membership is still excluded');
   await call('/members',undefined,agent,403);
   for(const work of hidden) {
     await call('/work/'+work.id+'/assignment-options',undefined,agent,404);

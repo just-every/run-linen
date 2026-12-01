@@ -56,7 +56,9 @@ export function workPrivateSql(work='w',member='m',custom=true) {
 export function workAssignmentSql() {
   return `((${workReadSql('w','m',false)} AND ${workDepartmentStaffSql('w','m')}) OR ${scopedTicketSql('w','m','ticket.assign')})`;
 }
-export const assigneeRoleSql = `a.active=1 AND EXISTS(SELECT 1 FROM json_each(a.roles_json) WHERE value IN ('owner','operator'))`;
+export const assigneeRoleSql = `a.active=1
+  AND EXISTS(SELECT 1 FROM json_each(a.roles_json) WHERE value IN ('owner','operator'))
+  AND NOT EXISTS(SELECT 1 FROM json_each(a.roles_json) WHERE value='integration')`;
 export const assigneeGroupSql = `(w.group_id IS NULL OR EXISTS(SELECT 1 FROM work_group_members g
   WHERE g.workspace_id=w.workspace_id AND g.group_id=w.group_id AND g.user_id=a.user_id))`;
 /** Handoff and revocation between evaluation and commit must refuse the entire write. */
