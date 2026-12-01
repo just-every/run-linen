@@ -11,6 +11,15 @@ import type { TicketClassification } from './classification-policy';
 import { workflowNoticeStatement } from './notification-port';
 import { activeWorkflowLeadSql, currentTicketWorkflow, workflowMatches, workflowOwnerSql } from './ticket-workflow';
 
+const itemSupportGroupSql = `SELECT s.group_id FROM work_support_groups s
+  JOIN work_groups g ON g.workspace_id=s.workspace_id AND g.id=s.group_id
+  WHERE s.workspace_id=? AND s.item_id=? AND g.department_id IS ?`;
+
+function serviceItemId(work: WorkRecord): string | null {
+  const { serviceId } = JSON.parse(work.context_json || '{}');
+  return typeof serviceId === 'string' ? serviceId : null;
+}
+
 /** The classification transaction commits placement and the portal receipt together. */
 export async function prepareClassificationRouting(ctx: WorkContext, work: WorkRecord, classification: TicketClassification, at: string) {
   if (work.group_id || work.assignee_id || work.department_id || work.sensitivity !== 'normal'
@@ -22,6 +31,7 @@ export async function prepareClassificationRouting(ctx: WorkContext, work: WorkR
     statements.push(
       ctx.env.DB.prepare(`UPDATE work_records SET group_id=?,revision=revision+1,updated_at=?
         WHERE workspace_id=? AND id=? AND changes()=1
+          AND NOT EXISTS(${itemSupportGroupSql})
           AND EXISTS(${workflowOwnerSql}) AND EXISTS(${activeWorkflowLeadSql()})
           AND EXISTS(SELECT 1 FROM work_ticket_workflow_versions WHERE workspace_id=? AND version=? AND published_by=? AND lead_id=?)
           AND NOT EXISTS(SELECT 1 FROM work_ticket_workflow_notices WHERE workspace_id=? AND work_id=?)
@@ -29,7 +39,7 @@ export async function prepareClassificationRouting(ctx: WorkContext, work: WorkR
           AND NOT EXISTS(SELECT 1 FROM adoption_holds WHERE workspace_id=? AND state='held')
           AND NOT EXISTS(SELECT 1 FROM adoption_ownership WHERE workspace_id=? AND resource=? AND action='notification.send'
             AND (executor<>'linen' OR state<>'active' OR source_id IS NOT NULL))`)
-        .bind(rule.groupId, at, workspaceId, workId, workspaceId, rule.publishedBy,
+        .bind(rule.groupId, at, workspaceId, workId, workspaceId, serviceItemId(work), null, workspaceId, rule.publishedBy,
           workspaceId, rule.groupId, rule.leadId, workspaceId, rule.version, rule.publishedBy, rule.leadId,
           workspaceId, workId, workspaceId, workspaceId, workspaceId, workId),
       workflowNoticeStatement(ctx, workId, rule.version, rule.leadId, at),
@@ -50,11 +60,11 @@ interface Member { user_id: string; calendar_json: string | null; skills_json: s
 
 async function target(ctx: WorkContext, work: WorkRecord): Promise<Target | null> {
   const db = ctx.env.DB, w = work.workspace_id;
-  const context = JSON.parse(work.context_json || '{}');
-  if (typeof context.serviceId === 'string') {
-    const support = await db.prepare('SELECT s.group_id FROM work_support_groups s JOIN work_groups g ON g.workspace_id=s.workspace_id AND g.id=s.group_id WHERE s.workspace_id=? AND s.item_id=? AND g.department_id IS ?')
-      .bind(w, context.serviceId,work.department_id??null).first<{ group_id: string }>();
-    if (support) return { groupId: support.group_id, itemId: context.serviceId, skill: null };
+  const itemId = serviceItemId(work);
+  if (itemId !== null) {
+    const support = await db.prepare(itemSupportGroupSql)
+      .bind(w, itemId,work.department_id??null).first<{ group_id: string }>();
+    if (support) return { groupId: support.group_id, itemId, skill: null };
   }
   const rule = await db.prepare(`SELECT r.id,r.group_id,r.skill FROM work_routing_rules r WHERE r.workspace_id=? AND r.department_id IS ?
       AND (r.category IS NULL OR r.category=(SELECT json_extract(c.current_json,'$.category') FROM work_classifications c WHERE c.workspace_id=r.workspace_id AND c.work_id=?))

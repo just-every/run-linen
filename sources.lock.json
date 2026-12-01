@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8838aa3f3b44f783ceda39d2b0957bed546d9f98fd10a0652de503cd5573107b",
+      "sha256": "653e584280e16e932056a738e004f13f06b63428ffb29b524eb09589ead52bb6",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1797afc25712f1f86cb4021967b7da79a6b2975446a35d49d5c6a93344698784",
+      "sha256": "b58621a4ee329b531c7e502523bea7cb3ba3b3cfe3c45a7a6426df9f0ac09988",
       "executable": false
     },
     "DEMO.md": {
@@ -2024,7 +2024,7 @@
       "executable": false
     },
     "src/features/adoption/archive-schema/keys.ts": {
-      "sha256": "00198268736370d2b22de596ee36e4335364cd25d6415a2da008c0a55d710667",
+      "sha256": "ba6e7f38cfdc3ba50fdd0d9633d342c2d1d847e552e7fb9eaaffbe037c4943d4",
       "executable": false
     },
     "src/features/adoption/archive-schema/paths.ts": {
@@ -2036,7 +2036,7 @@
       "executable": false
     },
     "src/features/adoption/archive-schema/scalars.ts": {
-      "sha256": "747788ef21313ce43054f9a58a1cabd9d12c288a037e169dbd5feacb204a87d9",
+      "sha256": "382f0806947485a6357470c171adf34bb48f8bae2b50e6672d53492994b6ce25",
       "executable": false
     },
     "src/features/adoption/archive-schema/services.ts": {
@@ -2176,7 +2176,7 @@
       "executable": false
     },
     "src/features/adoption/schema.ts": {
-      "sha256": "05ed0b4f2bad8b655f0f249a01753037712981466b45825ea3bf8cf235af3e00",
+      "sha256": "ac525ba2e3caff90f3ecbc65a64e61dfe07b290f8e3e4efb10ae4677139bb176",
       "executable": false
     },
     "src/features/adoption/servicenow-import/context.ts": {
@@ -3280,7 +3280,7 @@
       "executable": false
     },
     "src/features/work/desk-routing.ts": {
-      "sha256": "14834b21afaf56f3acbc95d0e4c66268599a2495cb68205518bddba5caadee35",
+      "sha256": "54c214f4c12750c682c6376918619e5e51fe7a991024e19e8f778c48d27df3bc",
       "executable": false
     },
     "src/features/work/desk-scenario-plans.ts": {
@@ -5660,7 +5660,7 @@
       "executable": false
     },
     "src/platform/portability-policy.mjs": {
-      "sha256": "64be4981ce625a80325e1f416e80c9956977e3f3e4cbb3e1b1eb56447f690f5a",
+      "sha256": "063450525363ec874cc84d7bd5d56b39536e356accb436a24ec24428c8dc83fe",
       "executable": false
     },
     "src/platform/privacy.ts": {
@@ -6320,7 +6320,7 @@
       "executable": false
     },
     "src/ui/settings.tsx": {
-      "sha256": "eac634ef6cfc30054cc4536bcad54830dfc089723e3e9fd6c1c5b1e48431f80f",
+      "sha256": "bf48caa4510dd680838232a56d997fdd8794d0341bce8b650c63bd12a152fd69",
       "executable": false
     },
     "src/ui/setup-advanced-grant.tsx": {
@@ -6612,7 +6612,7 @@
       "executable": false
     },
     "tests/adoption/runtime.mjs": {
-      "sha256": "5423b86ad96e1f5a4a78e4689b08e2c53fd48dc7939c9750e046097555446582",
+      "sha256": "22fd687377eb9769a7041e8c49609f8ad039f2859cf87a30b2792788999bb295",
       "executable": false
     },
     "tests/adoption/servicenow-import-cases.mjs": {
@@ -6780,7 +6780,7 @@
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
-      "sha256": "05fe960709389528b6f72f9711963a2f7df4f635af6adc624a30ee28124e5f8e",
+      "sha256": "7a565a26a4abfdd967c5172605fa0acb00dc0ec3f0bee95edca5c2d15bd0ed43",
       "executable": false
     },
     "tests/platform/config-runtime.mjs": {
@@ -7212,7 +7212,7 @@
       "executable": false
     },
     "tests/ui/ticket-workflow-browser.mjs": {
-      "sha256": "fb6745e049a6f5ae5af4b5aa587d1ff0d29f46ec63b7680dd851681ccaa1682e",
+      "sha256": "fc16cd07854f13c7e16dd359c70e05297078a46c425c1076f77e5e7a4d9391a0",
       "executable": false
     },
     "tests/ui/time-journey.mjs": {
@@ -7336,7 +7336,7 @@
       "executable": false
     },
     "tests/work/desk-routing-cases.mjs": {
-      "sha256": "431b381a28b1e24da7b2c9d536f811a6b0382f2000e3fc7f082abc76897f0668",
+      "sha256": "b174ee22c0f257725fa9e2c66543652c3de283f306d1b8d6ebc7617f254587c0",
       "executable": false
     },
     "tests/work/desk-scenario-cases.mjs": {

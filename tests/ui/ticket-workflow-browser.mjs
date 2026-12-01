@@ -120,6 +120,18 @@ try {
   }
   assert.deepEqual(await notices(jordan), []);
 
+  const payroll = await api('/services', {
+    name: 'Payroll service', ciType: 'business_service', description: 'Payroll', businessImpact: 'Payroll unavailable',
+    provenance: 'observed', source: 'Service register', observedAt: new Date().toISOString(), freshnessMs: 86400000,
+  });
+  const payrollTicket = await ticket('Payroll hardware outage', { context: { serviceId: payroll.id } });
+  assert.equal((await work(payrollTicket.id)).group_id, null);
+  await api(`/work-routing/support-groups/${payroll.id}`, { groupId: escalation.id });
+  await classify(payrollTicket.id, 'P1');
+  assert.equal((await work(payrollTicket.id)).group_id, escalation.id, 'The configured service support group takes precedence');
+  assert.deepEqual(await notices(jordan), []);
+  assert.deepEqual(await notices(casey), []);
+
   const first = await ticket('Laptop outage under version one');
   const snapshot = await api(`/work/${first.id}/classification`);
   assert.equal((await work(first.id)).group_id, null);
@@ -174,6 +186,13 @@ try {
   assert.deepEqual(await assignments(first.id), firstHistory);
   assert.deepEqual(await notices(jordan), firstNotices);
   assert.deepEqual((await notices(casey)).map(row => row.workId), [second.id]);
+
+  await api(`/work-groups/${escalation.id}/members`, { userId: casey.id, lead: false });
+  const afterRevocation = await ticket('Laptop outage after lead revocation');
+  await classify(afterRevocation.id, 'P1');
+  assert.equal((await work(afterRevocation.id)).group_id, null);
+  assert.deepEqual(await assignments(afterRevocation.id), []);
+  assert.deepEqual(await notices(casey), [], 'A former lead cannot read workflow notices');
   assert.deepEqual(errors, []);
   console.log('PASS API-002 browser: owner group and lead setup, harmless preview, classification routes and notifies once, and later versions affect only new classifications.');
 } finally {

@@ -16,7 +16,7 @@ export function TicketWorkflowSettings() {
     <Hero title="Ticket workflow"/>
     {owner ? <>
       <p className="lead">Route matching tickets to a support group and send its selected lead a portal notice.</p>
-      <p>The rule runs at the first classification of an open, unassigned ticket in the shared desk. Publishing applies to future classifications.</p>
+      <p>The rule runs at the first classification of an open, unassigned ticket in the shared desk. A service or configuration item’s support group takes priority. Publishing applies to future classifications.</p>
       <ErrorNotice error={settings.error} retry={settings.refresh}/>
       {settings.loading && <Loading label="Reading ticket workflow…"/>}
       {settings.data && <TicketWorkflowEditor settings={settings.data} onPublished={settings.refresh}/>}
