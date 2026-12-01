@@ -8,10 +8,10 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 38 | 116 | 24 | 178 |
+| Core | 38 | 117 | 23 | 178 |
 | Agent surface | 0 | 13 | 8 | 21 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 38 | 129 | 32 | 199 |
+| Full target | 38 | 130 | 31 | 199 |
 
 Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0cfc` (21 October 2026). Field proof register: 8 rows; 0 passed, 0 failed, 8 not run.
 
@@ -2627,7 +2627,7 @@ Core · target · **missing**
 
 #### SANDBOX-003 — Sandbox notification-rule and scenario configuration
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Notification rules and scenarios are changed and tested in the sandbox, then reviewed, promoted and rolled back under SANDBOX-001. Preserve the complete applicable NOTIFY-001, NOTIFY-002 and DESK-015 behavior, permissions, scope and audit semantics. Existing production-family implementation does not establish sandbox integration. An absent family is a prerequisite still owed, not permission to omit its sandbox obligation: DESK-015 scenarios already exist, while NOTIFY-002 notification-rule configuration remains a prerequisite, and an unimplemented notification-rule family leaves this acceptance open. Rehearsals do not change production work or deliver production notifications. Any external test delivery inherits SANDBOX-002's isolated credentials, recipients, data and effects. All configuration changes inherit SANDBOX-001's complete diff, current-authority checks, separate non-editor approval, atomic versioned promotion, audit, rollback, in-flight version preservation, restore invalidation and native-screen acceptance.
 
@@ -2636,8 +2636,8 @@ Core · target · **missing**
 2. Review every difference, approve and promote a package containing these families, read the production configuration and audit entry, and roll back while existing requests keep their versions.
 3. Prove refused out-of-scope scenario execution and isolated test delivery where applicable.
 
-**Evidence.** None.
-**Gap.** Sandbox editing, rehearsal, complete diffs, reviewed promotion and rollback for notification rules and scenarios remain unbuilt. NOTIFY-002 is a prerequisite still owed; existing DESK-015 scenarios require sandbox integration now. All shared safeguards and native-screen acceptance remain required.
+**Evidence.** `tests/ui/sandbox-ticket-browser.mjs` covers native owner creation and sandbox editing of workspace-wide single-public-reply scenarios and requester portal rules for public ticket updates at 1440 and 390 px. Matching and nonmatching sample tickets show the reply and portal result with live tickets and inboxes unchanged. Author-scoped scenarios and employee rehearsal are refused. Review shows the pinned notification template with the configuration diff. Reordering equivalent conditions leaves the draft and production rule revision unchanged. Separate-owner approval, self-approval refusal, explicit owner delivery consent, audited promotion and separately reviewed rollback are exercised through live scenario runs and requester inbox readback. A live rule edit after approval refuses the whole package. `tests/platform/sandbox-cases.mjs` checks cross-workspace isolation, scoped sandbox-administrator review and stale notification template refusal.
+**Gap.** Other scenario steps and scopes, notification events and recipient selectors, template editing, isolated external delivery, and complete inherited DESK-015, NOTIFY-001/002 and SANDBOX-001 evidence remain owed.
 
 #### SANDBOX-004 — Administrator approval and explicitly chosen masked-data copying
 

@@ -5,6 +5,7 @@ import {Hono} from 'hono'
 import {authenticated} from '../../src/platform/auth'
 import {registerAdoptionRoutes} from '../../src/features/adoption'
 import {registerWorkRoutes} from '../../src/features/work'
+import {registerNotificationRoutes} from '../../src/features/execution/notification-routes'
 import type {AppEnv} from '../../src/platform/types'
 // Test-only state setup/inspection. Native sessions and CSRF protect every route.
 import app from './worker'
@@ -84,5 +85,5 @@ app.post('/test/config-fixture',async c=>{
  const maskedRows=(await c.env.DB.prepare('SELECT * FROM configuration_masked_records WHERE workspace_id=? ORDER BY rowid').bind(p.workspaceId).all()).results
  return c.json({maskedRows,configurationTables,settings,audits,connections:connections.results,protectedTables,sandboxAudits,sandboxRows,outboundCalls})
 })
-const work=new Hono<AppEnv>();work.use('*',authenticated);registerWorkRoutes(work);registerServiceRoutes(work);registerAdoptionRoutes(work);app.route('/api/v1',work);
+const work=new Hono<AppEnv>();work.use('*',authenticated);registerWorkRoutes(work);registerServiceRoutes(work);registerAdoptionRoutes(work);registerNotificationRoutes(work);app.route('/api/v1',work);
 export default app

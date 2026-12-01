@@ -44,6 +44,7 @@ const checks = [
   ['report builder and exports browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/reporting-browser.mjs']],
   ['portal satisfaction survey browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/satisfaction-browser.mjs']],
   ['service desk dashboard browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/service-desk-dashboard-browser.mjs']],
+  ['sandbox ticket and portal rehearsal browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/sandbox-ticket-browser.mjs']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
   ['ticket workflow browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/ticket-workflow-browser.mjs']],
 ]
@@ -90,6 +91,7 @@ const measuredSeconds = {
   "software provider browser": 67,
   "notification rules browser": 49,
   "ticket workflow browser": 55, // Local isolated Worker and browser run.
+  "sandbox ticket and portal rehearsal browser": 90,
   "Employee service desk browser": 180,
   "Service operations": 38,
   "Native transport": 13,

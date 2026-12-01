@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useMutation, useRemote } from "./state";
+import { useMutation, useRemote, useSession } from "./state";
+import { ActionForm } from "./forms";
 import { ErrorNotice, Notice } from "./primitives";
 import { useTriage } from "./work-triage";
 import type { WorkRecord } from "./work";
@@ -16,7 +17,9 @@ export function useScenarios(enabled = true) {
 
 /** DESK-015: run one offered scenario on the open ticket; x focuses the picker during keyboard triage. */
 export function WorkScenarios({ work, onChanged }: { work: WorkRecord; onChanged: () => void }) {
-  const scenarios = useScenarios(),
+  const { session } = useSession(),
+    owner = session.principal.roles.includes("owner"),
+    scenarios = useScenarios(),
     mutation = useMutation(),
     picker = useRef<HTMLSelectElement>(null),
     [scenarioId, setScenarioId] = useState(""),
@@ -29,7 +32,7 @@ export function WorkScenarios({ work, onChanged }: { work: WorkRecord; onChanged
     planId = run?.changes.find(c => c.field === 'task plan')?.after,
     plan = useRemote<{ project: { name: string } }>(typeof planId === 'string' ? `/projects/${encodeURIComponent(planId)}` : null);
   useTriage(work.id, (action) => { if (action === "scenario") picker.current?.focus(); });
-  if (!items.length) return null;
+  if (!items.length && !owner) return null;
   async function apply(e: FormEvent) {
     e.preventDefault();
     if (await mutation.mutate(`/work/${encodeURIComponent(work.id)}/scenario-runs`, { scenarioId, revision: work.revision })) { setScenarioId(""); onChanged(); }
@@ -37,7 +40,7 @@ export function WorkScenarios({ work, onChanged }: { work: WorkRecord; onChanged
   return (
     <section className="work-controls" aria-label="Scenarios">
       <h3>Scenarios</h3>
-      <form className="inline-form" onSubmit={apply}>
+      {items.length > 0 && <form className="inline-form" onSubmit={apply}>
         <label>
           Scenario
           <select ref={picker} value={scenarioId} onChange={(e) => setScenarioId(e.target.value)} required>
@@ -47,7 +50,13 @@ export function WorkScenarios({ work, onChanged }: { work: WorkRecord; onChanged
         </label>
         <ErrorNotice error={mutation.error} />
         <button className="action secondary small" disabled={mutation.pending || !scenarioId}>Run scenario</button>
-      </form>
+      </form>}
+      {owner && <ActionForm title="Create a workspace reply scenario" path="/work-scenarios" fields={[
+        { name: "name", label: "Scenario name", required: true },
+        { name: "reply", label: "Public reply", type: "textarea", required: true },
+      ]} transform={({ name, reply }) => ({ name, scope: "workspace", steps: { message: { visibility: "public", body: reply } } })}
+        explanation="Save a scenario that staff can run on a ticket. Saving does not send the reply."
+        submit="Save workspace scenario" savedNotice="Workspace reply scenario saved." onSaved={scenarios.refresh} />}
       {run && (
         <Notice>
           Last run: {run.name}{run.errorCode && ' · stopped; the changes below were applied'}

@@ -1,3 +1,7 @@
+import {
+ editTicketConfiguration, portalRuleReviews, promoteTicketConfiguration, readTicketConfiguration, rehearseTicket,
+ rollbackTicketConfiguration, ticketConfiguration, ticketConfigurationGuards, ticketDifferences,
+} from './sandbox-tickets';
 import {copyMaskedRecords,maskedRecords} from './sandbox-masked-records';
 import {rehearseRouting} from './sandbox-routing';
 import {editSandboxApprovals,sandboxApprovalGuards} from './sandbox-approvals';
@@ -14,7 +18,7 @@ import { normalizeCatalogForm, validateCatalogAnswers, type CatalogForm } from '
 import { checkTaskPlan, type CatalogTask } from '../features/work/catalog-task-plan';
 
 export type Item = { id: string; name: string; revision: number; sourceForm: string; sourceTasks: string; sourceApprovals:string; sourceManagerApproval:string|null; requiresManager:number; approvals:StageDef[]; managerApproval:StageDef|null; form: CatalogForm; tasks: CatalogTask[] };
-export type Sandbox = { id: string; name: string; created_by: string; contributors_json: string; baseline_json: string; draft_json: string; revision: number; state: string; approved_by: string | null; runs_json: string; sla_config_baseline_json:string; sla_config_draft_json:string; sla_baseline_json:string; sla_draft_json:string };
+export type Sandbox = { id: string; name: string; created_by: string; contributors_json: string; baseline_json: string; draft_json: string; revision: number; state: string; approved_by: string | null; runs_json: string; sla_config_baseline_json:string; sla_config_draft_json:string; sla_baseline_json:string; sla_draft_json:string; ticket_baseline_json:string|null; ticket_draft_json:string|null };
 type C = Context<AppEnv>;
 const currentOwnerSql = `EXISTS(SELECT 1 FROM memberships m,json_each(m.roles_json) r WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND r.value='owner')`;
 export const ownerSql = `EXISTS(SELECT 1 FROM memberships m,json_each(m.roles_json) r WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND r.value='owner' AND NOT EXISTS(SELECT 1 FROM adoption_imports i WHERE i.workspace_id=m.workspace_id AND i.state IN ('applying','erasure_pending','reconciling')))`;
@@ -41,12 +45,19 @@ async function catalogs(c:C):Promise<Item[]> {
 }
 function differences(row:Sandbox) {
  const baseline=JSON.parse(row.baseline_json) as Item[],draft=JSON.parse(row.draft_json) as Item[];
- return [...configurationDifferences(JSON.parse(row.sla_config_baseline_json),JSON.parse(row.sla_config_draft_json)),...slaDifferences(JSON.parse(row.sla_baseline_json),JSON.parse(row.sla_draft_json)),...draft.flatMap(item=>{
+ return [...ticketDifferences(ticketConfiguration(row.ticket_baseline_json),ticketConfiguration(row.ticket_draft_json)),...configurationDifferences(JSON.parse(row.sla_config_baseline_json),JSON.parse(row.sla_config_draft_json)),...slaDifferences(JSON.parse(row.sla_baseline_json),JSON.parse(row.sla_draft_json)),...draft.flatMap(item=>{
   const before=baseline.find(x=>x.id===item.id)!;
   return (['name','form','tasks','requiresManager','approvals','managerApproval'] as const).filter(field=>JSON.stringify(before[field])!==JSON.stringify(item[field])).map(field=>({catalogId:item.id,field,before:before[field],after:item[field]}));
  })];
 }
-function view(row:Sandbox) {return {id:row.id,name:row.name,revision:row.revision,state:row.state,approvedBy:row.approved_by,items:JSON.parse(row.draft_json),slas:JSON.parse(row.sla_draft_json),slaConfiguration:JSON.parse(row.sla_config_draft_json),differences:differences(row),limits:'Catalog metadata, forms, team task plans and lifecycle task templates, recurring duties, existing custom role definitions, SLA policies, business calendars, escalation levels and waiting rules, routing rules, support group bindings, agent shifts and skills, and group assignment settings only. Form validation and isolated team task rehearsals are available. Requester memberships and role assignments remain unchanged. Changed role revisions require new assignment confirmation in production. Definitions must already exist in production; this workspace edits configuration only. Connector execution and other configuration families are not available.'};}
+function view(row:Sandbox) {
+ const tickets=ticketConfiguration(row.ticket_draft_json);
+ const reviewedPortalRules=portalRuleReviews(ticketConfiguration(row.ticket_baseline_json),tickets);
+ return {id:row.id,name:row.name,revision:row.revision,state:row.state,approvedBy:row.approved_by,items:JSON.parse(row.draft_json),
+  slas:JSON.parse(row.sla_draft_json),slaConfiguration:JSON.parse(row.sla_config_draft_json),tickets:row.state==='draft'?tickets:null,
+  reviewedPortalRules:row.state==='draft'?[]:reviewedPortalRules,needsPortalConsent:reviewedPortalRules.some(rule=>rule.enabled),differences:differences(row),
+  limits:'Catalog metadata, forms, team task plans and lifecycle task templates, recurring duties, existing custom role definitions, SLA policies, business calendars, escalation levels and waiting rules, routing rules, support group bindings, agent shifts and skills, group assignment settings, workspace public-reply scenarios, and requester portal rules for public updates. Form validation and isolated team task rehearsals are available. Requester memberships and role assignments remain unchanged. Changed role revisions require new assignment confirmation in production. Definitions must already exist in production; this workspace edits configuration only. Connector execution and other configuration families are not available.'};
+}
 function configurationBody(body:Record<string,unknown>, allowed:string[]) {
  if(Object.keys(body).some(key=>!allowed.includes(key)))
   throw new ApiError(422,'sandbox_config_only','Only the named configuration fields are accepted; records and credentials cannot be included');
@@ -54,13 +65,13 @@ function configurationBody(body:Record<string,unknown>, allowed:string[]) {
 function revision(row:Sandbox,b:Record<string,unknown>,state:string) {
  if(b.revision!==row.revision||row.state!==state)throw new ApiError(409,'sandbox_changed','Sandbox state or revision changed; reload');
 }
-async function write(c:C,row:Sandbox,sql:string,args:(string|number|null)[],action:string,detail:unknown, review=false) {
+async function write(c:C,row:Sandbox,sql:string,args:(string|number|null)[],action:string,detail:unknown, review=false, guards:D1PreparedStatement[]=[]) {
  const p=c.get('principal');
  const result=await c.env.DB.batch([
   c.env.DB.prepare(`UPDATE configuration_sandboxes SET ${sql} WHERE workspace_id=? AND id=? AND revision=? AND state=? AND ${review?reviewerSql:ownerSql}`).bind(...args,p.workspaceId,row.id,row.revision,row.state,p.workspaceId,p.userId),
   c.env.DB.prepare('INSERT INTO platform_auth_guard(ok) VALUES(CASE WHEN changes()=1 THEN 1 ELSE 0 END)'),
-  auditStatement(c,action,row.id,detail),c.env.DB.prepare('DELETE FROM platform_auth_guard'),
- ]).catch(e=>{if(String(e).includes('CHECK constraint'))throw new ApiError(409,'sandbox_changed','Sandbox or current authority changed; reload');throw e;});
+  ...guards,auditStatement(c,action,row.id,detail),c.env.DB.prepare('DELETE FROM platform_auth_guard'),
+ ]).catch(e=>{if(String(e).includes('CHECK constraint'))throw guards.length?new ApiError(409,'production_changed','Production configuration or current authority changed. Review a fresh sandbox.'):new ApiError(409,'sandbox_changed','Sandbox or current authority changed; reload');throw e;});
  return result;
 }
 export function registerSandboxRoutes(app:Hono<AppEnv>) {
@@ -71,9 +82,9 @@ export function registerSandboxRoutes(app:Hono<AppEnv>) {
  app.post('/sandboxes',async c=>{
   const p=await owner(c),b=await jsonBody(c),name=requiredString(b.name,'name',120);
   configurationBody(b,['name']);
-  const items=await catalogs(c),sandboxId=id(),snapshot=JSON.stringify(items),slas=JSON.stringify(await sandboxSlas(c)),slaConfig=JSON.stringify(await readSlaConfiguration(c));
+  const items=await catalogs(c),sandboxId=id(),snapshot=JSON.stringify(items),slas=JSON.stringify(await sandboxSlas(c)),slaConfig=JSON.stringify(await readSlaConfiguration(c)),tickets=JSON.stringify(await readTicketConfiguration(c));
   await c.env.DB.batch([
-   c.env.DB.prepare(`INSERT INTO configuration_sandboxes(id,workspace_id,name,created_by,contributors_json,baseline_json,draft_json,sla_baseline_json,sla_draft_json,sla_config_baseline_json,sla_config_draft_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ${ownerSql}`).bind(sandboxId,p.workspaceId,name,p.userId,JSON.stringify([p.userId]),snapshot,snapshot,slas,slas,slaConfig,slaConfig,now(),p.workspaceId,p.userId),
+   c.env.DB.prepare(`INSERT INTO configuration_sandboxes(id,workspace_id,name,created_by,contributors_json,baseline_json,draft_json,sla_baseline_json,sla_draft_json,sla_config_baseline_json,sla_config_draft_json,ticket_baseline_json,ticket_draft_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${ownerSql}`).bind(sandboxId,p.workspaceId,name,p.userId,JSON.stringify([p.userId]),snapshot,snapshot,slas,slas,slaConfig,slaConfig,tickets,tickets,now(),p.workspaceId,p.userId),
    c.env.DB.prepare('INSERT INTO platform_auth_guard(ok) VALUES(CASE WHEN changes()=1 THEN 1 ELSE 0 END)'),
    auditStatement(c,'sandbox.created',sandboxId,{configurationOnly:true}),c.env.DB.prepare('DELETE FROM platform_auth_guard'),
   ]);
@@ -130,6 +141,24 @@ export function registerSandboxRoutes(app:Hono<AppEnv>) {
   await write(c,row,'sla_config_draft_json=?,contributors_json=?,revision=revision+1',[JSON.stringify(draft),JSON.stringify(contributors)],'sandbox.edited',{family:c.req.param('family'),fromRevision:row.revision});
   return c.json(view(await read(c,row.id)));
  });
+ app.put('/sandboxes/:id/ticket-configuration/:family/:configurationId',async c=>{
+  const row=await read(c,c.req.param('id')),b=await jsonBody(c),family=c.req.param('family');revision(row,b,'draft');
+  if(family!=='scenario'&&family!=='portal-rule')throw new ApiError(404,'not_found','Ticket configuration family unavailable');
+  configurationBody(b,family==='scenario'?['revision','name','reply']:['revision','name','enabled','conditions']);
+  const draft=ticketConfiguration(row.ticket_draft_json);
+  await editTicketConfiguration(c,draft,family,c.req.param('configurationId'),b);
+  const snapshot=JSON.stringify(draft);
+  if(snapshot===row.ticket_draft_json)return c.json(view(row));
+  const contributors=[...new Set([...JSON.parse(row.contributors_json),c.get('principal').userId])];
+  await write(c,row,'ticket_draft_json=?,contributors_json=?,revision=revision+1',[snapshot,JSON.stringify(contributors)],'sandbox.edited',{family,fromRevision:row.revision});
+  return c.json(view(await read(c,row.id)));
+ });
+ app.post('/sandboxes/:id/test-ticket',async c=>{
+  const row=await read(c,c.req.param('id')),b=await jsonBody(c);revision(row,b,'draft');
+  configurationBody(b,['revision','scenarioId','ruleId','sample','language']);
+  c.header('Cache-Control','private, no-store');
+  return c.json(await rehearseTicket(c,ticketConfiguration(row.ticket_draft_json),b));
+ });
  app.post('/sandboxes/:id/test-routing',async c=>{
   const row=await read(c,c.req.param('id')),b=await jsonBody(c);revision(row,b,'draft');
   c.header('Cache-Control','private, no-store');return c.json(await rehearseRouting(c,JSON.parse(row.sla_config_draft_json),b));
@@ -166,7 +195,8 @@ export function registerSandboxRoutes(app:Hono<AppEnv>) {
   if(JSON.stringify(await catalogs(c))!==row.baseline_json||JSON.stringify(await sandboxSlas(c))!==row.sla_baseline_json||JSON.stringify(await readSlaConfiguration(c))!==row.sla_config_baseline_json)throw new ApiError(409,'production_changed','Production configuration changed; create and review a fresh sandbox');
   const p=c.get('principal');
   if((JSON.parse(row.contributors_json) as string[]).includes(p.userId))throw new ApiError(403,'sandbox_separate_approver','A separate current owner or sandbox administrator who did not edit must approve');
-  await write(c,row,"state='approved',approved_by=?,revision=revision+1",[p.userId],'sandbox.approved',{fromRevision:row.revision},true);
+  const guards=ticketConfigurationGuards(c,ticketConfiguration(row.ticket_baseline_json),ticketConfiguration(row.ticket_draft_json));
+  await write(c,row,"state='approved',approved_by=?,revision=revision+1",[p.userId],'sandbox.approved',{fromRevision:row.revision},true,guards);
   return c.json(view(await read(c,row.id,true)));
  });
  app.post('/sandboxes/:id/rollback-package',async c=>{
@@ -187,9 +217,11 @@ export function registerSandboxRoutes(app:Hono<AppEnv>) {
    current.name=original.name;current.form=original.form;current.tasks=original.tasks;current.requiresManager=original.requiresManager;current.approvals=original.approvals;current.managerApproval=original.managerApproval;
   }
   const slaConfigBaseline=await readSlaConfiguration(c),slaConfigDraft=rollbackSlaConfiguration(slaConfigBaseline,JSON.parse(prior.sla_config_baseline_json),JSON.parse(prior.sla_config_draft_json));
+  const ticketBaseline=await readTicketConfiguration(c);
+  const ticketDraft=rollbackTicketConfiguration(ticketBaseline,ticketConfiguration(prior.ticket_baseline_json),ticketConfiguration(prior.ticket_draft_json));
   const sandboxId=id();
   await c.env.DB.batch([
-   c.env.DB.prepare(`INSERT INTO configuration_sandboxes(id,workspace_id,name,created_by,contributors_json,baseline_json,draft_json,sla_baseline_json,sla_draft_json,sla_config_baseline_json,sla_config_draft_json,state,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,'review',? WHERE ${ownerSql}`).bind(sandboxId,p.workspaceId,('Rollback '+prior.name).slice(0,120),p.userId,JSON.stringify([p.userId]),JSON.stringify(baseline),JSON.stringify(draft),JSON.stringify(slaBaseline),JSON.stringify(slaDraft),JSON.stringify(slaConfigBaseline),JSON.stringify(slaConfigDraft),now(),p.workspaceId,p.userId),
+   c.env.DB.prepare(`INSERT INTO configuration_sandboxes(id,workspace_id,name,created_by,contributors_json,baseline_json,draft_json,sla_baseline_json,sla_draft_json,sla_config_baseline_json,sla_config_draft_json,ticket_baseline_json,ticket_draft_json,state,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,'review',? WHERE ${ownerSql}`).bind(sandboxId,p.workspaceId,('Rollback '+prior.name).slice(0,120),p.userId,JSON.stringify([p.userId]),JSON.stringify(baseline),JSON.stringify(draft),JSON.stringify(slaBaseline),JSON.stringify(slaDraft),JSON.stringify(slaConfigBaseline),JSON.stringify(slaConfigDraft),JSON.stringify(ticketBaseline),JSON.stringify(ticketDraft),now(),p.workspaceId,p.userId),
    c.env.DB.prepare('INSERT INTO platform_auth_guard(ok) VALUES(CASE WHEN changes()=1 THEN 1 ELSE 0 END)'),
    auditStatement(c,'sandbox.rollback_requested',sandboxId,{priorSandboxId:prior.id}),c.env.DB.prepare('DELETE FROM platform_auth_guard'),
   ]);
@@ -197,7 +229,10 @@ export function registerSandboxRoutes(app:Hono<AppEnv>) {
  });
  app.post('/sandboxes/:id/promote',async c=>{
   requireRole(c,'owner');
-  const row=await read(c,c.req.param('id')),b=await jsonBody(c);revision(row,b,'approved');configurationBody(b,['revision']);
+  const row=await read(c,c.req.param('id')),b=await jsonBody(c);revision(row,b,'approved');configurationBody(b,['revision','portalConsent']);
+  const ticketBaseline=ticketConfiguration(row.ticket_baseline_json),ticketDraft=ticketConfiguration(row.ticket_draft_json);
+  if(portalRuleReviews(ticketBaseline,ticketDraft).some(rule=>rule.enabled)&&b.portalConsent!==true)
+   throw new ApiError(422,'notification_consent','Confirm owner consent to enable the reviewed portal notification rules');
   const p=c.get('principal'),baseline=JSON.parse(row.baseline_json) as Item[],draft=JSON.parse(row.draft_json) as Item[],changed=new Set(differences(row).flatMap(d=>'catalogId' in d?[d.catalogId]:[]));
   if(JSON.stringify(await catalogs(c))!==row.baseline_json||JSON.stringify(await sandboxSlas(c))!==row.sla_baseline_json||JSON.stringify(await readSlaConfiguration(c))!==row.sla_config_baseline_json)throw new ApiError(409,'production_changed','Production configuration changed; create and review a fresh sandbox');
   const statements:D1PreparedStatement[]=[
@@ -215,7 +250,8 @@ export function registerSandboxRoutes(app:Hono<AppEnv>) {
   }
   statements.push(...promoteSlaConfiguration(c,JSON.parse(row.sla_config_baseline_json),JSON.parse(row.sla_config_draft_json)));
   statements.push(...slaPromotion(c,JSON.parse(row.sla_baseline_json),JSON.parse(row.sla_draft_json)));
-  statements.push(auditStatement(c,'sandbox.promoted',row.id,{version:row.revision+1,approvedBy:row.approved_by,configurationChanges:configurationDifferences(JSON.parse(row.sla_config_baseline_json),JSON.parse(row.sla_config_draft_json)).map(({family,configurationId,field})=>({family,configurationId,field})),catalogIds:[...changed],slaIds:slaDifferences(JSON.parse(row.sla_baseline_json),JSON.parse(row.sla_draft_json)).map(d=>d.slaId)}),c.env.DB.prepare('DELETE FROM platform_auth_guard'));
+  statements.push(...await promoteTicketConfiguration(c,ticketBaseline,ticketDraft,row.id));
+  statements.push(auditStatement(c,'sandbox.promoted',row.id,{version:row.revision+1,approvedBy:row.approved_by,configurationChanges:[...configurationDifferences(JSON.parse(row.sla_config_baseline_json),JSON.parse(row.sla_config_draft_json)),...ticketDifferences(ticketBaseline,ticketDraft)].map(({family,configurationId,field})=>({family,configurationId,field})),catalogIds:[...changed],slaIds:slaDifferences(JSON.parse(row.sla_baseline_json),JSON.parse(row.sla_draft_json)).map(d=>d.slaId)}),c.env.DB.prepare('DELETE FROM platform_auth_guard'));
   try{await c.env.DB.batch(statements);}catch(e){if(String(e).includes('CHECK constraint'))throw new ApiError(409,'production_changed','Production or current approval changed; nothing was promoted');throw e;}
   return c.json(view(await read(c,row.id)));
  });
