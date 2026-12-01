@@ -40,8 +40,9 @@ this work**).
 
 ## Saved files instead of a connection
 
-If you have saved Freshservice exports instead of an API key, Linen can import tickets and
-conversations from those files through its owner-only API. The formats, limits and steps are in
+With saved Freshservice exports, Linen's owner-only API can import tickets, conversations and
+their downloaded attachments together. Download allowed files from the imported ticket's
+**Attachments** section. The formats, limits and steps are in
 [Freshservice saved files](/docs/freshservice-saved-files).
 
 ## ManageEngine ServiceDesk Plus Cloud

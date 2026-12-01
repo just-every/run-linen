@@ -5,12 +5,12 @@ import { ApiError, audit, requiredString } from '../../platform/http';
 import { legacyIdentityContent } from '../history/redact';
 import { importBody } from './body';
 import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, type D1ImportContext, type ImportMapping } from '../../modules/import-kit/src/d1/index';
-import { requireInput, type ImportInput, type ParsedExport } from './freshservice-import/format';
+import { attachmentErasureValue, requireInput, type ImportInput, type ParsedExport } from './freshservice-import/format';
 import { identityMatcher } from '../history/identity';
 import { requestContext, jobContext, requireSavedImportOwner } from './freshservice-import/context';
 
 
-type ParsedTickets = Pick<ParsedExport, 'source' | 'identities'>;
+type ParsedTickets = Pick<ParsedExport, 'source' | 'identities'> & Partial<Pick<ParsedExport, 'tickets'>>;
 interface TicketImporter<Parsed extends ParsedTickets> {
   base: string;
   namespacePrefix: string;
@@ -36,6 +36,11 @@ async function review<Parsed extends ParsedTickets>(c:Context<AppEnv>, body:Reco
   if(tombstones.length) {
     const matches=await identityMatcher(c.env,context.destination);
     const erased=()=>new ApiError(409,'identity_erased','Source includes an erased identity; supply a sanitized export');
+    for(const ticket of parsed.tickets?.values() ?? []) {
+      for(const file of ticket.attachments ?? []) {
+        if(await matches(attachmentErasureValue(file.sha256))) throw new ApiError(409,'attachment_erased','A supplied attachment was withdrawn during erasure. Remove the file and review again.');
+      }
+    }
     for(const value of values)if(await matches(value))throw erased();
     if(importer.inspectTextForErasure) {
       let remaining=20_000;
@@ -55,9 +60,19 @@ async function review<Parsed extends ParsedTickets>(c:Context<AppEnv>, body:Reco
   for (const userId of Object.values(parsed.identities)) requireInput(await c.env.DB.prepare('SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(context.destination,userId).first(), 'Identity mapping must name a current member of this workspace');
   const plan = await planD1Import(parsed.source,importer.map(parsed,context.destination,namespace),context);
   await importer.validatePlan?.(plan,context);
-  return {plan,context,preview:importer.preview?.(parsed)};
+  return {plan,context,preview:importer.preview?.(parsed),freshserviceTickets:importer.namespacePrefix==='freshservice'?parsed.tickets:undefined};
 }
-const report = (plan:Awaited<ReturnType<typeof planD1Import>>) => ({fingerprint:plan.fingerprint,counts:plan.counts,diagnostics:plan.diagnostics,artifacts:plan.source.artifacts.map(({original,...metadata})=>({...metadata,status:original?.status})),records:plan.entries.map(entry=>({sourceId:entry.source.sourceId,targets:entry.effects.map(e=>({kind:e.targetKind,id:e.targetId})),omissions:entry.unmapped,rejection:entry.rejection}))});
+function report(plan: Awaited<ReturnType<typeof planD1Import>>, freshserviceTickets?: ParsedExport['tickets']) {
+  const records = plan.entries.map(entry => {
+    const sourceId = entry.source.sourceId;
+    const attachments = entry.effects.length ? freshserviceTickets.get(sourceId)?.attachments ?? [] : [];
+    return {sourceId, targets:entry.effects.map(e=>({kind:e.targetKind,id:e.targetId})), omissions:entry.unmapped, rejection:entry.rejection,
+      ...(freshserviceTickets ? {attachments:attachments.map(({base64,...metadata}) => metadata)} : {}) };
+  });
+  return {fingerprint:plan.fingerprint, counts:{...plan.counts,
+    ...(freshserviceTickets ? {attachments:records.reduce((count, record) => count + (record.attachments?.length ?? 0), 0)} : {})},
+    diagnostics:plan.diagnostics, artifacts:plan.source.artifacts.map(({original,...metadata})=>({...metadata,status:original?.status})), records};
+}
 /** Mount behind Linen authenticated/CSRF middleware, alongside native adoption. */
 export function registerSavedTicketImportRoutes<Parsed extends ParsedTickets, Alternate extends ParsedTickets>(
   parent:Hono<AppEnv>,
@@ -79,8 +94,8 @@ export function registerSavedTicketImportRoutes<Parsed extends ParsedTickets, Al
   });
   app.post(`${base}/dry-run`,async c=>{
     requireSavedImportOwner(c);
-    const {plan,preview}=await reviewRequest(c,await importBody(c.req.raw));
-    return c.json({...report(plan),...preview});
+    const {plan,preview,freshserviceTickets}=await reviewRequest(c,await importBody(c.req.raw));
+    return c.json({...report(plan,freshserviceTickets),...preview});
   });
   app.post(base,async c=>{
     requireSavedImportOwner(c);

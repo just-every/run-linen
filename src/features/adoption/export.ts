@@ -3,6 +3,7 @@ import { archivePrivacyRevision,archiveProjector,assertExportPrivacy } from './a
 import { id, now } from '../../platform/http';
 import { check, owner, statement, getRun, sha, encode, type AdoptionContext } from './core';
 import { nativeTables, excludedTables, type Manifest, type Chunk, MAX_CHUNK } from './schema';
+import { attachmentObject } from '../work/attachment-bytes';
 const excluded = [...Object.entries(excludedTables).map(([table,reason])=>`${table}: ${reason}`), 'sessions', 'password_hash', 'connection credentials and config', 'encryption keys', 'live membership authority', 'work execution bindings require current reauthorization', 'execution secret payloads', 'active provider connections require reconfiguration'];
 export async function createExport(ctx: AdoptionContext, key: string) {
     await owner(ctx);
@@ -65,7 +66,9 @@ export async function advanceExport(ctx: AdoptionContext, runId: string) {
         await saveChunk(ctx, runId, { ordinal: item.seq * 100, kind: 'records', size: bytes.byteLength, sha256: await sha(bytes), count: 1 }, bytes);
         if ((item.table_name === 'work_attachments' || item.table_name === 'adoption_artifacts')) {
             check(typeof row.blob_key === 'string' && row.blob_key.startsWith(ctx.principal.workspaceId + '/'), 'attachment_scope_invalid');
-            const object = await ctx.env.ATTACHMENTS.get(row.blob_key);
+            const object = item.table_name === 'work_attachments'
+                ? await attachmentObject(ctx.env, ctx.principal.workspaceId, row.blob_key)
+                : await ctx.env.ATTACHMENTS.get(row.blob_key);
             check(object, 'attachment_bytes_missing', 409);
             check(object.size === row.size && object.size <= 64 * 1024 * 1024, 'attachment_size_mismatch', 409);
             const data = new Uint8Array(await object.arrayBuffer());

@@ -1378,6 +1378,15 @@
         "src/modules/import-kit/src/storage/provenance.ts": "100644",
         "src/modules/import-kit/src/storage/schema.ts": "100644",
         "src/modules/import-kit/src/types.ts": "100644"
+      },
+      "adapted": {
+        "src/modules/import-kit/src/provenance/credentials.ts": "11f94fec479228d71ba6d7dd6ea7796c0d42c544"
+      },
+      "acknowledged": {
+        "src/modules/import-kit/src/provenance/credentials.ts": {
+          "sha256": "97f47de9ef312257077fe4dcc039b969630daacc37cd60610d0c849e8aad375f",
+          "mode": "100644"
+        }
       }
     },
     {
