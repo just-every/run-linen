@@ -22,7 +22,8 @@ export interface Field {
   required?: boolean;
   hint?: string;
   value?: string | number | boolean;
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; checked?: boolean }[];
+  onChange?: (value: string) => void;
 }
 export function Fields({ fields }: { fields: Field[] }) {
   return (
@@ -39,6 +40,7 @@ export function Fields({ fields }: { fields: Field[] }) {
                 name={field.name}
                 type="checkbox"
                 value={option.value}
+                defaultChecked={option.checked}
               />
               <span>{option.label}</span>
             </label>
@@ -71,6 +73,7 @@ export function Fields({ fields }: { fields: Field[] }) {
                   name={field.name}
                   defaultValue={String(field.value ?? "")}
                   required={field.required}
+                  onChange={field.onChange && (event => field.onChange?.(event.target.value))}
                 >
                   <option value="">Choose…</option>
                   {field.options?.map((option) => (

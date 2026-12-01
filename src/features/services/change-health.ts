@@ -98,8 +98,13 @@ export async function closeChangeReview(db:D1Database,p:Principal,r:ServiceRecor
   if(incidents.some(incident=>!readable(p,incident)))throw new ApiError(409,'change_review_unready','Current source access is required to close the review');
   const confirmed=incidents.some(incident=>incident.data.changeCause?.changeId===r.id&&incident.data.changeCause?.state==='confirmed');
   const backouts=current.filter((i:any)=>i.phase==='compensate').map((i:any)=>({invocationId:i.id,state:i.state,evidenceIds:i.evidenceIds??[]}));
+  const incidentSources=incidents.map(incident=>({
+    id:incident.id,
+    revision:incident.revision,
+    monitorEvents:r.data.monitorIds?.includes(incident.data.monitorId) ? incident.data.monitorEvents ?? [] : [],
+  }));
   return recordObservedVerification(db,p,r,input.revision,{...r.data,reviewState:'closed',postImplementationReview:{
-    summary,closedAt:now(),implementationRevision:r.data.implementationRevision,incidentIds:incidents.map(incident=>incident.id),incidentSources:incidents.map(incident=>({id:incident.id,revision:incident.revision})),
+    summary,closedAt:now(),implementationRevision:r.data.implementationRevision,incidentIds:incidents.map(incident=>incident.id),incidentSources,
     outcome:confirmed?'failed':r.data.state==='compensated'?'backed-out':'successful',
     backoutOutcome:backouts.length?'recorded':'not-attempted',backouts,
   }},'post-implementation-reviewed');
