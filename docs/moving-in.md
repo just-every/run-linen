@@ -44,6 +44,12 @@ If you have saved Freshservice exports instead of an API key, Linen can import t
 conversations from those files through its owner-only API. The formats, limits and steps are in
 [Freshservice saved files](/docs/freshservice-saved-files).
 
+## Before you switch off Freshservice
+
+Keep your original Freshservice exports and a Linen backup ([Back up and
+restore](/docs/backup-and-restore)) until you have tried a restore and are happy with what came
+across.
+
 ## Move in from Jira Service Management Cloud
 
 In Jira, filter your service project in **Filters → Search work items**. Open the
@@ -59,7 +65,7 @@ As a signed-in Linen owner, use same-origin requests with your session cookie
 and `X-Linen-CSRF`. Use a stable lowercase slug for the Jira site in `account`.
 
 1. POST `/api/v1/adoption/jira-imports/dry-run` with JSON
-   `{input:{account:"your-jira-site",timezone:"UTC",files:[{name:"Jira.csv",format:"tickets-csv",base64:"…"}]}}`.
+   `{"input":{"account":"your-jira-site","timezone":"UTC","files":[{"name":"Jira.csv","format":"tickets-csv","base64":"…"}]}}`.
    Supply the file’s exact bytes as base64. For an existing export made with
    a fixed timezone offset, supply that offset, such as `-05:00`.
 2. Review the counts, diagnostics and omissions. POST to `/api/v1/adoption/jira-imports`
@@ -71,13 +77,8 @@ and `X-Linen-CSRF`. Use a stable lowercase slug for the Jira site in `account`.
 
 Tickets arrive paused and restricted to owners. Linen keeps the Jira key, issue
 type, original status, timestamps and description. Incidents become incidents,
-and other issue types become historical requests. The owner can retrieve the
-original CSV, including comments whose visibility cannot be established from
-the file and any supplied attachment URLs. Attachment bytes, customer accounts,
-assignments and live approvals are outside this import.
-
-## Before you switch off Freshservice
-
-Keep your original Freshservice exports and a Linen backup ([Back up and
-restore](/docs/backup-and-restore)) until you have tried a restore and are happy with what came
-across.
+and other issue types become historical requests. Download the original CSV at
+`GET /api/v1/adoption/jira-imports/<job-id>/artifacts/0`. It retains comments
+whose visibility cannot be established from the file and any supplied attachment
+URLs. Attachment bytes, customer accounts, assignments and live approvals are
+outside this import.

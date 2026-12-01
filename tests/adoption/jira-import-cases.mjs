@@ -42,9 +42,9 @@ export async function jiraImportChecks({ ok, request, owner, foreign, employee, 
   const duplicate = await request(base + '/dry-run', 'POST', { input: withCsv(csv.replace('VPN says', 'VPN originally said')) }, owner);
   assert.equal(duplicate.status, 409);
   assert.equal((await duplicate.json()).error.code, 'DUPLICATE_SOURCE_CONFLICT');
-  const ambiguous = await request(base + '/dry-run', 'POST', { input: withCsv(csv.replace('Issue key,Issue id', 'Issue key,Issue key')) }, owner);
+  const ambiguous = await request(base + '/dry-run', 'POST', { input: withCsv(csv.replace('Issue key,Issue id', 'Issue id,Issue id')) }, owner);
   assert.equal(ambiguous.status, 422);
-  assert.match((await ambiguous.json()).error.message, /Ambiguous Jira CSV column|Missing Jira CSV column/);
+  assert.match((await ambiguous.json()).error.message, /Ambiguous Jira CSV column: issue id/);
   const missingZone = await request(base + '/dry-run', 'POST', { input: { ...input, timezone: undefined } }, owner);
   assert.equal(missingZone.status, 422);
   assert.match((await missingZone.json()).error.message, /Set timezone/);
@@ -69,6 +69,7 @@ export async function jiraImportChecks({ ok, request, owner, foreign, employee, 
   const blank = await ok('/work/' + nativeId('10702'), 'GET', undefined, owner);
   const noAccount = await ok('/work/' + nativeId('10703'), 'GET', undefined, owner);
   assert.equal(blank.work.title, 'New monitor for reception');
+  assert.deepEqual(blank.messages, []);
   assert.notEqual(blank.work.requester_id, noAccount.work.requester_id, 'Missing reporter IDs do not merge historical people');
   const change = await ok('/work/' + nativeId('10705'), 'GET', undefined, owner);
   assert.equal(change.work.kind, 'request');

@@ -99,7 +99,7 @@ function parseJira(input: unknown, destination: string): ParsedExport {
     requireInput(updated >= created, label + ' Updated precedes Created');
     const raw = originalRow(headers, values);
     const ticket: Ticket = {
-      id, title, description, status, requester, created, updated, raw, conversations: [],
+      id, title, description: description.trim() ? description : null, status, requester, created, updated, raw, conversations: [],
       kind: type.toLowerCase() === 'incident' ? 'Incident' : 'Service Request',
       sourceHistory: { sourceKey: key, sourceType: type },
     };

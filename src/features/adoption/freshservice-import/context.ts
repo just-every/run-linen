@@ -29,7 +29,7 @@ export async function importContext(ctx: AdoptionContext, namespace: string, ses
   }}};
 }
 export async function requestContext(c: Context<AppEnv>, namespace: string) {
-  if (!c.get('principal').roles.includes('owner')) throw new ApiError(403,'owner_required','Freshservice file migration requires a current owner');
+  if (!c.get('principal').roles.includes('owner')) throw new ApiError(403,'owner_required','Saved-file migration requires a current owner');
   return importContext({env:c.env,principal:c.get('principal')},namespace,await hashToken(getCookie(c,'linen_session') ?? ''));
 }
 export async function jobContext(c: Context<AppEnv>, id: string, prefix='freshservice') {

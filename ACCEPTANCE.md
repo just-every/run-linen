@@ -8,10 +8,10 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 38 | 111 | 29 | 178 |
+| Core | 38 | 112 | 28 | 178 |
 | Agent surface | 0 | 13 | 8 | 21 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 38 | 124 | 37 | 199 |
+| Full target | 38 | 125 | 36 | 199 |
 
 Judged from the code and tests at commit `c05d1857732500fb11fb82dde398dc71ef6d0cfc` (21 October 2026). Field proof register: 8 rows; 0 passed, 0 failed, 8 not run.
 
@@ -2711,7 +2711,7 @@ Core · target · **partial** · Rules D-4, D-6
 
 #### MIGRATE-002 — Jira Service Management migration
 
-Core · target · **missing** · Rules D-6
+Core · target · **partial** · Rules D-6
 
 **Requirement.** Through the Jira Cloud REST API, the JSM Service Desk API, the Assets REST API and the Confluence REST API, move: issues of every request type (incidents, service requests, problems, changes, post-incident reviews) with keys, status and resolution history, priority, components, labels, custom fields, linked issues and sub-tasks; comments, internal ones (`jsdPublic: false`) as private notes and public ones as replies, each with its original author and created timestamp; attachments, matched by name, size and SHA-256; customers, organizations, agents and teams; request types with their fields and portal groups as draft catalog items, and each issue's request-type field values; approval history, as history only (A6); SLA definitions with their calendars as draft SLA policies, and each issue's SLA cycles with met or breached state; queues as saved views; Assets object schemas, object types, attributes and objects with references as CI types, CIs and relationships, keeping each issue's object links; linked Confluence knowledge-base spaces as articles with attachments and with space restrictions mapped to audiences, or as a federated source (KB-002) when the buyer keeps Confluence; each issue's changelog (status, priority, assignee and field changes) as activity history (DESK-017); automation rules, listed as drafts for review and never executed. A dry run reports counts per record class, unmappable fields, missing references and estimated duration. Apply resumes from a checkpoint after interruption without duplicates and honors Atlassian rate limits (`Retry-After`). Scale and delta passes are MIGRATE-006.
 
@@ -2725,8 +2725,8 @@ Core · target · **missing** · Rules D-6
 7. A breached SLA cycle shows as breached.
 8. A linked Confluence KB space's articles arrive with attachments and a group-restricted article stays restricted.
 
-**Evidence.** None.
-**Gap.** No JSM, Assets or Confluence importer or delta passes.
+**Evidence.** `tests/adoption/jira-import-cases.mjs` through `tests/adoption/freshservice-import.mjs` exercises the Jira Cloud all-fields CSV owner API with synthetic export data and local D1: reviewed resumable native ticket import, quoted Unicode, duplicate replay and workspace isolation.
+**Gap.** Saved CSV imports support up to 100 issue rows per job. Full REST migration, comment visibility, attachment bytes, request type fields, changelog, Assets, SLA and Confluence mapping, and real-site acceptance remain owed.
 
 #### MIGRATE-006 — Jira Service Management scale and delta passes
 
@@ -2738,7 +2738,7 @@ Core · target · **missing** · From MIGRATE-002 · Rules D-6
 1. A scale run on a site seeded with 50,000 issues with attachments completes within 48 hours.
 
 **Evidence.** None.
-**Gap.** No JSM importer, delta passes or 50,000-issue scale run.
+**Gap.** Delta passes and the 50,000-issue scale run remain owed.
 
 #### MIGRATE-003 — ServiceNow migration
 

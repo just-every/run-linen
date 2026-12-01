@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "348b315e665a2bfc0b462649a0c02341fa8c43372a30a30fe2e42efed723298a",
+      "sha256": "c727cd1d90eccd64ea4181e1010e1f0cd335644deb20f8f5c6b7d73490773470",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "89567a3f04ce6f0e188e0700a57600bd9fabaab9a40eed2db45c52ce7d970af9",
+      "sha256": "ff2bc634e06fcb2ab0df953b486d0436386b10c1ed2b1abfc55ce6aef92ea822",
       "executable": false
     },
     "DEMO.md": {
@@ -676,7 +676,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "6fd79911f79b7f62af789eb2e54fd172d6d25cbc9313c136ead4ca4b32397916",
+      "sha256": "179fb3c20dc0399dc0eecf1837ef28144f0923ee97d6d97f53a8a44bf000866e",
       "executable": false
     },
     "docs/connections.md": {
@@ -732,7 +732,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "42a877cddb156085c68d2506cb886508cee3fefa4a4f466955250f0efb4c76f1",
+      "sha256": "1e13d944891cf8fa19e14830d369403a5cd6239700e948afadda4e1c47ba7071",
       "executable": false
     },
     "docs/people.md": {
@@ -2084,11 +2084,11 @@
       "executable": false
     },
     "src/features/adoption/freshservice-import/context.ts": {
-      "sha256": "96845e141e3d7abd68d363d6b9cea9f2fe7c0a268755f5076b0636a5e1881ba0",
+      "sha256": "4d36b4662ffe46c9e04ad0a339e4f6acdbebf7dafebb574b7fc5ec59ced4d0fa",
       "executable": false
     },
     "src/features/adoption/freshservice-import/format.ts": {
-      "sha256": "831927938c57b12cb125ff0983cd0e50cd8a30052c57d205c9cd4f76556370bc",
+      "sha256": "ce66d636b842a1d70b2964a53dd3930d46c68964ff30884580fa497d18471c9d",
       "executable": false
     },
     "src/features/adoption/freshservice-import/index.ts": {
@@ -2096,7 +2096,7 @@
       "executable": false
     },
     "src/features/adoption/freshservice-import/mapping.ts": {
-      "sha256": "e9fee896b6294789491cbde1c5786dc3746ef5625ded617d8df6f425f84116d5",
+      "sha256": "3430f5aaf9b44ab1594a487e2e954a5a6e4d69ca0637ee7ee56ae7632876f7b3",
       "executable": false
     },
     "src/features/adoption/freshservice-import/privacy.ts": {
@@ -2136,7 +2136,7 @@
       "executable": false
     },
     "src/features/adoption/lightweight-import/jira.ts": {
-      "sha256": "0fcbe7eaec7a3875960712c9e734a171b9bb62231996aa88c7230ea176f81398",
+      "sha256": "5ff64ec1da0731655a97ae3b7cdad3544b33d6ddc30d2333ad03c6825bb50601",
       "executable": false
     },
     "src/features/adoption/lightweight-import/people.ts": {
@@ -6568,7 +6568,7 @@
       "executable": false
     },
     "tests/adoption/jira-import-cases.mjs": {
-      "sha256": "e0f089f16537b05cef417a05cb1ea2e292f154c0b2de7acbe367d4afdc933e53",
+      "sha256": "5658f8f89abe74ff8ffa9195aa91f729eb48c5221b0a41a665bf7b83d1d8ecf0",
       "executable": false
     },
     "tests/adoption/knowledge-draft-cases.mjs": {
