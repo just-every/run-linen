@@ -22,7 +22,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 14 | Work saved, counted in minutes. Linen reports the time people spent on each kind of request, before and after, beside anything still open. | `REPORT-004` partial; `AGENT-006` done | partial |
 | 15 | Licenses: unused seats reclaimed, installs beyond licenses removed and renewal notices sent. | `ASSET-006` partial | partial |
 | 16 | Switch desks, keep every ticket. Tickets, private notes, assets, catalog and knowledge come across. Run both until you switch. | `MIGRATE-001` partial; `MIGRATE-005` partial | partial |
-| 17 | Also from Jira Service Management, ServiceNow and CSV. | `MIGRATE-002` missing; `MIGRATE-003` missing; `MIGRATE-004` partial | partial |
+| 17 | Also from Jira Service Management, ServiceNow and CSV. | `MIGRATE-002` partial; `MIGRATE-003` missing; `MIGRATE-004` partial | partial |
 | 18 | Run Linen with one line. | `BASE-001` partial | partial |
 
 Claims: 18; 1 done, 17 partial, 0 missing.

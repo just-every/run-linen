@@ -196,6 +196,26 @@ and erasure rules apply; a restore confers no execution or membership authority.
   assignments, purchase and warranty fields are not imported or retained.
 
 
+### Jira Service Management Cloud saved CSV
+
+Current owners use `/api/v1/adoption/jira-imports/dry-run` and the saved-ticket
+job routes described above. Supply one UTF-8 all-fields export of at most 100
+issue rows and 1 MiB with
+`{input:{account,timezone,files:[{name,format:"tickets-csv",base64}]}}`.
+The stable site slug scopes Jira issue IDs in the workspace. Use `UTC` or the
+fixed offset used throughout the export, in `±HH:mm` form. Dates use the English
+Jira day/month/year format with a 12-hour or 24-hour clock. The dry run lists
+each populated field omitted from the native mapping. The original retains
+repeated comment, attachment, label and custom field values while the
+workspace’s retention and erasure rules permit it.
+
+The job creates paused, restricted historical tickets under opaque requester
+IDs. Jira comments lack visibility evidence and stay in the original. Attachment
+entries stay in the original and no attachment bytes are downloaded. Retrying
+unchanged issue rows in a different file does not duplicate tickets. Changed
+rows and later native edits stop at a conflict. For the owner workflow and
+required export settings, see [Moving in](../../../docs/moving-in.md).
+
 ### Masked sandbox ticket copies
 
 A current owner may use `POST /sandboxes/:id/masked-records` with the draft

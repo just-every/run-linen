@@ -52,9 +52,9 @@ are the existing product, package, edition, Worker and D1 identities. See
 ## Guides and the run site
 
 Owner guides live in [docs/](docs/site.json): getting started, everyday work, moving in
-from Freshservice, and backup and restore. `rer build --site` builds them into the run
-site's `/docs`, beside its homepage and the Run page (`src/site/`, declared in
-`deploy-site.json`). The installed instance keeps the Lobby at `/`.
+from Freshservice or Jira Service Management Cloud, and backup and restore.
+`rer build --site` builds them into the run site's `/docs`, beside its homepage and the Run page
+(`src/site/`, declared in `deploy-site.json`). The installed instance keeps the Lobby at `/`.
 
 ## Operate and extend
 

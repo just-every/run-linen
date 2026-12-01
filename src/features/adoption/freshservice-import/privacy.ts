@@ -1,4 +1,4 @@
-import { retireD1ImportCustody, upgradeD1ImportErasureIndex, sha256, type D1Sql } from '../../../modules/import-kit/src/d1/index';
+import { retireD1ImportCustody, upgradeD1ImportErasureIndex, sha256, type D1Sql, type SourceRecord } from '../../../modules/import-kit/src/d1/index';
 import type { ErasurePort } from '../retention';
 import { importContext } from './context';
 import { ApiError } from '../../../platform/http';
@@ -13,8 +13,16 @@ export const freshserviceErasurePort: ErasurePort = {name:'freshservice-import',
   const items=(await ctx.env.DB.prepare('SELECT i.work_id FROM freshservice_import_items i JOIN work_records w ON w.id=i.work_id AND w.workspace_id=i.workspace_id WHERE i.workspace_id=? AND (EXISTS(SELECT 1 FROM json_each(i.identities_json) WHERE value=?) OR (length(?)>3 AND (instr(lower(w.title),lower(?))>0 OR EXISTS(SELECT 1 FROM work_messages m WHERE m.workspace_id=i.workspace_id AND m.work_id=i.work_id AND instr(lower(m.body),lower(?))>0))))').bind(w,hash,identity,identity,identity).all<{work_id:string}>()).results;
   const mentions=(value:unknown):boolean=> typeof value==='string' ? value===identity || (identity.length>3 && value.toLowerCase().includes(identity.toLowerCase())) : !!value&&typeof value==='object'&&Object.values(value).some(mentions);
   const affectedOriginals=new Set<string>();
-  const linkedArtifacts=(record:{payload:unknown}):string[]=>{if(!mentions(record.payload))return [];const hashes=(record.payload as {sourceArtifacts?:unknown}).sourceArtifacts;if(!Array.isArray(hashes)||!hashes.every(h=>typeof h==='string'))throw new Error('SOURCE_ARTIFACT_RELATION_MISSING');return hashes;};
-  const source=(record:{payload:unknown})=>{const hashes=linkedArtifacts(record);if(hashes.some(hash=>!affectedOriginals.has(hash)))throw new Error('SOURCE_ARTIFACT_CLOSURE_CHANGED');return mentions(record.payload);};
+  const linkedArtifacts = (record: SourceRecord): string[] => {
+    if (!mentions(record.payload)) return [];
+    // A Jira row is supplied by one CSV. Other saved-ticket formats can
+    // assemble an issue from several files and retain those links in payload.
+    if (record.namespace.startsWith('jira:')) return [record.artifactHash];
+    const hashes = (record.payload as {sourceArtifacts?: unknown}).sourceArtifacts;
+    if (!Array.isArray(hashes) || !hashes.every(hash => typeof hash === 'string')) throw new Error('SOURCE_ARTIFACT_RELATION_MISSING');
+    return hashes;
+  };
+  const source=(record:SourceRecord)=>{const hashes=linkedArtifacts(record);if(hashes.some(hash=>!affectedOriginals.has(hash)))throw new Error('SOURCE_ARTIFACT_CLOSURE_CHANGED');return mentions(record.payload);};
   const native:D1Sql[]=items.flatMap(({work_id})=>[
     {sql:"UPDATE work_records SET title='[erased]',context_json='{}',requester_id='[erased]',beneficiary_id='[erased]',revision=revision+1 WHERE workspace_id=? AND id=?",params:[w,work_id]},
     {sql:"UPDATE work_messages SET body='[erased]',author_id='[erased]' WHERE workspace_id=? AND work_id=?",params:[w,work_id]},

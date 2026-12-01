@@ -66,7 +66,7 @@ export function ContextSpace({
             ) : section === "knowledge" ? (
               <KnowledgeSpace key={query} query={query} />
             ) : section === "imports" ? (
-              <AdoptionSpace selectedId={selectedId} />
+              <AdoptionSpace selectedId={selectedId} jiraJobId={new URLSearchParams(parameters).get('jiraJob') ?? undefined} />
             ) : section === "reports" ? (
               <ReportSpace />
             ) : section === "walkup" ? (

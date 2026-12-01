@@ -7,7 +7,7 @@ import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals
 import { parseExport, requireInput, type ImportInput } from './freshservice-import/format';
 import { mapping as freshserviceMapping } from './freshservice-import/mapping';
 import { identityMatcher } from '../history/identity';
-import { requestContext, jobContext } from './freshservice-import/context';
+import { requestContext, jobContext, requireSavedImportOwner } from './freshservice-import/context';
 
 
 interface TicketImporter { base:string; namespacePrefix:string; mappingVersion:string; parse:(input:ImportInput,destination:string)=>ReturnType<typeof parseExport>; map:typeof freshserviceMapping }
@@ -41,8 +41,13 @@ export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:Ti
     const code=/^[A-Z][A-Z0-9_]+$/.test(message)?message:message.includes('IMPORT_ATOMIC_GUARD')?'IMPORT_ATOMIC_GUARD':'freshservice_import_failed';
     return c.json({error:{code,message:'Import refused; refresh the review or resolve the recorded conflict'}},code==='freshservice_import_failed'?422:409);
   });
-  app.post(`${base}/dry-run`,async c=>{const {plan}=await review(c,await importBody(c.req.raw),importer);return c.json(report(plan));});
+  app.post(`${base}/dry-run`,async c=>{
+    requireSavedImportOwner(c);
+    const {plan}=await review(c,await importBody(c.req.raw),importer);
+    return c.json(report(plan));
+  });
   app.post(base,async c=>{
+    requireSavedImportOwner(c);
     const body=await importBody(c.req.raw),{plan,context}=await review(c,body,importer);
     requireInput(body.acceptOmissions===true,'Review and explicitly accept the listed omissions');
     return c.json(await createD1ImportJob(plan,{...context,reviewedFingerprint:requiredString(body.reviewedFingerprint,'reviewedFingerprint'),operationKey:requiredString(body.operationKey,'operationKey',100)}),201);
