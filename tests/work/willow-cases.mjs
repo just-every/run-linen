@@ -6,10 +6,13 @@ import { createServer } from 'node:http'
 export async function willowLifecycleChecks(api, db) {
   const workspace = 'willow-test'
   await db.prepare('INSERT INTO workspaces VALUES(?,?,?)').bind(workspace, 'Willow checks', '2026-01-01').run()
-  await db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(workspace, 'owner', '["owner"]').run()
-  await db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(workspace, 'employee', '["employee"]').run()
+  const owner = 'willow-owner', employee = 'willow-employee'
+  for (const [user, role] of [[owner, 'owner'], [employee, 'employee']]) {
+    await db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(user, user + '@example.test', user, 'unused', '2026-01-01').run()
+    await db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(workspace, user, JSON.stringify([role])).run()
+  }
   await db.prepare('INSERT INTO workspace_settings VALUES(?,?,1)').bind(workspace, '{}').run()
-  const headers = { 'x-workspace': workspace }
+  const headers = { 'x-workspace': workspace, 'x-user': owner }
   const call = (path, body, method) => api(path, body, headers, method)
   const ok = async (path, body, method) => {
     const r = await call(path, body, method)
@@ -50,7 +53,7 @@ export async function willowLifecycleChecks(api, db) {
     assert.deepEqual(await plans(), [], 'Read check creates no plans')
     assert.equal((await call(syncPath, { revision: 2 })).status, 409, 'Owner must select the validated HR source')
     assert.equal((await api(syncPath, { revision: 2 })).status, 404, 'Owner in another workspace cannot access this source')
-    assert.equal((await api(syncPath, { revision: 2 }, { ...headers, 'x-user': 'employee', 'x-roles': '["employee"]' })).status, 403)
+    assert.equal((await api(syncPath, { revision: 2 }, { ...headers, 'x-user': employee, 'x-roles': '["employee"]' })).status, 403)
     await ok('/settings', { revision: 1, settings: { hrSourceConnectionId: id } }, 'PATCH')
     await ok('/calendars', { name: 'Chicago office', timezone: config.timezone, weekdays: [1, 2, 3, 4, 5], startHour: 9, endHour: 17, holidays: [] })
     const task = (key, title, offsetDays, anchor = 'start') => ({
@@ -124,7 +127,16 @@ export async function willowLifecycleChecks(api, db) {
     assert.deepEqual(await plans(), all)
     assert.deepEqual(await tasks(updated), moved)
     assert.deepEqual(await tasks(offboarding), endTasks)
-    await ok(prefix + '/disconnect', { revision: 2 })
+    // A credential revoked during a read cannot change an existing plan.
+    joiner.period.start = '2027-04-01'
+    beforePage = async next => {
+      if (!next) await ok(prefix + '/disconnect', { revision: 2 })
+    }
+    const revoked = await call(syncPath, { revision: 2 })
+    assert.equal(revoked.status, 409)
+    assert.equal(revoked.value.code, 'willow_source_not_current')
+    beforePage = async () => {}
+    assert.deepEqual(await tasks(updated), moved)
     assert.equal((await call(syncPath, { revision: 3 })).status, 409)
     assert.deepEqual(await plans(), all, 'Disconnect preserves the established plans')
     console.log('PASS Willow HTTP roster fixture: hire, pending-date amendment, termination, replay, disconnect and workspace isolation')

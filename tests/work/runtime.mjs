@@ -109,7 +109,6 @@ try {
   await db.exec(
     `INSERT INTO workspaces VALUES('a','A','2026-01-01'); INSERT INTO users VALUES('owner','owner@test','Owner','unused','2026-01-01'); INSERT INTO users VALUES('employee','employee@test','Employee','unused','2026-01-01'); INSERT INTO users VALUES('stranger','stranger@test','Stranger','unused','2026-01-01'); INSERT INTO memberships VALUES('a','owner','["owner"]',1); INSERT INTO memberships VALUES('a','employee','["employee"]',1); INSERT INTO memberships VALUES('a','stranger','["employee"]',1);`,
   );
-  await willowLifecycleChecks(api, db);
   await historyErasureChecks(api,db);
   await departmentSpaceChecks(api,db,uploadBytes);
   await departmentReportChecks(api,db);
@@ -861,6 +860,7 @@ try {
   await restartedDb.prepare("UPDATE work_project_tasks SET title='synthetic-linen-91' WHERE id=(SELECT target FROM audit_events WHERE id=?)").bind(creation.id).run();
   assert.deepEqual((await api(taskHistoryProof.historyPath)).value.items,anonymizedTaskHistory,'Removed task title is never reconstructed from mutable current state');
   await departmentRoleChecks(api,restartedDb,uploadBytes);
+  await willowLifecycleChecks(api, restartedDb);
   console.log(
     "WORK runtime passed: D1/R2 restart, scoped/revoked membership, restricted/HR/private data, dedup/CAS, custody, DST/holidays, JML dependencies/cancellation, identity and distinct mapped-subject intents, knowledge/escalation, leased intake, native held restore and member erasure/replay denial",
   );

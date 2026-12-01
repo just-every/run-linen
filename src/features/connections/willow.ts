@@ -45,14 +45,6 @@ export async function syncWillow(ctx: ConnectionContext, connectionId?: string, 
     return null
   }
   try {
-    const { employees, cutoff, timezone } = await readWillowRoster(ctx, source)
-    const { rosterUrl, idPath } = JSON.parse(source.config_json)
-    // Replacing the endpoint or external identifier mapping cannot reuse another source's people.
-    const peopleSource = `willow:${source.id}:${await hashToken(JSON.stringify([new URL(rosterUrl).href, idPath]))}`
-    const people = new Map((await db.prepare('SELECT id,source_id,active,merged_into FROM work_people WHERE workspace_id=? AND source=?')
-      .bind(workspace, peopleSource).all<Person>()).results.map(p => [p.source_id, p]))
-    const plans = new Map((await db.prepare("SELECT id,person_id,kind,effective_at,revision,cancelled_at FROM work_lifecycle WHERE workspace_id=? AND source=? AND kind IN ('join','leave')")
-      .bind(workspace, source.id).all<Plan>()).results.map(p => [p.person_id + ':' + p.kind, p]))
     const fenceSql = `EXISTS (SELECT 1 ${selectedSource} AND c.id=? AND c.revision=?)
       AND EXISTS (SELECT 1 FROM memberships m,json_each(m.roles_json) r WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND r.value='owner')
       AND EXISTS (SELECT 1 FROM platform_scheduler_leases WHERE name=? AND holder=? AND expires_at>?)`
@@ -60,8 +52,17 @@ export async function syncWillow(ctx: ConnectionContext, connectionId?: string, 
     const assertFence = async () => {
       check(await db.prepare('SELECT 1 WHERE ' + fenceSql).bind(...fenceBindings()).first(), 'willow_source_not_current')
     }
-    const result = { recordsRead: employees.size, onboarded: 0, rescheduled: 0, offboarded: 0, needsReview: 0 }
     await assertFence()
+    const { employees, cutoff, timezone } = await readWillowRoster(ctx, source)
+    await assertFence()
+    const { rosterUrl, idPath } = JSON.parse(source.config_json)
+    // Replacing the endpoint or external identifier mapping cannot reuse another source's people.
+    const peopleSource = `willow:${source.id}:${await hashToken(JSON.stringify([new URL(rosterUrl).href, idPath]))}`
+    const people = new Map((await db.prepare('SELECT id,source_id,active,merged_into FROM work_people WHERE workspace_id=? AND source=?')
+      .bind(workspace, peopleSource).all<Person>()).results.map(p => [p.source_id, p]))
+    const plans = new Map((await db.prepare("SELECT id,person_id,kind,effective_at,revision,cancelled_at FROM work_lifecycle WHERE workspace_id=? AND source=? AND kind IN ('join','leave')")
+      .bind(workspace, source.id).all<Plan>()).results.map(p => [p.person_id + ':' + p.kind, p]))
+    const result = { recordsRead: employees.size, onboarded: 0, rescheduled: 0, offboarded: 0, needsReview: 0 }
     for (const employee of employees.values()) {
       const linked = people.get(employee.sourceId)
       const join = linked && plans.get(linked.id + ':join')
@@ -75,28 +76,33 @@ export async function syncWillow(ctx: ConnectionContext, connectionId?: string, 
         result.needsReview++
         continue
       }
-      const sourceGuard: LifecycleSourceGuard = key => db.prepare(`
+      const sourceGuard = (personId: string | null): LifecycleSourceGuard => key => db.prepare(`
         INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN ${fenceSql}
           AND NOT EXISTS(SELECT 1 FROM work_erasure WHERE workspace_id=? AND person_id IN (?,?))
+          AND (? IS NULL OR EXISTS(SELECT 1 FROM work_people
+            WHERE workspace_id=? AND id=? AND active=1 AND merged_into IS NULL AND source=? AND source_id=?))
         THEN 1 ELSE 0 END)
-      `).bind(key, ...fenceBindings(), workspace, `${peopleSource}:${employee.sourceId}`, linked?.id ?? null)
+      `).bind(key, ...fenceBindings(), workspace, `${peopleSource}:${employee.sourceId}`, personId,
+        personId, workspace, personId, peopleSource, employee.sourceId)
       try {
-        const person = linked ?? await upsertPerson(ctx, {
+        const person = linked ?? (await upsertPerson(ctx, {
           source: peopleSource, sourceId: employee.sourceId, name: employee.name,
           effectiveAt: employee.start, observedAt: start,
-        }, sourceGuard) as Person
+        }, sourceGuard(null))) as Person | null
+        check(person, 'willow_person_unavailable')
+        const guard = sourceGuard(person.id)
         if (reschedule) {
-          await amendLifecycle(ctx, join.id, join.revision, employee.start, false, sourceGuard)
+          await amendLifecycle(ctx, join.id, join.revision, employee.start, false, guard)
           result.rescheduled++
         }
         const input = { personId: person.id, timezone, source: source.id, ownerId: owner,
           retained: [], added: [], removed: [], deviceIds: [] }
         if (startJoin) {
-          await createLifecycle(ctx, { ...input, kind: 'join', effectiveAt: employee.start, sourceRevision: 1 }, sourceGuard)
+          await createLifecycle(ctx, { ...input, kind: 'join', effectiveAt: employee.start, sourceRevision: 1 }, guard)
           result.onboarded++
         }
         if (startLeave) {
-          await createLifecycle(ctx, { ...input, kind: 'leave', effectiveAt: employee.end!, sourceRevision: 2 }, sourceGuard)
+          await createLifecycle(ctx, { ...input, kind: 'leave', effectiveAt: employee.end!, sourceRevision: 2 }, guard)
           result.offboarded++
         }
       } catch (error) {

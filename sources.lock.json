@@ -2284,7 +2284,7 @@
       "executable": false
     },
     "src/features/connections/willow.ts": {
-      "sha256": "fa2c5d27c2a4abe0952911a68f971fc3201e3a3dc3060e70418ecbc186f829b0",
+      "sha256": "d3f8bf7217435040746fe2e1457fb9c2c715e69591f0642ece1e6dfe4306a2cb",
       "executable": false
     },
     "src/features/execution/access.ts": {
@@ -6056,7 +6056,7 @@
       "executable": false
     },
     "src/ui/connections.tsx": {
-      "sha256": "312fe59ee3a5a50ab1f93a862d82eec572ebb9109af0cf907a2bdd7cd3fd63af",
+      "sha256": "7c69073e49be783ba74049af03a4a73d7a27081c546c672a5ed71ae727bdaa60",
       "executable": false
     },
     "src/ui/context.tsx": {
@@ -7448,7 +7448,7 @@
       "executable": false
     },
     "tests/work/runtime.mjs": {
-      "sha256": "8f74e78a352e2ba2aa1adb5e2073f55bd689a48a3054c3b3f4a439f62e5aac50",
+      "sha256": "f84c3d90bb61080b2aa5447170af981916e75b0ad092543e9bd7105e29957f49",
       "executable": false
     },
     "tests/work/search-cases.mjs": {
@@ -7472,7 +7472,7 @@
       "executable": false
     },
     "tests/work/willow-cases.mjs": {
-      "sha256": "aa83622e0c1734d26eb94d54da155c670799825cd4a4111588756014f4c685c1",
+      "sha256": "7272dc2d94f306c7ae8fa8403211c637eee32a652fc75a344832dfbd220365f9",
       "executable": false
     },
     "tests/work/work-saved-cases.mjs": {

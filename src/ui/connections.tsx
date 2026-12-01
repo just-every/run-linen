@@ -205,7 +205,10 @@ function ConnectionCard({
     if (!settings) return;
     const next = await action.mutate<RecordValue>("/settings", {
       revision: settings.revision,
-      settings: { ...settings.settings, hrSourceConnectionId: connection.id },
+      settings: {
+        ...(settings.settings.retentionDays === undefined ? {} : { retentionDays: settings.settings.retentionDays }),
+        hrSourceConnectionId: connection.id,
+      },
     }, "PATCH");
     if (next) {
       setResult(null);
@@ -272,7 +275,7 @@ function ConnectionCard({
       </div>
       <ErrorNotice error={action.error} />
       {selectedWillow && connection.provider === "willow" && connection.status === "active" && (
-        <p className="fact-note">Willow is the HR source. Sync creates or reschedules plans in <a href="#/lifecycle">Lifecycle</a>.</p>
+        <p className="fact-note">Willow is the HR source. Sync creates or reschedules plans in <a href="#/lifecycle">People</a>.</p>
       )}
       {result && Object.hasOwn(result, "onboarded") ? (
         <Notice>
