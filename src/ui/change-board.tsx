@@ -45,7 +45,7 @@ export function ChangeBoard() {
     }} />
     {owner && changes.data && members.data && (pending.length ? <ActionForm
       title="Schedule a board meeting" path="/change-board" fields={fields} submit="Schedule meeting"
-      savedNotice="Meeting scheduled."
+      explanation="Eligible voters can cast votes once the meeting is scheduled." savedNotice="Meeting scheduled."
       transform={({ changeIds, ...values }) => ({
         ...values, agenda: pending.filter(change => Array.isArray(changeIds) && changeIds.includes(change.id))
           .map(change => ({ id: change.id, revision: change.revision })),

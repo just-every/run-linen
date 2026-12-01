@@ -301,7 +301,7 @@ export function ServiceSpace({
                   <Facts
                     entries={[
                       ["Change type", d.changeType || (d.emergency ? "emergency" : "normal")],
-                      ["Approval path", d.approvalPath === "catalog" ? "Standard catalog · CAB skipped" : d.emergency ? "ECAB · explicit emergency decision required" : d.approvalPath === "change-manager" ? "Change manager · one independent approval (low risk)" : "CAB · recorded change decision"],
+                      ["Approval path", d.approvalPath === "catalog" ? "Standard catalog · CAB skipped" : d.emergency ? "ECAB · explicit emergency decision required" : d.approvalPath === "change-manager" ? "Change manager · one independent approval (low risk)" : "CAB · change advisory board"],
                       ...(d.riskScore ? [["Risk score", `${d.riskScore.score} · ${d.riskScore.band}`] as [string, unknown], ["Score factors", d.riskScore.factors.map((f: { points: number; detail: string }) => `+${f.points} ${f.detail}`).join("; ") || "None"] as [string, unknown]] : []),
                       ["Risk", d.risk],
                       ["Window starts", date(d.window?.start)],

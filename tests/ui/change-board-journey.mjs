@@ -33,6 +33,7 @@ export async function changeBoardJourney({ browser, page, api, base, out }) {
   await agenda.getByRole('link', { name: first.data.title, exact: true }).waitFor();
   await agenda.getByRole('link', { name: second.data.title, exact: true }).waitFor();
   assert.equal(await agenda.getByRole('listitem').count(), 2);
+  await agenda.getByText(/Eligible voters · .*CAB Reviewer/).waitFor();
   await captureJourney(page, { path: out + '/CHANGE-003-agenda.png', fullPage: true });
 
   const votePath = id => '/changes/' + id + '/board-votes';

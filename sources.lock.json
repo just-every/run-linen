@@ -6036,7 +6036,7 @@
       "executable": false
     },
     "src/ui/change-board.tsx": {
-      "sha256": "0ed318f4944ddaf66ac0e4c14644ea290a7da7c41cb9cc4b6143282936f170c9",
+      "sha256": "9bd54162db5ba4c7ade29c1e35ea7d0564b2ab21414b2c634636add02bbfcb67",
       "executable": false
     },
     "src/ui/change-calendar.tsx": {
@@ -6316,7 +6316,7 @@
       "executable": false
     },
     "src/ui/service-space.tsx": {
-      "sha256": "628b3302b5280928370c8afd41fd0a0548390962f8d30bc277e8b78838147a3b",
+      "sha256": "e4bb1d48b1be1e43d99f92de5bdb7f5fad981531248caaba5e61a265b1723175",
       "executable": false
     },
     "src/ui/settings.tsx": {
@@ -6992,7 +6992,7 @@
       "executable": false
     },
     "tests/ui/change-board-journey.mjs": {
-      "sha256": "41eea6e7f06ebf27f1f5586e44ccca3b89dad5753c87bbf2fb9578cc7d7af247",
+      "sha256": "eaa9e6c45f2746c1410c3a765d84b410ca0097ad31e19c33ff71593f441814a6",
       "executable": false
     },
     "tests/ui/classification-journey.mjs": {
