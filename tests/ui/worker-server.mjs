@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { readdir } from 'node:fs/promises';
-import { writeSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import { unstable_getMiniflareWorkerOptions } from 'wrangler';
 
 // Serve the emitted Worker with the Miniflare that the pinned wrangler runs, without
@@ -12,11 +12,11 @@ import { unstable_getMiniflareWorkerOptions } from 'wrangler';
 const { Miniflare, Log, LogLevel, convertV4MiniflareOptions } = createRequire(import.meta.resolve('wrangler'))('miniflare');
 
 class FileLog extends Log {
-  constructor(fd) { super(LogLevel.INFO); this.fd = fd; }
-  log(message) { writeSync(this.fd, message + '\n'); }
+  constructor(path) { super(LogLevel.INFO); this.path = path; }
+  log(message) { appendFileSync(this.path, message + '\n'); }
 }
 
-export async function startWorker({ config, port, persistTo, vars, logFd }) {
+export async function startWorker({ config, port, persistTo, vars, logPath }) {
   const { workerOptions: { modulesRules, ...workerOptions }, main } = unstable_getMiniflareWorkerOptions(config);
   // The emitted output is unbundled (`no_bundle`): load the entry first, then every other
   // ES module beside it, as wrangler does for its `**/*.js` and `**/*.mjs` module rules.
@@ -27,9 +27,10 @@ export async function startWorker({ config, port, persistTo, vars, logFd }) {
     host: '127.0.0.1',
     port,
     resourcePersistencePath: join(persistTo, 'v3'),
-    log: new FileLog(logFd),
+    // Loopback handlers can finish logging after dispose resolves.
+    log: new FileLog(logPath),
     logRequests: true,
-    handleStructuredLogs: ({ level, message }) => writeSync(logFd, `[${level}] ${message}\n`),
+    handleStructuredLogs: ({ level, message }) => appendFileSync(logPath, `[${level}] ${message}\n`),
     workers: [{
       ...workerOptions,
       name: 'linen',

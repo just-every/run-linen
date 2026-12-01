@@ -12,7 +12,8 @@ const root = resolve(import.meta.dirname, "../.."),
       join(root, ".wrangler", "ui-evidence", String(Date.now())),
   );
 await mkdir(out, { recursive: true });
-const log = await open(join(out, "worker.log"), "a");
+const logPath = join(out, "worker.log");
+const log = await open(logPath, "a");
 let worker, workerOptions;
 const liveReadOnly = process.argv[4] === '--live-read-only';
 async function stopWorker() {
@@ -82,7 +83,7 @@ export default {...product, async fetch(request, env, ctx) { ${liveReadOnly ? ''
       persistTo: join(scratch, "state"),
       vars: { AUTH_ORIGIN: url, APP_ORIGIN: url, AUTH_LOCAL: "true", MAIL_PROVIDER: "development",
         SESSION_SECRET: randomBytes(32).toString("hex"), ENCRYPTION_KEY: randomBytes(32).toString("base64") },
-      logFd: log.fd,
+      logPath,
     };
     worker = await startWorker(workerOptions);
     const r = await fetch(url + "/api/v1/setup");

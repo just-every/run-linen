@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 (1 Dec 2026)
+
+- Run the focused native sign-in and agent-door check over direct local HTTP so the MCP ticket read after erasure completes on a busy developer machine.
+
 ## 0.1.2 (30 Nov 2026)
 
 - Release carries the site bundle.

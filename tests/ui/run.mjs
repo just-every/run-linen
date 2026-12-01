@@ -12,7 +12,8 @@ const root = resolve(import.meta.dirname, "../.."),
       join(root, ".wrangler", "ui-evidence", String(Date.now())),
   );
 await mkdir(out, { recursive: true });
-const log = await open(join(out, "worker.log"), "a");
+const logPath = join(out, "worker.log");
+const log = await open(logPath, "a");
 let worker;
 const nativeOwnerEmail = process.env.LINEN_TEST_NATIVE_OWNER_EMAIL;
 const setupToken = process.env.LINEN_TEST_SETUP_TOKEN ?? (nativeOwnerEmail && randomBytes(32).toString("hex"));
@@ -72,7 +73,7 @@ try {
       config: join(scratch, "dist/server/wrangler.json"),
       port: value,
       persistTo: join(scratch, "state"),
-      logFd: log.fd,
+      logPath,
     });
     let ready = false;
     for (let i = 0; i < 120; i++) {
