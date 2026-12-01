@@ -96,6 +96,5 @@ app.post('/fixture/config',async c=>{
  const b=await c.req.json();await c.env.DB.prepare('INSERT INTO repair_fixture VALUES(1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').bind(JSON.stringify({...await setting(),...b})).run();return c.json({ok:true});
 });
 app.post('/fixture/connection',async c=>{const b=await c.req.json(),id=crypto.randomUUID(),at=new Date().toISOString();await c.env.DB.prepare('INSERT INTO connections VALUES(?,?,?,?,?,?,?,1,?,?)').bind(id,b.workspaceId,b.provider,b.provider,JSON.stringify(b.config),await encryptSecret(c.env.ENCRYPTION_KEY,JSON.stringify(b.secret)),'active',at,at).run();return c.json({id})});
-app.post('/fixture/query',async c=>{const b=await c.req.json();if(!/^SELECT /i.test(b.sql))throw new Error('Read-only fixture query required');return c.json((await c.env.DB.prepare(b.sql).bind(...b.args).all()).results)});
 app.post('/fixture/tick',async c=>c.json(await processScheduledWork(c.env)));
 export default app;

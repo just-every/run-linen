@@ -9,8 +9,9 @@ const ok=async(path,method='GET',body,auth)=>{const r=await api(path,method,body
 const fixture=async(path,body)=>{const r=await fetch(h.origin+'/fixture/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});assert.ok(r.ok,await r.clone().text());return r.json()};
 let database=await h.db;
 const db=async()=>database;
-const one=async(sql,...args)=>(await fixture('query',{sql,args}))[0] || null;
-const all=async(sql,...args)=>fixture('query',{sql,args});
+// Poll D1 directly while the Worker handles a scheduled tick over HTTP.
+const one=(sql,...args)=>database.prepare(sql).bind(...args).first();
+const all=async(sql,...args)=>(await database.prepare(sql).bind(...args).all()).results;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(check,description){for(let i=0;i<240;i++){const result=await check();if(result)return result;await wait(500)}throw new Error('Timed out: '+description+' '+JSON.stringify(scheduled.at(-1)))}
 function startClock(){timer=setInterval(async()=>{if(ticking)return;ticking=true;try{scheduled.push(await fixture('tick',{}))}catch(e){scheduled.push(String(e))}finally{ticking=false}},500)}
