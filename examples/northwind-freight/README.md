@@ -23,25 +23,21 @@ the owner API and the equivalent portal branding form. The [profile](profile.jso
 contains all three settings.
 
 For a repeatable developer setup, install the project's Playwright Chromium and
-capture a new direct loopback dev launch in a private file. Stop any existing
-dev process for this checkout, then run the following in one terminal.
+pipe a new direct loopback launch to the helper. Stop any existing dev process
+for this checkout before running these commands.
 
 ```sh
 pnpm exec playwright install chromium
-umask 077
-rer dev --foreground > .rer/northwind-dev.log 2>&1
+rer dev --foreground 2>&1 | node examples/northwind-freight/configure.mjs
 ```
 
-Once dev is ready, run the helper in a second terminal from the same checkout.
-
-```sh
-node examples/northwind-freight/configure.mjs .rer/northwind-dev.log
-```
-
-Keep the launch log private. The helper signs in through RER's local owner entry and
-uses Linen's authenticated settings routes. It can be rerun after an interruption
-and stops on conflicting branding, field definitions or SLA positions. Use a fresh
-installation for this example. The helper adds settings only.
+The helper signs in through RER's local owner entry, confirms first-run setup
+when prompted, and uses Linen's authenticated settings routes. It prints the
+portal address. The terminal continues serving
+the app until you press Ctrl-C. Rerun the helper after an interruption. It checks
+for conflicting branding, field definitions and SLA positions before applying.
+Use a fresh installation for this example. The helper adds settings without
+creating sample tickets.
 
 ## Verify the adaptation
 

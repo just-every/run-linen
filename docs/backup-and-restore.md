@@ -86,8 +86,9 @@ installation, for example `'alex@example.com'`. Keep the quotes, not the angle b
    check the branding, field definitions and policy. Keep external work on hold.
 3. Prepare the upgrade on your adaptation branch using Git. Review upstream changes to
    settings, routes and migrations, preserve applied migration files, and rerun your
-   adaptation checks against the candidate. Stop the rehearsal instance, switch that
-   same checkout to the candidate and run `rer setup` with the original owner email.
+   adaptation checks against the candidate. Stop the rehearsal instance and run
+   `git switch --detach <candidate-commit>` in that same checkout. Run `rer setup`
+   with the original owner email. Use its own port when another checkout is running.
    Restart with `rer dev` and repeat the readbacks. Switching commits in the same rehearsal
    checkout keeps the restored local store available for the upgrade.
 4. Keep the pre-upgrade archive and its exact adapted commit. If the upgrade fails, recover
