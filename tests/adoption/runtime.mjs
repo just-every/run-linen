@@ -1,3 +1,4 @@
+import { attachArchiveBoard, checkArchiveBoard } from './change-board-cases.mjs';
 import {platformPrivacyChecks} from './platform-privacy-cases.mjs';
 import {auditLogChecks} from './audit-log-cases.mjs';
 import { coexistenceRouteChecks } from './coexistence-route-cases.mjs';
@@ -29,6 +30,7 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  await attachArchiveRecurrence(ok,source);
  await classifyArchiveWork(ok,source);
  await attachArchiveCalendar(ok,request,source);
+ await attachArchiveBoard(ok,source,sourceOwner);
  await attachArchiveTemplates(ok,source);
  await attachArchiveApplications(ok,source,(path,init)=>harness.fetch(origin+'/api/v1'+path,{...init,headers:{Origin:origin,...init.headers}}));
  const exp=await ok('/exports','POST',{idempotencyKey:'one'},source,201);await ok('/fixtures/late/'+fixture.workId,'POST',{},source);assert.equal((await request('/exports/'+exp.id,'GET',undefined,dest)).status,404);assert.equal((await request('/exports','POST',{idempotencyKey:'no-csrf'},{cookie:source.cookie})).status,403);let manifest;for(let n=0;n<30;n++){const r=await ok(`/exports/${exp.id}/advance`,'POST',{},source);if(r.state==='ready'){manifest=r;break}}assert.ok(manifest);for(const table of ['svc_development_bindings','svc_development_receipts']){assert.equal(manifest.tables[table],undefined,'Workspace export never carries inbound consent or replay custody');assert.ok(manifest.excluded.some(reason=>reason.startsWith(table+':')))}assert.ok(manifest.tables.work_messages===2);assert.ok(manifest.tables.execution_grants===1);const chunks=new Map();for(const c of manifest.chunks){const r=await request(`/exports/${exp.id}/chunks/${c.ordinal}`,'GET',undefined,source);assert.equal(r.status,200);const b=Buffer.from(await r.arrayBuffer());assert.equal(hash(b),c.sha256);chunks.set(c.ordinal,b)}assert.ok([...chunks.values()].some(b=>b.toString()==='PRIVATE attachment bytes'));assert.ok([...chunks.values()].some(b=>b.toString()===archivedQuote),'CATALOG-001 the owner export carries the vendor quote bytes');assert.ok([...chunks.values()].every(b=>!b.toString().includes('password_hash')&&!b.toString().includes('source secure password')));
@@ -44,6 +46,7 @@ try{await start();const setup=await request('/setup','POST',{email:'source@test.
  await checkArchiveRecurrence(ok,dest);
  await checkArchiveClassification(ok,dest);
  await checkArchiveCalendar(ok,dest);
+ await checkArchiveBoard(ok,request,dest);
  const portableTime=(await ok('/fixtures/records','GET',undefined,dest)).time;assert.equal(portableTime.length,2);assert.ok(portableTime.some(e=>e.source==='manual'&&e.active_ms===900000));assert.ok(portableTime.every(e=>e.state==='completed'&&e.last_seen_at===null));
  await ok(`/imports/${imp.id}/resume`,'POST',{acceptSemanticLoss:true},dest);assert.equal((await ok('/fixtures/records','GET',undefined,dest)).work.length,1);const holds=await ok('/adoption/holds','GET',undefined,dest);assert.equal((await request(`/adoption/holds/${holds[0].id}/release`,'POST',{revision:1},dest)).status,409);
  const coexist=await ok('/fixtures/coexistence','POST',{},source);assert.ok(coexist.boundContext&&coexist.forged);assert.deepEqual({dual:coexist.dual,conflict:coexist.conflict,stale:coexist.stale,posted:coexist.posted,late:coexist.late,state:coexist.state},{dual:true,conflict:true,stale:true,posted:1,late:true,state:'held'});

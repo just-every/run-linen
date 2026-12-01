@@ -1,3 +1,4 @@
+import { changeBoardJourney } from './change-board-journey.mjs';
 import {offlineReplyJourney} from './offline-reply-journey.mjs';
 import {deskQueueJourney,deskScenarioJourney,mcpCommentJourney} from './desk-console-journeys.mjs';
 import { pendingPersonJourney } from './pending-person-journey.mjs';
@@ -599,6 +600,8 @@ try {
     console.log('verify progress: starting operations browser group');
     await journey('dependencyJourney', () => dependencyJourney({page,api,base,out}));
     await journey('searchJourney', () => searchJourney({page,api,base,out}));
+    await journey('changeBoardJourney', () => changeBoardJourney({browser,page,api,base,out}));
+    checks.push('CHANGE-003 schedule two changes, hold after one vote and show minutes for the decided revision');
     await journey('calendarJourney', () => calendarJourney({page,api,base,out}));
     await journey('problemDetectionJourney', () => problemDetectionJourney({page,api,base,out}));
     await journey('recurrenceJourney', () => recurrenceJourney({page,api,base,out}));

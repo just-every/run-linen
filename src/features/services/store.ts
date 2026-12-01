@@ -2,7 +2,7 @@ import { serviceEvent, serviceSnapshot, sameServiceValues } from './history';
 import { assertProblemSources } from './problem-source-access';
 import type { Principal } from '../../platform/types';
 import { ApiError, id, now } from '../../platform/http';
-export type Kind = 'application' | 'change-template' | 'calendar-window' | 'problem-proposal' | 'service' | 'edge' | 'incident' | 'problem' | 'change' | 'release' | 'supplier' | 'asset' | 'monitor' | 'oncall' | 'decision' | 'person';
+export type Kind = 'application' | 'change-board' | 'change-template' | 'calendar-window' | 'problem-proposal' | 'service' | 'edge' | 'incident' | 'problem' | 'change' | 'release' | 'supplier' | 'asset' | 'monitor' | 'oncall' | 'decision' | 'person';
 export interface RecordRow {
     id: string;
     workspace_id: string;

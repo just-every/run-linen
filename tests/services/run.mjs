@@ -1,3 +1,4 @@
+import { boardChecks } from './board-cases.mjs';
 import { employeeNoticeChecks } from './employee-notice-cases.mjs';
 import { softwareLicenseChecks } from './software-license-cases.mjs';
 import { templateChecks } from './template-cases.mjs';
@@ -43,6 +44,7 @@ try{
  incident=await ok('POST',`/incidents/${incident.id}/link`,{revision:incident.revision,employeeIncidentId:'work-1'});assert.equal(incident.data.links[0].recovery,'unverified')
  incident=await ok('POST',`/incidents/${incident.id}/link`,{revision:incident.revision,employeeIncidentId:'work-1',correction:true});assert.equal(incident.data.links.length,0)
  const changeBody={title:'Repair integration',risk:'Bounded sales outage',impact:'Sales',services:[service.id],window:{start:new Date(Date.now()-60000).toISOString(),end:new Date(Date.now()+3600000).toISOString()},cohorts:['a','b'],canaryCohorts:['a'],implementation:{target:'orders',payload:{version:'2'}},compensation:{target:'orders',payload:{version:'1'}}}
+ await boardChecks({ request, ok, db, serviceId: service.id, changeBody });
  let change=await ok('POST','/changes',changeBody)
  change=await ok('POST',`/changes/${change.id}/authorize`,{revision:change.revision,reason:'Approved bounded repair',grantReferences:[{id:'g',version:1}]})
  const revision=change.revision

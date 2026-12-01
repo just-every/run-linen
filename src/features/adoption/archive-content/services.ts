@@ -7,10 +7,12 @@ const text: Record<string, readonly ContentPath[]> = {
     service: [['name'], ['description']],
     person: [['name']],
     'calendar-window': [['title']],
+    'change-board': [['title']],
     incident: [['title'], ['impact'], ['updates', '*', 'message'], ['diagnostics', '*', 'scope'], ['diagnostics', '*', 'hypothesis']],
     problem: [['title'], ['symptoms'], ['cause'], ['workarounds', '*', 'title'], ['workarounds', '*', 'body']],
     'problem-proposal': [['title'], ['reason']],
     change: [['title'], ['risk'], ['impact'], ['implementationPlan'], ['testPlan'], ['backoutPlan'], ['emergencyReason'],
+        ['cabReviews', '*', 'title'], ['cabReviews', '*', 'votes', '*', 'name'], ['cabReviews', '*', 'votes', '*', 'reason'],
         ['exception'], ['authorizations', '*', 'reason'], ['priorAuthorizations', '*', 'reason'], ['invocations', '*', 'error']],
     'change-template': [['title'], ['risk'], ['impact'], ['implementationPlan'], ['testPlan'], ['backoutPlan'],
         ['approval', 'reason'], ['priorApprovals', '*', 'reason'], ['withdrawals', '*', 'reason']],
@@ -30,7 +32,8 @@ export async function serviceSubject(row: Row, subjects: ContentSubjects): Promi
     if (row.kind === 'person' && await subjects.people(data.externalId, data.source && data.externalId ? `${data.source}:${data.externalId}` : null)) return true;
     return subjects.people(...array(data.assignments).map(value => object(value)?.personId),
         ...array(data.commitments).map(value => object(value)?.ownerId),
-        ...array(data.decisions).flatMap(value => array(object(value)?.affectedPeople)));
+        ...array(data.decisions).flatMap(value => array(object(value)?.affectedPeople)),
+        ...array(data.cabReviews).flatMap(value => array(object(value)?.voterIds)));
 }
 
 export async function projectService(table: string, row: Row, subjects: ContentSubjects): Promise<Row> {

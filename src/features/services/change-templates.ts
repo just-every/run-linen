@@ -1,3 +1,4 @@
+import { currentBoardReview } from './change-board';
 import { watchingChecks } from './change-health';
 import type { Hono } from 'hono';
 import type { AppEnv, Principal } from '../../platform/types';
@@ -57,11 +58,19 @@ export async function bindChangeGrants(db: D1Database,p: Principal,r: ServiceRec
     if(r.data.reviewState==='closed')throw new ApiError(409,'change_review_closed','The post-implementation review is closed');
     p=await currentPrincipal(db,p);
     if (!p.roles.some(role=>['owner','operator'].includes(role))) throw new ApiError(403,'authority','Current operator required');
-    if (r.data.changeType!=='standard') throw new ApiError(409,'change_type','Catalog grant binding is for standard changes');
-    await assertCatalogApproval(db,p,r);
+    if (r.data.changeType==='standard') {
+        await assertCatalogApproval(db,p,r);
+    } else if (r.data.cabReviews?.length) {
+        const review = currentBoardReview(r);
+        if (r.data.state !== 'authorized' || review?.minutes?.outcome !== 'approved' || !r.data.authorizations?.some(
+            (decision: any) => decision.meetingId === review.meetingId && decision.implementationRevision === review.implementationRevision))
+            throw new ApiError(409, 'board_review', 'Current board approval is required before binding grants');
+    } else {
+        throw new ApiError(409, 'change_type', 'This change records grant references with its decision');
+    }
     const binding={id:id(),actor:p.userId,kind:'grant-binding',implementationRevision:r.data.implementationRevision,
         grantReferences:grantReferences(b.grantReferences),at:now()};
-    return mutate(db,p,r,b.revision,{...r.data,state:'authorized',authorizations:[...(r.data.authorizations||[]),binding]},'change-grants-bound');
+    return mutate(db,p,r,b.revision,{...r.data,state:r.data.changeType==='standard'?'authorized':r.data.state,authorizations:[...(r.data.authorizations||[]),binding]},'change-grants-bound');
 }
 export function registerTemplateRoutes(app:Hono<AppEnv>) {
     const owner=async(db:D1Database,p:Principal)=>{p=await currentPrincipal(db,p);if(!p.roles.includes('owner'))throw new ApiError(403,'owner','Current owner required');return p;};

@@ -4,6 +4,7 @@ import { NoticeControls } from './service-notices';
 import { NewRelease, ReleaseDetails } from './releases';
 import { LinkedTickets } from "./work-relationships";
 import { ChangeTemplates } from './change-templates';
+import { ChangeBoard } from './change-board';
 import { ChangeCalendar } from './change-calendar';
 import { ProblemProposals } from './problem-proposals';
 import { DependencyDetails } from "./dependency-details";
@@ -208,7 +209,7 @@ export function ServiceSpace({
           <Badge value={d.state ?? d.status ?? d.lifecycle ?? "recorded"} />
         )}
       </Hero>
-      {section === "changes" && !selectedId && <><p><a href="#/releases">Releases that group these changes →</a></p><ChangeCalendar/><ChangeTemplates/></>}
+      {section === "changes" && !selectedId && <><p><a href="#/releases">Releases that group these changes →</a></p><ChangeBoard/><ChangeCalendar/><ChangeTemplates/></>}
       {selectedId ? (
         detail.loading ? (
           <Loading />

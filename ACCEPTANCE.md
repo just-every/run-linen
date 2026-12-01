@@ -1969,8 +1969,8 @@ Core · target · **partial** · Rules D-2, D-3
 2. Collect votes in Teams reaching quorum.
 3. See minutes on each change.
 
-**Evidence.** `src/features/services/changes.ts`, `tests/services/integration.mjs`
-**Gap.** CAB foundations remain seed-owned work. Done additionally needs explicit Teams votes reaching quorum through CHANNEL-002: an authorized M365 tenant, Entra app and tenant-admin consent have not been supplied. Portal approval cannot substitute for that point.
+**Evidence.** `src/features/services/change-board.ts`, `src/ui/change-authority.tsx`, `tests/services/board-cases.mjs`, `tests/ui/change-board-journey.mjs`
+**Gap.** The portal schedules pending CAB changes against exact implementation revisions, records votes from eligible workspace members, and shows quorum decisions and minutes on each change. Slack, Teams and email board votes and scheduled ECAB are still owed. The Teams quorum acceptance point requires an authorized M365 tenant, Entra app and tenant-admin consent through CHANNEL-002.
 
 #### CHANGE-004 — Change calendar and freeze windows
 

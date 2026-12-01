@@ -1,3 +1,4 @@
+import { currentBoardReview } from './change-board';
 import { watchingChecks, recordObservedVerification } from './change-health';
 import { sameServiceValues } from './history';
 import { scoreChange } from './change-risk';
@@ -108,6 +109,8 @@ export async function editChange(db: D1Database, p: Principal, r: ServiceRecord,
 export async function authorizeChange(db: D1Database, p: Principal, r: ServiceRecord, b: Record<string, any>) {
     p=await currentPrincipal(db,p);
     if (r.data.changeType==='standard') throw new ApiError(409,'catalog_approval','Standard changes use catalog preapproval and separate grant binding');
+    if (r.data.approvalPath === 'cab' && r.data.cabReviews?.length)
+        throw new ApiError(409, 'board_review', 'This change requires a board decision for the current implementation');
     if (!p.roles.some(x => ['owner', 'approver'].includes(x)))
         throw new ApiError(403, 'authority', 'Approver required');
     if (r.ownerId === p.userId && (!p.roles.includes('owner') || r.data.approvalPath==='change-manager'))
@@ -124,6 +127,10 @@ export async function changeGate(db: D1Database, p: Principal, r: ServiceRecord,
     await assertReleaseGo(db,p,r,phase);
     if (!d.authorizations?.some((a: any) => a.implementationRevision === d.implementationRevision))
         throw new ApiError(409, 'authorization', 'Current implementation requires a decision and versioned execution grants');
+    const boardReview = currentBoardReview(r);
+    if (boardReview && (boardReview.minutes?.outcome !== 'approved' ||
+        !d.authorizations.at(-1)?.grantReferences?.length))
+        throw new ApiError(409, 'authorization', 'Current board approval and separately bound execution grants are required');
     if (phase !== 'compensate' && (at < Date.parse(d.window.start) || at >= Date.parse(d.window.end)))
         throw new ApiError(409, 'window', 'Outside authorized change window');
     for (const dependency of d.dependencies) {
@@ -132,7 +139,7 @@ export async function changeGate(db: D1Database, p: Principal, r: ServiceRecord,
             throw new ApiError(409, 'dependency', 'Dependency is not independently verified');
     }
     const all = (await db.prepare("SELECT * FROM svc_records WHERE workspace_id=? AND kind='change'").bind(p.workspaceId).all<RecordRow>()).results.map(dto);
-    const conflicts = all.filter(c => c.id !== r.id && c.data.services.some((s: string) => d.services.includes(s)) && windowsOverlap(c.data.window, d.window) && !['draft', 'cancelled', 'verified', 'compensated'].includes(c.data.state));
+    const conflicts = all.filter(c => c.id !== r.id && c.data.services.some((s: string) => d.services.includes(s)) && windowsOverlap(c.data.window, d.window) && !['draft', 'rejected', 'cancelled', 'verified', 'compensated'].includes(c.data.state));
     if (conflicts.length && phase !== 'compensate')
         throw new ApiError(409, 'conflicting_change', 'An affected service has another active change window');
     if (phase === 'rollout' && !d.invocations.some((i: any) => i.phase === 'canary' && i.state === 'verified' && i.implementationRevision === d.implementationRevision))

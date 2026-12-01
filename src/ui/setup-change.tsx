@@ -12,8 +12,11 @@ export function NewChange({ onSaved, templateMode = false, templateRecord }: {
   onSaved: (r: RecordValue) => void; templateMode?: boolean; templateRecord?: DomainRecord;
 }) {
   const connections = useRemote<RecordValue[]>("/connections"), services = useRemote<{ items: DomainRecord[] }>("/services"),
-    templates = useRemote<{ items: DomainRecord[] }>(templateMode ? null : "/change-templates");
+    templates = useRemote<{ items: DomainRecord[] }>(templateMode ? null : "/change-templates"),
+    members = useRemote<{ id: string; name: string; active: number; roles_json: string }[]>(templateMode ? null : "/members");
   const d=templateRecord?.data;
+  const approvers = members.data?.filter(member => member.active && JSON.parse(member.roles_json).includes('approver'))
+    .map(member => ({ value: member.id, label: member.name })) ?? [];
   const mutation = useMutation(), [error, setError] = useState<unknown>(null),
     [connectionId, setConnectionId] = useState(String(d?.implementation?.connectionId || "")), [templateId,setTemplateId]=useState("");
   const deployment = connections.data?.filter(c => c.status === "active" && c.provider === "controlled-deployment") ?? [];
@@ -38,6 +41,9 @@ export function NewChange({ onSaved, templateMode = false, templateRecord }: {
     { name: "release", label: "Release to deploy", required: true, value:d?.implementation?.payload?.release },
     { name: "compensationRelease", label: "Release to restore if compensation is needed", required: true, value:d?.compensation?.payload?.release },
     ...['implementationPlan','testPlan','backoutPlan'].map((name,i)=>({name,label:['Implementation plan','Test plan','Backout plan'][i],type:'textarea' as const,required:templateMode,value:d?.[name]})),
+    ...(approvers.length ? [{
+      name: 'participants', label: 'Approvers who can read this change', type: 'checkboxes' as const, options: approvers,
+    }] : []),
     ...(templateMode?[{name:'active',label:'Active template',type:'checkbox' as const,value:d?d.active:true}]:[]),
   ];
   async function save(e: FormEvent<HTMLFormElement>) {
@@ -57,7 +63,7 @@ export function NewChange({ onSaved, templateMode = false, templateRecord }: {
         verifierConnectionRevision: verifier.revision, target: f.get("target"), beneficiaryId: v.beneficiary, payload: { release: v.release } };
       const result = await mutation.mutate<RecordValue>(templateMode?(templateRecord?`/change-templates/${templateRecord.id}`:'/change-templates'):"/changes", {
         title: v.title, emergency: v.emergency, emergencyReason: v.emergencyReason, risk: v.risk, impact: v.impact, services: [v.service], cohorts: v.cohorts, canaryCohorts: v.canaryCohorts,
-        ...(templateMode?{active:v.active,...(templateRecord?{revision:templateRecord.revision}:{})}:{window: { start: v.windowStart, end: v.windowEnd }}), dependencies: [], participants: [], visibility: "operators",
+        ...(templateMode?{active:v.active,...(templateRecord?{revision:templateRecord.revision}:{})}:{window: { start: v.windowStart, end: v.windowEnd }}), dependencies: [], participants: v.participants ?? [], visibility: "operators",
         implementationPlan:v.implementationPlan,testPlan:v.testPlan,backoutPlan:v.backoutPlan,
         ...(templateMode?{}:{riskAnswers:Object.fromEntries(Object.keys(riskQuestions).map(name=>[name,Boolean(v[name])]))}),
         implementation, compensation: { ...implementation, payload: { release: v.compensationRelease } },
@@ -78,7 +84,7 @@ export function NewChange({ onSaved, templateMode = false, templateRecord }: {
     <label>Workflow verifier<select name="verifier" defaultValue={d?.implementation?.verifierConnectionId||''} required><option value="">Choose a checked independent verifier…</option>{verifiers.map(c => <option key={text(c.id)} value={text(c.id)}>{text(c.name)}</option>)}</select></label>
     <Notice>{templateMode?'Saving creates a version that needs owner preapproval for new requests. Existing unchanged changes retain their recorded approval until explicitly withdrawn.':'Saving pins these current connection versions in the implementation and compensation draft. Later connection changes require a new implementation review; approval never silently updates a pin.'}</Notice>
     </>}
-    <ErrorNotice error={error ?? mutation.error ?? connections.error ?? services.error ?? templates.error} />
+    <ErrorNotice error={error ?? mutation.error ?? connections.error ?? services.error ?? templates.error ?? members.error} />
     <button className="action primary" disabled={mutation.pending}>{templateMode?'Save template version':'Save change draft'}</button>
   </form></details>;
 }

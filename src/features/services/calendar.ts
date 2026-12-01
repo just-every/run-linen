@@ -41,7 +41,7 @@ function services(value: unknown): string[] {
 const overlaps = (a: Window, b: Window) => a.start < b.end && b.start < a.end;
 const shared = (a: string[], b: string[]) => !a.length || !b.length || a.some(s => b.includes(s));
 const inert = (r: ServiceRecord) => ['imported-review', 'privacy-review'].includes(r.data.state);
-const conflictingChange = (r: ServiceRecord) => !inert(r) && !['cancelled', 'verified', 'compensated'].includes(r.data.state);
+const conflictingChange = (r: ServiceRecord) => !inert(r) && !['rejected', 'cancelled', 'verified', 'compensated'].includes(r.data.state);
 const ownerFence = "EXISTS(SELECT 1 FROM memberships m,json_each(m.roles_json) role WHERE m.workspace_id=? AND m.user_id=? AND m.active=1 AND role.value='owner')";
 
 async function currentOwner(db: D1Database, principal: Principal) {

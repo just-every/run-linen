@@ -1,3 +1,4 @@
+import { listBoardMeetings, scheduleBoardMeeting, voteOnBoardChange } from './change-board';
 import { closeChangeReview } from './change-health';
 import { registerDevelopmentRoutes } from './development-bindings';
 import { reviewChangeCause } from './change-causes';
@@ -127,6 +128,9 @@ export function registerServiceRoutes(app: Hono<AppEnv>) {
     app.post('/problems/:id/workarounds', async c => { const p=requireRole(c,'owner','operator'); return c.json(await publishWorkaround(c.env,p,await getService(c.env.DB,p,c.req.param('id'),'problem'),await jsonBody(c))); });
     for (const [path, fn] of [['known-error', knownError], ['prevention', linkPrevention]] as const)
         app.post(`/problems/:id/${path}`, async (c) => { const p = requireRole(c, 'owner', 'operator'); return c.json(await fn(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'problem'), await jsonBody(c))); });
+    app.get('/change-board', async c => c.json({ items: await listBoardMeetings(c.env.DB, c.get('principal')) }));
+    app.post('/change-board', async c => c.json(await scheduleBoardMeeting(c.env.DB, requireRole(c, 'owner'), await jsonBody(c)), 201));
+    app.post('/changes/:id/board-votes', async c => c.json(await voteOnBoardChange(c.env.DB, c.get('principal'), c.req.param('id'), await jsonBody(c))));
     app.post('/changes', async (c) => c.json(await newChange(c.env.DB, requireRole(c, 'owner', 'operator'), await jsonBody(c)), 201));
     app.patch('/changes/:id', async (c) => { const p = requireRole(c, 'owner', 'operator'); return c.json(await editChange(c.env.DB, p, await getService(c.env.DB, p, c.req.param('id'), 'change'), await jsonBody(c))); });
     app.post('/changes/:id/grants', async c => { const p=requireRole(c,'owner','operator'); return c.json(await bindChangeGrants(c.env.DB,p,await getService(c.env.DB,p,c.req.param('id'),'change'),await jsonBody(c))); });
