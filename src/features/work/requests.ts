@@ -8,6 +8,7 @@ import { catalogChanged, catalogRequestSnapshot } from './catalog-items';
 import { taskStatements, describeObligations } from './catalog-tasks';
 import { applicationForRequest, applicationProjection } from './application-catalog';
 import { bindingErasureGuard, personForMember } from './person-binding';
+import { custodyAfterSnapshotSql } from './assets';
 import { fulfilmentManagerApproval } from "./fulfilment-authority";
 import { planStages, stageStatements, stagesOf } from './approval-chain';
 import { amendFulfilment } from "./fulfilment-amend";
@@ -247,16 +248,17 @@ export async function finishFulfilment(ctx: WorkContext, e: Evaluation, workId: 
       "Execution must independently check current action grant; manager identity is not a grant",
   };
 }
-export async function listObligations(ctx: WorkContext, workId: string) {
+export async function listObligations(ctx: WorkContext, workId: string, { includeReturnSerials = false } = {}) {
   await currentWorkPrincipal(ctx);
   await getWork(ctx, workId);
   return describeObligations(ctx, workId, (
     await ctx.env.DB.prepare(
       `SELECT o.id,o.kind,o.target,o.beneficiary_id,o.due_at,o.state,o.owner_id,o.operation_id,
         o.last_error,o.revision,o.title,o.group_id,o.catalog_id,o.after_json,o.lifecycle_id,
-        o.completed_by,o.completed_at,o.waived_by,o.waived_at,o.remind_at,o.reminded_at,a.serial asset_serial
-        FROM work_obligations o LEFT JOIN work_assets a ON o.kind='device.return' AND o.lifecycle_id IS NOT NULL
-          AND a.workspace_id=o.workspace_id AND a.id=o.target
+        o.completed_by,o.completed_at,o.waived_by,o.waived_at,o.remind_at,o.reminded_at
+        ${includeReturnSerials ? `,(SELECT a.serial FROM work_assets a WHERE o.kind='device.return'
+          AND a.workspace_id=o.workspace_id AND a.id=o.target) asset_serial` : ""}
+        FROM work_obligations o
         WHERE o.workspace_id=? AND o.work_id=? ORDER BY o.due_at,o.id`,
     )
       .bind(ctx.principal.workspaceId, workId)
@@ -281,10 +283,13 @@ export async function recordPhysicalHandoff(
       target: string;
       beneficiary_id: string;
       kind: string;
+      return_after_custody_id: string | null;
     }>();
   if (!obligation)
     throw new ApiError(404, "not_found", "Physical obligation not found");
   await getWork(ctx, obligation.work_id);
+  if (["verified", "cancelled"].includes(obligation.state))
+    throw new ApiError(409, "physical_duty_closed", "The physical duty is already closed");
   // Lifecycle obligations name a domain person explicitly. Catalogue obligations
   // name an account and must resolve its current reviewed relationship.
   const person = obligation.lifecycle_id
@@ -293,10 +298,12 @@ export async function recordPhysicalHandoff(
         WHERE p.workspace_id=? AND l.id=? AND l.work_id=? AND p.id=? AND p.merged_into IS NULL`)
         .bind(ctx.principal.workspaceId, obligation.lifecycle_id, obligation.work_id, obligation.beneficiary_id).first<any>()
     : await personForMember(ctx, obligation.beneficiary_id);
-  const event = await ctx.env.DB.prepare(
-    "SELECT * FROM work_custody WHERE workspace_id=? AND id=? AND asset_id=?",
-  )
-    .bind(ctx.principal.workspaceId, input.custodyEventId, obligation.target)
+  // Automatic duties start in an observed custody period. Prior returns for the same laptop and person do not prove this handoff.
+  const afterCustodySnapshot = custodyAfterSnapshotSql("?");
+  const cutoff = obligation.return_after_custody_id;
+  const event = await ctx.env.DB.prepare(`SELECT c.kind,c.person_id FROM work_custody c
+    WHERE c.workspace_id=? AND c.id=? AND c.asset_id=? AND ${afterCustodySnapshot}`)
+    .bind(ctx.principal.workspaceId, input.custodyEventId, obligation.target, cutoff, cutoff)
     .first<{ kind: string; person_id: string | null }>();
   if (
     !person || !event ||
@@ -313,6 +320,7 @@ export async function recordPhysicalHandoff(
     obligation.lifecycle_id ? null : obligation.beneficiary_id, null);
   const [result] = await ctx.env.DB.batch([ctx.env.DB.prepare(`UPDATE work_obligations
     SET state='verified',revision=revision+1,last_error=NULL WHERE workspace_id=? AND id=? AND revision=?
+    AND state NOT IN ('verified','cancelled')
     AND EXISTS(SELECT 1 FROM work_people p WHERE p.workspace_id=work_obligations.workspace_id
       AND p.id=? AND p.revision=? AND p.member_id IS ? AND p.binding_id IS ? AND p.merged_into IS NULL
       AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=p.workspace_id
@@ -326,10 +334,10 @@ export async function recordPhysicalHandoff(
           AND NOT EXISTS(SELECT 1 FROM work_erasure e WHERE e.workspace_id=p.workspace_id
             AND e.person_id IN (p.member_id,'member:'||p.member_id)))))
     AND EXISTS(SELECT 1 FROM work_custody c WHERE c.workspace_id=work_obligations.workspace_id
-      AND c.id=? AND c.asset_id=work_obligations.target AND c.person_id=? AND c.kind=?)
+      AND c.id=? AND c.asset_id=work_obligations.target AND c.person_id=? AND c.kind=? AND ${afterCustodySnapshot})
     AND ${admission.sql}`)
     .bind(ctx.principal.workspaceId, obligationId, input.revision, person.id, person.revision,
-      person.member_id, person.binding_id, input.custodyEventId, person.id, event.kind, ...admission.bindings)
+      person.member_id, person.binding_id, input.custodyEventId, person.id, event.kind, cutoff, cutoff, ...admission.bindings)
 ,obligationHistory(ctx,obligation,'work.obligation_changed',{state:obligation.state,revision:obligation.revision},{state:'verified',revision:obligation.revision+1},now())]);
   if (!result.meta.changes)
     throw new ApiError(409, "revision_conflict", "Obligation, person or reviewed binding changed");

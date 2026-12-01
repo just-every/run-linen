@@ -14,7 +14,7 @@ export async function acquireAsset(ctx: WorkContext, input: {
     || (input.procured !== undefined && typeof input.procured !== "boolean")
     || (input.assetTag !== undefined && (typeof input.assetTag !== "string" || input.assetTag.length > 200))
     || (input.deviceType !== undefined && input.deviceType !== "laptop" && input.deviceType !== "other"))
-    throw new ApiError(422, "asset_input", "Serial, observation or procurement source and a valid device type if supplied required");
+    throw new ApiError(422, "asset_input", "Serial and observation or procurement source required. If supplied, device type must be laptop or other");
   const assetId = id(), eventId = id(), at = now(), w = ctx.principal.workspaceId;
   try {
     await ctx.env.DB.batch([
@@ -49,6 +49,13 @@ export async function classifyAsset(ctx: WorkContext, assetId: string, input: { 
   ]);
   if (!updated.meta.changes) throw new ApiError(409, "revision_conflict", "Device record changed");
   return { id: assetId, revision: input.revision + 1, deviceType: input.deviceType };
+}
+
+/** The calling query aliases the candidate custody event as c. */
+export function custodyAfterSnapshotSql(snapshotId: string) {
+  return `(${snapshotId} IS NULL OR EXISTS(SELECT 1 FROM work_custody snapshot
+    WHERE snapshot.workspace_id=c.workspace_id AND snapshot.asset_id=c.asset_id AND snapshot.id=${snapshotId}
+    AND (c.created_at,c.rowid) > (snapshot.created_at,snapshot.rowid)))`;
 }
 
 type Command = "reserve" | "assign" | "loan" | "receive" | "return" | "repair" | "retire" | "dispose" | "missing";

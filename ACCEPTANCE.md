@@ -1590,8 +1590,8 @@ Core · target · **partial**
 4. The account is still disabled in Entra after the next sync cycle.
 5. A re-enable at the source (for example a restored AD object) reopens the leaver plan.
 
-**Evidence.** `src/features/execution/identity.ts`, `src/features/work/lifecycle.ts`, `tests/ui/connected-lifecycle.mjs`
-**Gap.** Entra only; no Okta, Google, SaaS or on-premises AD revocation, data transfer or device actions.
+**Evidence.** `src/features/execution/identity.ts`, `src/features/work/lifecycle.ts`, `tests/ui/connected-lifecycle.mjs`, `tests/work/lifecycle-regressions.mjs` (laptopReturnChecks), `tests/ui/custody-journey.mjs` (custodyJourney)
+**Gap.** Entra revocation and local laptop return tracking. A leaver plan takes a custody snapshot, carries outstanding returns across replay, and accepts matching return evidence. Okta, Google, SaaS and on-premises AD revocation, data transfer, device lock or wipe, and return kit shipment are unbuilt.
 
 #### LIFE-006 — Contractors and temporary staff
 

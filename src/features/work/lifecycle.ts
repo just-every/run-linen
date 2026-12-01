@@ -195,12 +195,16 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
   const computed = input.baseline === undefined ? null : await computeBaseline(ctx, input.kind, input.baseline),
     diff = computed?.diff ?? null, snapshot = computed?.snapshot ?? [];
   // Inventory is sampled only for a new admission. A source replay keeps the original duties.
-  const laptopCustodySql = `SELECT id FROM work_assets WHERE workspace_id=? AND person_id=?
-    AND device_type='laptop' AND state IN ('assigned','received','loaned','repair','missing') ORDER BY id`;
+  const laptopCustodySql = `SELECT a.id, (SELECT c.id FROM work_custody c
+    WHERE c.workspace_id=a.workspace_id AND c.asset_id=a.id ORDER BY c.created_at DESC,c.rowid DESC LIMIT 1) custody_id
+    FROM work_assets a WHERE a.workspace_id=? AND a.person_id=? AND a.device_type='laptop'
+    AND a.state IN ('assigned','received','loaned','repair','missing') ORDER BY a.id`;
   const laptops = input.kind === "leave"
-    ? (await ctx.env.DB.prepare(laptopCustodySql).bind(ctx.principal.workspaceId, input.personId).all<{ id: string }>()).results.map(asset => asset.id)
+    ? (await ctx.env.DB.prepare(laptopCustodySql).bind(ctx.principal.workspaceId, input.personId)
+        .all<{ id: string; custody_id: string | null }>()).results
     : [];
-  const planned = { ...supplied, deviceIds: [...new Set([...supplied.deviceIds, ...laptops])].sort() };
+  const custodyByDevice = new Map(laptops.map(asset => [asset.id, asset.custody_id]));
+  const planned = { ...supplied, deviceIds: [...new Set([...supplied.deviceIds, ...custodyByDevice.keys()])].sort() };
   const material = diff ? {
     ...planned, retained: [...new Set([...supplied.retained, ...diff.retained])].sort(),
     added: [...new Set([...supplied.added, ...diff.added])].sort(), removed: [...new Set([...supplied.removed, ...diff.removed])].sort(),
@@ -251,20 +255,21 @@ export async function createLifecycle(ctx: WorkContext, input: LifecycleInput) {
     statements: (workId) => [
       ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN NOT EXISTS(SELECT 1 FROM work_lifecycle WHERE workspace_id=? AND source=? AND person_id=? AND source_revision>?) THEN 1 ELSE 0 END)`).bind(lifecycleId, ctx.principal.workspaceId, input.source, input.personId, input.sourceRevision),
       ...(input.kind === "leave" ? [ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards
-        VALUES(?,CASE WHEN (SELECT json_group_array(id) FROM (${laptopCustodySql}))=? THEN 1 ELSE 0 END)`)
-        .bind(`${lifecycleId}:custody`, ctx.principal.workspaceId, input.personId, JSON.stringify(laptops))] : []),
+        VALUES(?,CASE WHEN (SELECT json_group_array(json_array(id,custody_id)) FROM (${laptopCustodySql}))=? THEN 1 ELSE 0 END)`)
+        .bind(`${lifecycleId}:custody`, ctx.principal.workspaceId, input.personId, JSON.stringify([...custodyByDevice]))] : []),
       // Plain INSERT makes a concurrent source replay roll back the entire intake.
       ctx.env.DB.prepare(
         "INSERT INTO work_lifecycle(id,workspace_id,work_id,person_id,kind,effective_at,timezone,source,source_revision,source_hash,sponsor_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
       ).bind(lifecycleId, ctx.principal.workspaceId, workId, input.personId, input.kind,
         effectiveAt, input.timezone, input.source, input.sourceRevision, fingerprint, sponsorId),
       ...obligations.flatMap((o, i) => {const taskId=i===0?identityId:id(),dueAt=input.urgent&&input.kind==='leave'?now():effectiveAt;return [ctx.env.DB.prepare(
-        "INSERT OR IGNORE INTO work_obligations(id,workspace_id,work_id,lifecycle_id,kind,target,beneficiary_id,due_at,depends_on,owner_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "INSERT OR IGNORE INTO work_obligations(id,workspace_id,work_id,lifecycle_id,kind,target,beneficiary_id,due_at,depends_on,owner_id,return_after_custody_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
       ).bind(taskId, ctx.principal.workspaceId, workId, lifecycleId,
         o.kind, o.target, input.personId, dueAt,
         // A leave revokes sessions once the disable is verified: both effects share one account
         // fence, so a same-instant pair would invalidate the disable's verification.
-        (input.kind === "join" && i > 0) || (input.kind === "leave" && o.kind === "sessions.revoke") ? identityId : null, input.ownerId),obligationHistory(ctx,{id:taskId,work_id:workId,beneficiary_id:input.personId,owner_id:input.ownerId},'work.task_created',null,{state:'pending',kind:o.kind,dueAt,owner:input.ownerId},now())];}),
+        (input.kind === "join" && i > 0) || (input.kind === "leave" && o.kind === "sessions.revoke") ? identityId : null, input.ownerId,
+        o.kind === "device.return" ? custodyByDevice.get(o.target) ?? null : null),obligationHistory(ctx,{id:taskId,work_id:workId,beneficiary_id:input.personId,owner_id:input.ownerId},'work.task_created',null,{state:'pending',kind:o.kind,dueAt,owner:input.ownerId},now())];}),
       // LIFE-006: both expiry duties fall due at the end instant. Sessions are revoked once the
       // disable is verified: the two effects share one account fence, so they never race.
       ...(expiry ? [["identity.disable", expiryDisableId, null], ["sessions.revoke", id(), expiryDisableId]].flatMap(([kind, dutyId, dependsOn]) => [ctx.env.DB.prepare(

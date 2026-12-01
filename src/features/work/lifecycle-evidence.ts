@@ -1,6 +1,7 @@
 import { ApiError, now } from "../../platform/http";
 import { getWork, permit, type WorkContext } from "./core";
 import { currentWorkPrincipal } from "./identity";
+import { custodyAfterSnapshotSql } from "./assets";
 import type { Step } from "../execution/types";
 
 type Row = Record<string, any>;
@@ -51,7 +52,8 @@ export async function lifecycleEvidencePack(ctx: WorkContext, lifecycleId: strin
     db.prepare(`SELECT c.id,c.asset_id,c.actor_id,c.kind,c.person_id,c.created_at FROM work_custody c
       WHERE c.workspace_id=? AND c.person_id=? AND EXISTS(SELECT 1 FROM work_obligations o
       WHERE o.workspace_id=c.workspace_id AND o.lifecycle_id=? AND o.target=c.asset_id AND
-      ((o.kind='device.return' AND c.kind='return') OR (o.kind='device.deliver' AND c.kind='receive')))
+      ((o.kind='device.return' AND c.kind='return' AND ${custodyAfterSnapshotSql("o.return_after_custody_id")})
+        OR (o.kind='device.deliver' AND c.kind='receive')))
       ORDER BY c.created_at,c.id`).bind(workspace,lifecycle.person_id,lifecycleId),
   ]);
   const [duties, operations, attempts, receipts, verifications, decisions, bindings, custody] = results.map(r => r.results as Row[]);

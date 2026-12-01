@@ -102,9 +102,9 @@ export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
     { name: "removed", label: "Access to remove", type: "list" },
     {
       name: "deviceIds",
-      label: "Additional devices needing delivery or return",
+      label: "Devices needing delivery or return",
       type: "list",
-      hint: "Leaving plans automatically include laptops in the person’s recorded custody. Add any other device identifiers one per line.",
+      hint: "Leaver plans automatically include laptops in recorded custody. Add any other device identifiers one per line.",
     },
     {
       name: "baseline",
@@ -302,7 +302,7 @@ export function LifecycleSpace({ selectedId }: { selectedId?: string }) {
             title="Record an authoritative HR change"
             path="/lifecycle"
             fields={fields}
-            defaults={{ retained: [], added: [], removed: [], deviceIds: [] }}
+            defaults={{ retained: [], added: [], removed: [] }}
             onSaved={(result) => {
               list.refresh();
               location.hash = `/lifecycle/${result.lifecycleId}`;

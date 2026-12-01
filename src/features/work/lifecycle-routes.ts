@@ -157,7 +157,7 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>) {
       lifecycle: item,
       baseline: record ? JSON.parse(record.context_json || "{}").baseline ?? null : null,
       templates: record ? JSON.parse(record.context_json || "{}").templates ?? null : null,
-      obligations: item ? await listObligations(ctx, item.work_id) : [],
+      obligations: item ? await listObligations(ctx, item.work_id, { includeReturnSerials: true }) : [],
     });
   });
   app.post("/obligations/:id/physical", async (c) =>

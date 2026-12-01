@@ -3,6 +3,7 @@ import { assetLifecycleJourney } from "./asset-custody-journey.mjs";
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { captureJourney } from './viewport-evidence.mjs'
+import { nativeCreate } from './native-regressions.mjs'
 
 export async function custodyJourney(page, api, personId, ownerId, out) {
   const base = new URL(page.url()).origin
@@ -36,17 +37,22 @@ export async function custodyJourney(page, api, personId, ownerId, out) {
   }
   await command('assign')
   await command('receive')
-  const lifecycle = await api('/lifecycle', { personId, kind: 'leave', effectiveAt: new Date().toISOString(),
-    timezone: 'UTC', source: 'browser-HR-fixture', sourceRevision: Date.now(), retained: [], added: [], removed: [], ownerId })
+  const lifecycleId = await nativeCreate(page, base, 'lifecycle', 'Record an authoritative HR change', {
+    'Person': personId, 'What is changing?': 'leave',
+    'Effective date and time': new Date(Date.now() + 86400000).toISOString().slice(0, 16),
+    'Employment timezone': 'UTC', 'Authoritative HR source': 'browser-HR-fixture',
+    'HR source revision': Date.now(), 'Accountable owner': ownerId,
+  })
   await page.goto(base + '/app#/lifecycle')
-  const plan = page.locator(`a[href="#/lifecycle/${lifecycle.lifecycleId}"]`)
+  const plan = page.locator(`a[href="#/lifecycle/${lifecycleId}"]`)
   await plan.getByText('1 device return outstanding', { exact: true }).click()
-  await page.getByText('BROWSER-CUSTODY-001', { exact: true }).waitFor()
-  assert.equal((await api('/lifecycle/' + lifecycle.lifecycleId)).obligations.find(o => o.kind === 'device.return').target, asset.id)
+  await page.getByText('Device serial', { exact: true }).locator('..')
+    .getByText('BROWSER-CUSTODY-001', { exact: true }).waitFor()
+  assert.equal((await api('/lifecycle/' + lifecycleId)).obligations.find(o => o.kind === 'device.return').target, asset.id)
   await page.goto(base + '/app#/assets')
   const result = await command('return')
   await captureJourney(page, { path: `${out}/custody-return.png`, fullPage: true })
-  await page.goto(base + '/app#/lifecycle/' + lifecycle.lifecycleId)
+  await page.goto(base + '/app#/lifecycle/' + lifecycleId)
   await page.getByText('Record the physical handoff', { exact: true }).click()
   const form = page.locator('details').filter({ has: page.getByText('Record the physical handoff', { exact: true }) })
   await form.getByLabel('Recorded receipt or return identity').fill(result.custodyEventId)
@@ -55,11 +61,11 @@ export async function custodyJourney(page, api, personId, ownerId, out) {
   await page.reload()
   await page.locator('.badge').getByText('verified', { exact: true }).waitFor()
   await page.getByText('0 device returns outstanding', { exact: true }).waitFor()
-  const after = await api('/lifecycle/' + lifecycle.lifecycleId)
+  const after = await api('/lifecycle/' + lifecycleId)
   assert.equal(after.obligations.find(o => o.kind === 'device.return').state, 'verified')
   assert.ok(after.obligations.some(o => o.kind !== 'device.return' && o.state !== 'verified'), 'Physical custody must not certify security duties')
   await captureJourney(page, { path: `${out}/custody-separate-security.png`, fullPage: true })
-  await lifecycleEvidenceJourney(page, lifecycle.lifecycleId, out)
+  await lifecycleEvidenceJourney(page, lifecycleId, out)
   await assetLifecycleJourney(page, personId, out)
   await assetContractJourney(page, out)
 

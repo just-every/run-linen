@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "348b315e665a2bfc0b462649a0c02341fa8c43372a30a30fe2e42efed723298a",
+      "sha256": "85c00db64a6450ed45c9053b59f506296be55903e8ebc579d610151a0a3d330b",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "89567a3f04ce6f0e188e0700a57600bd9fabaab9a40eed2db45c52ce7d970af9",
+      "sha256": "41c7b5dba6d63ce5c9e9e600d1c32737fe96a44d5328c48c47aa5d87a6d26a08",
       "executable": false
     },
     "DEMO.md": {
@@ -780,7 +780,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "d8bb3abac4c8d3264b6e6b11fabf078d0db9baef7aff0387e93099e67ed180ee",
+      "sha256": "adb2f1490f6b2f606a14fe97724d9aecdd55c6fd6cd8a6e4a067b36dfa1b7d39",
       "executable": false
     },
     "migrations/0001_platform.sql": {
@@ -1301,6 +1301,10 @@
     },
     "migrations/0921_asset_device_type.sql": {
       "sha256": "f92a20ed3624f7c5c9dcd8607afd63558fef6e59133a2384d20d149574e1d7e3",
+      "executable": false
+    },
+    "migrations/0922_laptop_return_custody.sql": {
+      "sha256": "1530d169f2c2761cb3e16cbb2f83dc728dd0ec27951876f5eeaedcd97840c38b",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2036,7 +2040,7 @@
       "executable": false
     },
     "src/features/adoption/archive-schema/scalars.ts": {
-      "sha256": "747788ef21313ce43054f9a58a1cabd9d12c288a037e169dbd5feacb204a87d9",
+      "sha256": "0b66c4ca264d71b208f3e460de9ed483cb1e244829afcfc43cd1e3e1d899eca9",
       "executable": false
     },
     "src/features/adoption/archive-schema/services.ts": {
@@ -2956,7 +2960,7 @@
       "executable": false
     },
     "src/features/work/API.md": {
-      "sha256": "b88ba461afa253175a54a76d2640c9978a2a349f7806e1246ca2ae533cc2d9b7",
+      "sha256": "9a7ac746d3d04f390892a66201d3b7b27520221427750e77a1ccddd2519964e5",
       "executable": false
     },
     "src/features/work/application-catalog.ts": {
@@ -3056,7 +3060,7 @@
       "executable": false
     },
     "src/features/work/assets.ts": {
-      "sha256": "b3e88a44c01254cc6fdb072f9ff7949993f58ec64306929efae09774ee3e2b79",
+      "sha256": "f34f9a536655c7c6f625ff954d412120a0b7fec6fa65710215cbeefe81a5dbff",
       "executable": false
     },
     "src/features/work/attachments.ts": {
@@ -3428,11 +3432,11 @@
       "executable": false
     },
     "src/features/work/lifecycle-evidence.ts": {
-      "sha256": "bc507a5ab3d0cb2e7631ea5117a8c407bb6d116ace5c403b66525a6a4804feb2",
+      "sha256": "02f5acf4b861060d0f50aaf81247878702e7478f8d8085d33b22c61e4d193010",
       "executable": false
     },
     "src/features/work/lifecycle-routes.ts": {
-      "sha256": "520458584685f66f69402253f6ac95fa04097a33fd7acf1406fe87d595972aaf",
+      "sha256": "40ab1e94f05e2d9e9c6c7fd5254171e133954793a33a869f7706ba3762370353",
       "executable": false
     },
     "src/features/work/lifecycle-task-privacy.ts": {
@@ -3452,7 +3456,7 @@
       "executable": false
     },
     "src/features/work/lifecycle.ts": {
-      "sha256": "bbd5f92ed2684e0563f903baad8af2de5fa7e911cf3dc85273b5bb9f61664194",
+      "sha256": "ec323268c14ee418e919e75f2d4bc3be4929c02ed922c1a94ed23b0570e86b49",
       "executable": false
     },
     "src/features/work/mail-attachment.ts": {
@@ -3584,7 +3588,7 @@
       "executable": false
     },
     "src/features/work/requests.ts": {
-      "sha256": "de2043037648ba239d906ba94e1d18d4bafe0dae3cbfe751cd053af11c8a6cc7",
+      "sha256": "b31dae40c532d20201baf54df038c3e3e1996334832e2e242fbb10beeae57699",
       "executable": false
     },
     "src/features/work/resources.ts": {
@@ -6156,7 +6160,7 @@
       "executable": false
     },
     "src/ui/lifecycle.tsx": {
-      "sha256": "c61718a2ed293a06ff31a3d26b790952ab9c30501871bd5d23b980cf7592921e",
+      "sha256": "0f387c511cc66037574aaae5a28148d36c17f43c03a779feca4bc050b48aafc7",
       "executable": false
     },
     "src/ui/local-time.tsx": {
@@ -7040,7 +7044,7 @@
       "executable": false
     },
     "tests/ui/custody-journey.mjs": {
-      "sha256": "1c0e5e5a2364fea02757d9e3184e027984bbd2cf3fa3c102ae1ae343ca2c3eb9",
+      "sha256": "6e87ed234056198e283ee76240afc82ca105a81205698094b5adb50fc1de76f1",
       "executable": false
     },
     "tests/ui/department-browser.mjs": {
@@ -7380,7 +7384,7 @@
       "executable": false
     },
     "tests/work/lifecycle-regressions.mjs": {
-      "sha256": "b0e1b5fcd14f5bf875a2901af679573f10b8941b886e3cb315a0b9d9581b83c6",
+      "sha256": "ca25076477eb834e72b5bbb39afce29efbc384864c1e71c14f516db836486cb2",
       "executable": false
     },
     "tests/work/lifecycle-template-cases.mjs": {

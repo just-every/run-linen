@@ -35,6 +35,9 @@ export async function laptopReturnChecks(api, db) {
   }
   const daily = await asset('RETURN-DAILY', 'laptop'), loan = await asset('RETURN-LOAN');
   const reserved = await asset('RETURN-RESERVED', 'laptop'), monitor = await asset('RETURN-MONITOR', 'other');
+  const unclassified = await asset('RETURN-UNCLASSIFIED'), shelf = await asset('RETURN-SHELF', 'laptop');
+  await daily.move('assign', leaver);
+  const oldReturn = await daily.move('return', leaver);
   await daily.move('assign', leaver);
   const delivery = await daily.move('receive', leaver);
   await loan.move('loan', leaver);
@@ -43,6 +46,8 @@ export async function laptopReturnChecks(api, db) {
   await reserved.move('reserve', leaver);
   await monitor.move('assign', leaver);
   const monitorReturn = await monitor.move('return', leaver);
+  await monitor.move('assign', leaver);
+  await unclassified.move('assign', leaver);
   const input = { personId: leaver, kind: 'leave', effectiveAt: '2030-01-01T09:00:00Z',
     timezone: 'UTC', source: 'return-check', sourceRevision: 1, retained: [], added: [], removed: [], ownerId: 'owner' };
   const plan = ok(await api('/lifecycle', input, hr), 201);
@@ -51,9 +56,15 @@ export async function laptopReturnChecks(api, db) {
   const before = await duties();
   assert.deepEqual(before.map(duty => duty.target).sort(), [daily.id, loan.id].sort(),
     'LIFE-005 discovers only the leaver’s laptops in this workspace’s current physical custody');
+  const explicit = ok(await api('/lifecycle', { ...input, source: 'return-check-explicit', deviceIds: [daily.id, monitor.id] }, hr), 201);
+  const explicitDuties = ok(await api(`/lifecycle/${explicit.lifecycleId}`, undefined, hr)).obligations;
+  assert.deepEqual(explicitDuties.filter(d => d.kind === 'device.return').map(d => d.target).sort(),
+    [daily.id, loan.id, monitor.id].sort(), 'An explicitly listed laptop merges with discovery and other explicit devices are retained');
+  const move = ok(await api('/lifecycle', { ...input, source: 'return-check-move', kind: 'move' }, hr), 201);
+  assert.deepEqual(ok(await api(`/lifecycle/${move.lifecycleId}`, undefined, hr)).obligations, [], 'Discovery applies to leaver plans only');
   const dailyDuty = before.find(duty => duty.target === daily.id);
   const attest = custodyEventId => api(`/obligations/${dailyDuty.id}/physical`, { revision: dailyDuty.revision, custodyEventId });
-  for (const mismatched of [delivery, monitorReturn]) {
+  for (const mismatched of [delivery, monitorReturn, oldReturn]) {
     assert.equal((await attest(mismatched)).status, 422);
     assert.deepEqual(await duties(), before);
   }
@@ -68,9 +79,13 @@ export async function laptopReturnChecks(api, db) {
   assert.deepEqual(after.map(duty => [duty.id, duty.state]),
     before.map(duty => [duty.id, duty.id === dailyDuty.id ? 'verified' : 'pending']));
   assert.equal(ok(await api('/lifecycle', input, hr), 201).lifecycleId, plan.lifecycleId);
+  await shelf.move('assign', leaver);
   assert.equal(ok(await api('/lifecycle', { ...input, deviceIds: [] }, hr), 201).lifecycleId, plan.lifecycleId);
   assert.deepEqual(await duties(), after, 'A replay keeps the admitted duties and their states after custody changes');
   assert.equal(ok(await api('/lifecycle', undefined, hr)).items.find(item => item.id === plan.lifecycleId).outstanding_returns, 1);
+  const pack = ok(await api(`${path}/evidence`, undefined, hr));
+  assert.deepEqual(pack.physicalCustody.records.map(record => record.id).sort(), [dailyReturn, loanReturn].sort(),
+    'Lifecycle evidence shows matching returns from the admitted custody periods');
   console.log('PASS LIFE-005 scoped laptop discovery, source replay, and matching physical returns');
 }
 
