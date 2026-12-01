@@ -60,6 +60,7 @@ if (shardValue !== undefined) {
 // refresh them from the per-group progress/results on the next exact-head run.
 const measuredSeconds = {
   "Native sign-in and scoped API": 37,
+  "SCIM users and session revocation": 12,
   "Configuration and sandbox": 69,
   "Fulfilment and measured effort": 15,
   "Pending people": 35,

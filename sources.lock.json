@@ -1300,7 +1300,7 @@
       "executable": false
     },
     "migrations/0921_scim_users.sql": {
-      "sha256": "5e78248230db4ce3bdd42e3b091c6d9610e287dbef0a3810041f3e7d724b6d30",
+      "sha256": "5e4745425636927ac2d013bedefa5e2e91a18ec3227f7226bd50904e532a4455",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1800,7 +1800,7 @@
       "executable": false
     },
     "scripts/verify.mjs": {
-      "sha256": "4422badd1ff937c38b566c799cb2d6453138226702933182184efc01ecd31426",
+      "sha256": "161401fef5444c5c58a8ccc9bc750de1d5f3180ef1737c69332d24d0f85a9052",
       "executable": false
     },
     "seed.json": {

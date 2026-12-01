@@ -1,3 +1,6 @@
+CREATE INDEX memberships_by_user ON memberships(user_id,workspace_id);
+CREATE INDEX sessions_by_workspace_user ON sessions(workspace_id,user_id);
+
 CREATE TABLE platform_scim_credentials (
  workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id),
  issuer_id TEXT NOT NULL,
