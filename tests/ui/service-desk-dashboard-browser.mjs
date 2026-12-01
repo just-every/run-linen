@@ -83,6 +83,7 @@ try {
   assert.equal((await api(`/work/${met}/sla`)).policy.id, urgentPolicy.id);
   await command(breached, 'close');
   await command(carryover, 'close');
+  await command(pending, 'cancel');
   // Give real ticket records and transitions fixed instants around the Los Angeles DST change.
   const tuples = [
     [met, '2026-03-08T08:00:00.000Z', '2026-03-08T08:06:00.000Z', null],
@@ -125,6 +126,9 @@ try {
   for (const [id, closed] of [[breached, tuples[1][3]], [carryover, tuples[2][3]]]) {
     sql.push(`UPDATE audit_events SET created_at=${sqlValue(closed)} WHERE target=${sqlValue(id)} AND action='work.transitioned';`);
   }
+  sql.push(`UPDATE audit_events SET created_at='2026-03-09T10:00:00.000Z',
+    detail_json='{"before":{"state":"open"},"after":{"state":"cancelled"}}'
+    WHERE target=${sqlValue(pending)} AND action='work.transitioned';`);
   sql.push(`INSERT INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,created_at,updated_at,dedup_key)
     SELECT 'outside-dashboard','other-company',requester_id,beneficiary_id,kind,'Other company ticket',created_at,updated_at,'outside'
     FROM work_records WHERE id=${sqlValue(met)};`);

@@ -45,8 +45,8 @@ interface DashboardRow {
 
 async function dashboardRows(ctx: WorkContext, start: string, asOf: string) {
   const scope = departmentReportScope(ctx);
-  // The first transition at or after the cutoff preserves the preceding state, including a close later reopened.
-  // Older/imported rows also carry a close timestamp even when they have no native transition history.
+  // The first state or policy change at or after the cutoff records what was in effect before it.
+  // Older transition events used before/after objects without field-level changes.
   const result = await ctx.env.DB.prepare(`
     WITH scoped AS (
       SELECT w.* FROM work_records w
@@ -61,17 +61,20 @@ async function dashboardRows(ctx: WorkContext, start: string, asOf: string) {
       FROM audit_events a JOIN scoped w ON w.workspace_id=a.workspace_id AND w.id=a.target
       WHERE a.workspace_id=? AND a.created_at>=? AND (
         (a.action='work.sla_bound' AND julianday(w.created_at)>=julianday(?)) OR
-        (a.action IN ('work.transitioned','work.merged') AND
-          EXISTS(SELECT 1 FROM json_each(a.detail_json,'$.changes') change WHERE json_extract(change.value,'$.field')='state'))
+        (a.action IN ('work.transitioned','work.merged') AND (
+          json_extract(a.detail_json,'$.before.state') IS NOT NULL OR
+          EXISTS(SELECT 1 FROM json_each(a.detail_json,'$.changes') change WHERE json_extract(change.value,'$.field')='state')
+        ))
       )
     ), snapshot AS (
       SELECT w.*,
         COALESCE(
           (SELECT json_extract(value,'$.before') FROM json_each(t.detail_json,'$.changes') WHERE json_extract(value,'$.field')='state'),
+          json_extract(t.detail_json,'$.before.state'),
           CASE WHEN w.state='closed' AND julianday(w.closed_at)>=julianday(?) THEN 'open' ELSE w.state END
         ) state_at,
         COALESCE(
-          (SELECT json_extract(value,'$.before') FROM json_each(t.detail_json,'$.changes') WHERE json_extract(value,'$.field')='closedAt'),
+          (SELECT json_extract(value,'$.before') FROM json_each(t.detail_json,'$.changes') WHERE json_extract(value,'$.field') IN ('closedAt','closed at')),
           w.closed_at
         ) closed_at_snapshot,
         julianday(w.created_at)>=julianday(?) opened
@@ -115,8 +118,10 @@ function ticket(row: DashboardRow, asOf: string) {
     const pauses: SlaPause[] = JSON.parse(row.pauses);
     const closed = Date.parse(row.closedAt ?? '');
     const metAt = row.state === 'closed' && closed >= created && closed < cutoff ? new Date(closed).toISOString() : null;
-    sla = targetState('resolution', new Date(created).toISOString(), clock.resolutionMinutes, metAt, clock.calendar,
-      pauses.filter(pause => pause.waiting_on && clock.pauseOn.includes(pause.waiting_on)), asOf).state;
+    if (row.state !== 'closed' || metAt) {
+      sla = targetState('resolution', new Date(created).toISOString(), clock.resolutionMinutes, metAt, clock.calendar,
+        pauses.filter(pause => pause.waiting_on && clock.pauseOn.includes(pause.waiting_on)), asOf).state;
+    }
   }
   return {
     id: row.id, title: row.title, createdAt: row.createdAt, groupId: row.groupId, assigneeId: row.assigneeId,

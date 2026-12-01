@@ -3632,7 +3632,7 @@
       "executable": false
     },
     "src/features/work/service-desk-dashboard.ts": {
-      "sha256": "fc9c90b8c01299d1ed39265124c3324b5ded9d76455fd9bd5d2c6bed5cc51352",
+      "sha256": "695ec7763bd23b1946cdb016e3d75b0c4dc1743a53fcfab1a5acbb3693ba93fd",
       "executable": false
     },
     "src/features/work/sharing.ts": {
@@ -7164,7 +7164,7 @@
       "executable": false
     },
     "tests/ui/service-desk-dashboard-browser.mjs": {
-      "sha256": "0053725c61e288779655d40f824ecf2bd1944757db2647a37f77f2821a58f702",
+      "sha256": "24568c6bb73c5b77b47d7717f55cd88b63c701b592b27a332f1d8394b910e1ec",
       "executable": false
     },
     "tests/ui/service-notice-journey.mjs": {
