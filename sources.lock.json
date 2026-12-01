@@ -593,7 +593,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "cce538cf321edd2ab6deee595a68edce92a44b5d5729b3d2040cfcc1c9711706",
+      "sha256": "f041e140d188a261c6df67cf9b3791d941929a3d80d333879430063aa0a3e686",
       "executable": false
     },
     ".gitignore": {
@@ -6997,7 +6997,7 @@
       "executable": false
     },
     "tests/ui/connected-browser.mjs": {
-      "sha256": "699c37076e4ea979fc1041a02a72fbcf4f445a212e7c92386c865b435a0075cd",
+      "sha256": "656242168629ea37f1c6b1d422366a23c10143bb94b1d1d64b8ac3feee5a24cb",
       "executable": false
     },
     "tests/ui/connected-cancellation.mjs": {
