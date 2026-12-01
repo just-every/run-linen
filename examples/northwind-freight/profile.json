@@ -1,0 +1,23 @@
+{
+  "branding": {
+    "portalName": "Northwind Freight Driver & Dispatch Help",
+    "primaryColor": "#f6bd4b",
+    "accentColor": "#173e5d"
+  },
+  "field": {
+    "name": "Affected system",
+    "type": "dropdown",
+    "intake": true,
+    "kinds": ["service_request", "incident", "question"],
+    "options": ["ELD tablet", "Dispatch board", "Proof-of-delivery app", "Fuel card terminal"]
+  },
+  "sla": {
+    "name": "P1 dispatch continuity",
+    "position": 1,
+    "priority": "P1",
+    "firstResponseMinutes": 30,
+    "nextResponseMinutes": 60,
+    "resolutionMinutes": 240,
+    "pauseOn": ["requester"]
+  }
+}

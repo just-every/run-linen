@@ -1,6 +1,6 @@
 import { ApiError, id, now, requiredString } from '../../platform/http';
 import { permit, type WorkContext } from './core';
-import { buildReport, reportDefinition, reportReader } from './report-data';
+import { buildReport, reportReader, reportSchema, type ReportDefinition } from './report-data';
 
 export interface SavedReport {id:string;workspace_id:string;owner_id:string;name:string;definition_json:string;shared_json:string;revision:number;created_at:string}
 export const reportDto=(r:SavedReport)=>({id:r.id,name:r.name,ownerId:r.owner_id,definition:JSON.parse(r.definition_json),sharedWith:JSON.parse(r.shared_json),revision:r.revision,createdAt:r.created_at});
@@ -20,19 +20,26 @@ export async function savedReport(ctx:WorkContext,key:string) {
   return row;
 }
 export async function listReports(ctx:WorkContext) {
-  await reportReader(ctx);
+  const { columnLabels } = await reportSchema(ctx);
   const rows=(await ctx.env.DB.prepare('SELECT * FROM work_reports WHERE workspace_id=? ORDER BY created_at DESC').bind(ctx.principal.workspaceId).all<SavedReport>()).results;
-  return rows.filter(r=>r.owner_id===ctx.principal.userId||JSON.parse(r.shared_json).includes(ctx.principal.userId)).map(reportDto);
+  return rows.filter(r=>r.owner_id===ctx.principal.userId||JSON.parse(r.shared_json).includes(ctx.principal.userId)).map(r => {
+    const report = reportDto(r), definition: ReportDefinition = report.definition;
+    if (!definition.filters) return report;
+    // Keep the stored definition for recovery, without exposing withdrawn option values in the list.
+    const filters = Object.fromEntries(Object.entries(definition.filters).filter(([key]) =>
+      !key.startsWith('custom:') || Object.hasOwn(columnLabels, key)));
+    return { ...report, definition: { ...definition, filters } };
+  });
 }
 export async function saveReport(ctx:WorkContext,input:Record<string,unknown>) {
   await reportOwner(ctx);
-  const name=requiredString(input.name,'name',120),definition=reportDefinition(input.definition),shared=input.sharedWith??[];
+  const name=requiredString(input.name,'name',120),shared=input.sharedWith??[];
   if(!Array.isArray(shared)||shared.length>100||shared.some(u=>typeof u!=='string')||new Set(shared).size!==shared.length)throw new ApiError(422,'report_sharing','Choose distinct current report readers');
   for(const userId of shared) {
     const member=await ctx.env.DB.prepare('SELECT roles_json FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(ctx.principal.workspaceId,userId).first<{roles_json:string}>();
     if(!member || !JSON.parse(member.roles_json).some((r:string)=>['owner','operator','auditor'].includes(r)))throw new ApiError(422,'report_sharing','Every recipient needs current report readership');
   }
-  await buildReport(ctx,definition);
+  const { definition } = await buildReport(ctx,input.definition);
   const key=id();
   await reportWrite(ctx,[ctx.env.DB.prepare('INSERT INTO work_reports VALUES(?,?,?,?,?,?,1,?)').bind(key,ctx.principal.workspaceId,ctx.principal.userId,name,JSON.stringify(definition),JSON.stringify(shared),now()),reportAudit(ctx,'report.saved',key,{source:definition.source,sharedWith:shared})]);
   return reportDto(await savedReport(ctx,key));

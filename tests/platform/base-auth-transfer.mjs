@@ -52,6 +52,8 @@ try{
   oldEnv.DB.prepare("INSERT INTO memberships VALUES('pre-mcp','pre-owner','[\"owner\"]',1)"),
   oldEnv.DB.prepare("INSERT INTO workspace_settings(workspace_id) VALUES('pre-mcp')"),
   oldEnv.DB.prepare("INSERT INTO work_records(id,workspace_id,requester_id,beneficiary_id,kind,title,created_at,updated_at,dedup_key) VALUES('pre-work','pre-mcp','pre-owner','pre-owner','request','Pre-MCP retained ticket','2026','2026','pre-mcp')"),
+  oldEnv.DB.prepare("INSERT INTO work_custom_fields VALUES('pre-field','pre-mcp','Office','dropdown','[\"Columbus\"]','[\"service_request\"]','[]','pre-owner','2026')"),
+  oldEnv.DB.prepare("INSERT INTO work_field_values VALUES('pre-mcp','pre-work','pre-field','Columbus','pre-owner','2026')"),
  ]);await close();
  // Upgrade the retained native installation with its declared public command.
  await writeFile(join(root,'.dev.vars'),'OWNER_EMAIL=pre-owner@example.test\nENCRYPTION_KEY='+Buffer.alloc(32,7).toString('base64')+'\n');
@@ -59,6 +61,8 @@ try{
  const upgraded=await open();
  assert.equal((await upgraded.DB.prepare("SELECT title FROM work_records WHERE id='pre-work'").first()).title,'Pre-MCP retained ticket','Upgrade preserves the prior business record');
  assert.equal((await upgraded.DB.prepare('SELECT count(*) n FROM mcp_credentials').first()).n,0,'Upgrade introduces no credential authority');
+ assert.equal(await upgraded.DB.prepare("SELECT intake_enabled FROM work_custom_fields WHERE id='pre-field'").first('intake_enabled'),0,'Existing dropdowns stay opt-out');
+ assert.equal(await upgraded.DB.prepare("SELECT value FROM work_field_values WHERE work_id='pre-work' AND field_id='pre-field'").first('value'),'Columbus');
  // Prepare the next cohort while retaining the upgraded schema and migration history.
  const fixtureTables=(await upgraded.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT IN ('d1_migrations','history_archive_origin','platform_auth_policy')").all()).results;
  await upgraded.DB.batch([

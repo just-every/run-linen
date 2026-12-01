@@ -9,7 +9,8 @@ import { hashToken } from "../../platform/crypto";
 import { cancelWorkExecution } from "./execution";
 import { pauseCommitmentStatement } from "./calendar";
 import { slaPauseStatements, validWaitingOn } from "./sla-policies";
-import { closeResolution, pauseStatus } from "./desk-fields";
+import { closeResolution, pauseStatus, ticketType } from "./desk-fields";
+import { intakeSelections, intakeValuesByWork, intakeValueStatements, validateIntakeValues } from './desk-intake';
 import { participantView } from "./relationships";
 import { sharedListClause, sharedReplyAllowed, sharedView } from "./sharing";
 import { currentPrincipal, currentWorkPrincipal } from "./identity";
@@ -127,7 +128,7 @@ export async function listWork(ctx: WorkContext, filter: WorkFilter = {}) {
         ${narrowed} ORDER BY ${workOrder[filter.sort ?? "updated"]} LIMIT 200`,
     )
       .bind(JSON.stringify(p.roles),p.userId,p.workspaceId,p.userId,p.userId,...narrowBinds)
-      .all()
+      .all<WorkRecord>()
   ).results;
   // Each row carries the same progress projection its conversation shows, so the queue and the open
   // request read one state. Only rows with a responsibility or an unfinished assessment need reading.
@@ -143,10 +144,13 @@ export async function listWork(ctx: WorkContext, filter: WorkFilter = {}) {
     UNION ALL SELECT h.work_id,c.name,c.kind FROM work_pending_services h JOIN work_catalog c ON c.workspace_id=h.workspace_id AND c.id=h.catalog_id WHERE h.workspace_id=? AND h.work_id IN (SELECT value FROM json_each(?)) AND h.state='held' ORDER BY c.name`)
     .bind(p.workspaceId, ids,p.workspaceId,ids).all<{ work_id: string; name: string; kind: string }>()).results;
   const seesAttention = operator(p) || p.roles.includes('hr');
+  const intake = await intakeValuesByWork(ctx, rows.filter(row => workReadable(p, row)).map(row => row.id));
   return Promise.all(rows.map(async (row: any) => {
     const staff = !workDepartmentScoped(row) || workPrivateReadable(p,row);
     const progress = flagged.has(row.id) ? await progressFor(ctx, row) : [];
-    const item = { ...row, progress, services: services.filter(s => s.work_id === row.id).map(({ name, kind }) => ({ name, kind })) };
+    const intakeValues = intake.get(row.id);
+    const item = { ...row, progress, services: services.filter(s => s.work_id === row.id).map(({ name, kind }) => ({ name, kind })),
+      ...(intakeValues ? { intakeValues } : {}) };
     // Ordinary conversation listings do not expose the operator attention packet, the group or the priority.
     if (!seesAttention || !staff) { const { group_id, group_name, priority, ...own } = item; return own; }
     return { ...item, attention: progress.filter(entry =>
@@ -171,6 +175,7 @@ export async function createWork(
     sensitivity?: string;
     context?: unknown;
     portalIntake?: true;
+    fieldValues?: unknown;
   },
   internal?: { admittedLifecycleBeneficiary?: string; statements: (workId: string) => D1PreparedStatement[] },
 ) {
@@ -212,6 +217,8 @@ export async function createWork(
     );
   if (!["request", "service_request", "incident", "question"].includes(input.kind || "request"))
     throw new ApiError(422, "invalid_kind", "Service request, incident or question required");
+  const intakeKind = ticketType(input.kind || 'request');
+  const fieldValues = intakeSelections(input.fieldValues);
   // Canonicalize nested context so JSON object ordering is not material; array order is.
   const canonical = (value: any): any => Array.isArray(value)
     ? value.map(canonical)
@@ -223,10 +230,13 @@ export async function createWork(
     beneficiaryId, ...(departmentId?{departmentId}:{}), ...(pending?{pendingPersonId:input.pendingPersonId,catalogIds:input.catalogIds}:{}), kind: input.kind || "request",
     title: input.title, body: input.body, sensitivity: input.sensitivity || "normal",
     context:pending?input.context||{}:context,
+    ...(Object.keys(fieldValues).length ? { fieldValues } : {}),
   })));
+  await validateIntakeValues(ctx, intakeKind, fieldValues, input.deduplicationKey, requestHash);
   const workId = id(),
     t = now();
   const guard = id();
+  const customHistory = Object.fromEntries(Object.entries(fieldValues).map(([key, value]) => ['custom:' + key, value]));
   try { await ctx.env.DB.batch([
     ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1) AND (? IS NULL OR EXISTS(SELECT 1 FROM work_departments WHERE workspace_id=? AND id=? AND active=1)) THEN 1 ELSE 0 END)`).bind(guard+':department',p.workspaceId,p.userId,departmentId,p.workspaceId,departmentId),
     ctx.env.DB.prepare('DELETE FROM work_fulfilment_link_guards WHERE id=?').bind(guard+':department'),
@@ -249,7 +259,7 @@ export async function createWork(
       departmentId,
       Number(input.portalIntake === true),
     ),
-    ticketHistory(ctx,{id:workId,requester_id:p.userId,beneficiary_id:beneficiaryId,sensitivity:input.sensitivity??'normal'},'work.created',null,{state:'open',type:input.kind??'request',title:input.title,assignee:null,department:departmentId},t),
+    ticketHistory(ctx,{id:workId,requester_id:p.userId,beneficiary_id:beneficiaryId,sensitivity:input.sensitivity??'normal'},'work.created',null,{state:'open',type:input.kind??'request',title:input.title,assignee:null,department:departmentId,...customHistory},t),
     // The conflict check is in the same transaction as every intake side effect.
     ctx.env.DB.prepare(`INSERT INTO work_fulfilment_link_guards VALUES(?,CASE WHEN
       EXISTS(SELECT 1 FROM work_records WHERE workspace_id=? AND requester_id=? AND dedup_key=? AND request_hash=?)
@@ -271,10 +281,11 @@ export async function createWork(
     ).bind(id(), p.userId, t, p.workspaceId, p.userId, input.deduplicationKey),
     ...(internal?.statements(workId) ?? []),
     ...(pending?.statements(workId) ?? []),
+    ...intakeValueStatements(ctx, workId, intakeKind, fieldValues, t),
     ctx.env.DB.prepare("DELETE FROM work_fulfilment_link_guards WHERE id=?").bind(guard),
   ]); } catch (error) {
     if (String(error).includes("CHECK constraint failed"))
-      throw new ApiError(409, "idempotency_conflict", "Deduplication key already belongs to different material work; legacy requests without an original fingerprint cannot be replayed");
+      throw new ApiError(409, "idempotency_conflict", "Request details or available intake options changed; refresh before retrying with the same request details");
     throw error;
   }
   const row = await ctx.env.DB.prepare(

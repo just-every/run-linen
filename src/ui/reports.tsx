@@ -23,7 +23,7 @@ export function CustomReports() {
     {detail.loading ? <Loading label="Reading this report…"/> : <ErrorNotice error={detail.error} retry={detail.refresh}/>}
     {detail.data && <article aria-label="Saved report result">
       <h3>{detail.data.name}</h3>
-      <ReportDefinitionSummary definition={detail.data.definition}/>
+      <ReportDefinitionSummary definition={detail.data.definition} columnLabels={detail.data.columnLabels}/>
       <ReportResults result={detail.data} caption="Saved report view"/>
       <div className="actions">
         <a className="action secondary" href={`/api/v1/reports/custom/${encodeURIComponent(detail.data.id)}/export?format=csv`} download>Export CSV</a>

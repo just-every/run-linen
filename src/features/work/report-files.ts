@@ -2,18 +2,18 @@ import type { ReportCell, ReportRow } from './report-data';
 const enc=new TextEncoder();
 // Spreadsheet-safe CSV: untrusted text can never become an executable formula.
 const csvCell=(value:ReportCell)=>{let s=value===null?'':String(value);if(typeof value==='string'&&/^[\s]*[=+@\-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
-export function reportCsv(columns:string[],rows:ReportRow[]) {return [columns.map(csvCell).join(','),...rows.map(row=>columns.map(k=>csvCell(row[k]??null)).join(','))].join('\r\n')+'\r\n';}
+export function reportCsv(columns:string[],rows:ReportRow[],labels:Record<string,string> = {}) {return [columns.map(k=>csvCell(labels[k]??k)).join(','),...rows.map(row=>columns.map(k=>csvCell(row[k]??null)).join(','))].join('\r\n')+'\r\n';}
 const xml=(s:string)=>s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function crc(bytes:Uint8Array) {let n=0xffffffff;for(const b of bytes){n^=b;for(let k=0;k<8;k++)n=(n>>>1)^((n&1)?0xedb88320:0);}return (n^0xffffffff)>>>0;}
 /** Standards-based stored ZIP; inline strings avoid formulas and shared-string index limits. */
-export function reportXlsx(columns:string[],rows:ReportRow[]) {
+export function reportXlsx(columns:string[],rows:ReportRow[],labels:Record<string,string> = {}) {
   const cell=(v:ReportCell)=>typeof v==='number'?`<c><v>${v}</v></c>`:`<c t="inlineStr"><is><t xml:space="preserve">${xml(v===null?'':String(v))}</t></is></c>`;
   const files:Record<string,string>={
     '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
     '_rels/.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
     'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Report" sheetId="1" r:id="rId1"/></sheets></workbook>',
     'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
-    'xl/worksheets/sheet1.xml':`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${[columns,...rows.map(r=>columns.map(k=>r[k]??null))].map(values=>'<row>'+values.map(cell).join('')+'</row>').join('')}</sheetData></worksheet>`,
+    'xl/worksheets/sheet1.xml':`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${[columns.map(k=>labels[k]??k),...rows.map(r=>columns.map(k=>r[k]??null))].map(values=>'<row>'+values.map(cell).join('')+'</row>').join('')}</sheetData></worksheet>`,
   };
   const chunks:Uint8Array[]=[],directory:Uint8Array[]=[];let offset=0;
   for(const [name,value] of Object.entries(files)) {

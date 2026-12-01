@@ -45,6 +45,7 @@ const checks = [
   ['portal satisfaction survey browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/satisfaction-browser.mjs']],
   ['service desk dashboard browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/service-desk-dashboard-browser.mjs']],
   ['sandbox ticket and portal rehearsal browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/sandbox-ticket-browser.mjs']],
+  ['Northwind adaptation browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/northwind-browser.mjs']],
   ['notification rules browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/notification-browser.mjs']],
   ['ticket workflow browser', process.execPath, ['tests/ui/run.mjs', 'tests/ui/ticket-workflow-browser.mjs']],
 ]
@@ -102,6 +103,7 @@ const measuredSeconds = {
   "report builder and exports browser": 41,
   "portal satisfaction survey browser": 20,
   "service desk dashboard browser": 80,
+  "Northwind adaptation browser": 25,
   "Configuration browser": 200,
   "Service operations browser": 160
 }

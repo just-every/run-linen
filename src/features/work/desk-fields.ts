@@ -17,10 +17,11 @@ const defaultCodes = ["Solved (workaround)", "Solved (permanent fix)", "Not repr
 /** Automatic closures record these, so they stay on every workspace's list. */
 export const systemCodes = ["Duplicate", "No response"] as const;
 const builtInStates = ["open", "paused", "closed", "cancelled"];
-interface FieldRow { id: string; name: string; field_type: CustomFieldType; options_json: string; kinds_json: string; required_on_json: string }
+interface FieldRow { id: string; name: string; field_type: CustomFieldType; options_json: string; kinds_json: string; required_on_json: string; intake_enabled: number }
 const field = (row: FieldRow) => ({
   id: row.id, name: row.name, type: row.field_type, options: JSON.parse(row.options_json) as string[],
   kinds: JSON.parse(row.kinds_json) as string[], requiredOn: JSON.parse(row.required_on_json) as string[],
+  ...(row.intake_enabled ? { intake: true } : {}),
 });
 const audit = (ctx: WorkContext, action: string, target: string, detail: unknown, at: string) =>
   ctx.env.DB.prepare("INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)").bind(id(), ctx.principal.workspaceId, ctx.principal.userId, action, target, JSON.stringify(detail), at);
@@ -60,6 +61,9 @@ export async function saveCustomField(ctx: WorkContext, input: Record<string, un
   permit(ctx, ["owner"]);
   const name = requiredString(input.name, "name", 80);
   if(!customFieldTypes.includes(input.type as CustomFieldType))throw new ApiError(422,"field_type","Choose a supported custom field type");
+  if (input.intake !== undefined && (typeof input.intake !== 'boolean' || input.intake && input.type !== 'dropdown'))
+    throw new ApiError(422, 'field_intake', 'Only dropdowns can be enabled for request intake');
+  const intake = input.intake === true;
   const options = (input.type === "dropdown"||input.type === "multiselect") ? distinctTexts(input.options, "field_options", 100, 120) : [];
   if (["dropdown","multiselect"].includes(input.type as string) && !options.length) throw new ApiError(422, "field_options", "A dropdown needs at least one option");
   const kinds = distinctTexts(input.kinds, "field_kinds", 3, 40);
@@ -71,9 +75,9 @@ export async function saveCustomField(ctx: WorkContext, input: Record<string, un
   if (!requiredOn.every((s) => known.has(s))) throw new ApiError(422, "field_required_on", "Require the field on closed or on a named status");
   const at = now(), fieldId = id();
   const [saved] = await ctx.env.DB.batch([
-    ctx.env.DB.prepare("INSERT OR IGNORE INTO work_custom_fields(id,workspace_id,name,field_type,options_json,kinds_json,required_on_json,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)")
-      .bind(fieldId, ctx.principal.workspaceId, name, input.type, JSON.stringify(options), JSON.stringify(kinds), JSON.stringify(requiredOn), ctx.principal.userId, at),
-    audit(ctx, "work.field_defined", fieldId, { name, type: input.type, options, kinds, requiredOn }, at),
+    ctx.env.DB.prepare("INSERT OR IGNORE INTO work_custom_fields(id,workspace_id,name,field_type,options_json,kinds_json,required_on_json,created_by,created_at,intake_enabled) VALUES(?,?,?,?,?,?,?,?,?,?)")
+      .bind(fieldId, ctx.principal.workspaceId, name, input.type, JSON.stringify(options), JSON.stringify(kinds), JSON.stringify(requiredOn), ctx.principal.userId, at, Number(intake)),
+    audit(ctx, "work.field_defined", fieldId, { name, type: input.type, options, kinds, requiredOn, ...(intake ? { intake } : {}) }, at),
   ]);
   if (!saved.meta.changes) throw new ApiError(409, "field_exists", "A field with this name exists");
   return (await fields(ctx)).find((f) => f.id === fieldId);

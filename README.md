@@ -15,6 +15,8 @@ Two lines, the same as the [Run page](https://run-linen.com/run). Install `rer`,
 curl -fsSL https://runeditrun.com/install.sh | sh
 ```
 
+If your shell cannot find `rer`, use the executable path printed by the installer.
+
 Then start Linen:
 
 ```sh
@@ -28,6 +30,9 @@ To start it again later, run `cd run-linen && rer dev`. To prepare it yourself, 
 rer setup
 rer dev
 ```
+
+For an existing Git checkout, run `rer install` from that checkout before setup
+so you can work from its selected revision.
 
 Open the local address printed by RER (`RER_READY` or `RER_OPEN`); RER selects
 and records an available port. The installed Lobby is at `/`, first-run owner
@@ -57,6 +62,13 @@ from Freshservice or Jira Service Management Cloud, and backup and restore.
 (`src/site/`, declared in `deploy-site.json`). The installed instance keeps the Lobby at `/`.
 
 ## Operate and extend
+
+Use the [adaptation guide](docs/adapting-linen.md) to brand a workspace, carry a
+custom intake field into search and reports, and configure service levels before
+changing source. The [Northwind Freight example](examples/northwind-freight/README.md)
+applies all three to a local installation. The
+[backup and restore guide](docs/backup-and-restore.md) covers preserving and
+rehearsing an upgrade of an adapted installation.
 
 ### Deploy a fresh installation
 

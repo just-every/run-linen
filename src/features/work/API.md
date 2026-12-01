@@ -6,7 +6,7 @@ Platform cookies/CSRF apply. Service functions take `{env,principal}` and rechec
 ## Conversations and requests
 
 - GET `/work` → `{items:WorkRecord[]}` (current participant/operator; HR separate).
-- POST `/work` or `/requests` `{title,body,deduplicationKey,kind?:request|incident,beneficiaryId?,sensitivity?:normal|restricted|hr,context?}` → WorkRecord.
+- POST `/work` or `/requests` `{title,body,deduplicationKey,kind?:request|service_request|incident|question,beneficiaryId?,sensitivity?:normal|restricted|hr,context?,fieldValues?}` → WorkRecord. Optional `fieldValues` maps enabled nonpersonal dropdown IDs to configured choices for the ticket type, stored in the ticket creation transaction. `GET /desk-intake` lists these definitions. See the [adaptation guide](../../../docs/adapting-linen.md) for setup, search and exports.
 - GET `/work/:id` → `{work,messages,attachments}`; private notes/attachment metadata are excluded for employees.
 - POST `/work/:id/messages` `{body,visibility:public|private,sourceMessageId}` → persisted message. Duplicate source identity with changed body/scope conflicts.
 - POST `/work/:id/commands` `{revision,command:reopen|pause|resume|close|cancel|assign,reason,assigneeId?}` → WorkRecord. `close` is administrative, never verified recovery. Assignee must be active operator/owner.

@@ -4,16 +4,17 @@ import { jsonBody, requiredString, id, now } from '../../platform/http';
 import { check, owner, getRun, statement, sha, type AdoptionContext } from './core';
 import { createExport, advanceExport, downloadChunk } from './export';
 import { createImport, uploadChunk, dryRun, applyImport, importStatus, attachmentBytes } from './import';
-import { configureRetention, erasePersonData, resumeErasure } from './retention';
+import { configureRetention, createErasurePorts, erasePersonData, resumeErasure, type ErasurePort } from './retention';
 import { boundedBody, importBody } from './body';
 import { mapImportedPrincipal } from './identity';
 import { releaseHold } from './authority';
 import { createSource, pollSource, establishOwnership, beginCutover, completeCutover, reconcileWriteback } from './coexistence';
-export { processDueAdoption, registerAdoptionErasurePort } from './retention';
+export { processDueAdoption } from './retention';
 export { registerAdoptionRestorePort } from './import';
 export { assertAdoptionEffectAllowed } from './authority';
-const ctx = (c: Context<AppEnv>): AdoptionContext => ({ env: c.env, principal: c.get('principal') });
-export function registerAdoptionRoutes(app: Hono<AppEnv>) {
+export function registerAdoptionRoutes(app: Hono<AppEnv>, extensions: readonly ErasurePort[] = []) {
+    const erasurePorts = createErasurePorts(extensions);
+    const ctx = (c: Context<AppEnv>): AdoptionContext => ({ env: c.env, principal: c.get('principal'), erasurePorts });
     app.post('/exports', async (c) => { const b = await jsonBody(c); return c.json(await createExport(ctx(c), requiredString(b.idempotencyKey, 'idempotencyKey')), 201); });
     app.post('/exports/:id/advance', async (c) => c.json(await advanceExport(ctx(c), c.req.param('id'))));
     app.get('/exports/:id', async (c) => { const r = await getRun(ctx(c), 'exports', c.req.param('id')); await c.env.DB.batch([statement(ctx(c), 'adoption.export.inspect', c.req.param('id'))]); return c.json({ ...r, manifest: JSON.parse(String(r.manifest_json)) }); });

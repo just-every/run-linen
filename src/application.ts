@@ -17,14 +17,10 @@ import { registerEngineeringAgentRoutes } from './features/intelligence/engineer
 import { registerFreshserviceImportRoutes, freshserviceErasurePort } from './features/adoption/freshservice-import'
 import { registerJiraImportRoutes } from './features/adoption/jira-import'
 import { registerServiceNowImportRoutes, servicenowErasurePort } from './features/adoption/servicenow-import'
-import { registerAdoptionErasurePort } from './features/adoption'
 import { registerAdoptionRoutes } from './features/adoption'
 import { registerLightweightImportRoutes } from './features/adoption/lightweight-import'
 import { registerSnipeitImportRoutes } from './features/adoption/snipeit-import'
 import { registerConnectionRoutes } from './features/connections'
-
-registerAdoptionErasurePort(freshserviceErasurePort)
-registerAdoptionErasurePort(servicenowErasurePort)
 
 /** One composition root for the emitted application and its integration tests. */
 export function createApplication() {
@@ -70,7 +66,7 @@ export function createApplication() {
   registerExecutionRoutes(authenticated)
   registerServiceRoutes(authenticated)
   registerIntelligenceRoutes(authenticated)
-  registerAdoptionRoutes(authenticated)
+  registerAdoptionRoutes(authenticated, [freshserviceErasurePort, servicenowErasurePort])
   registerFreshserviceImportRoutes(authenticated)
   registerJiraImportRoutes(authenticated)
   registerServiceNowImportRoutes(authenticated)
