@@ -8,6 +8,9 @@ export function departmentStaffPrincipal(p:Principal, departmentId:string|null|u
 export function protectedDepartments(row:Pick<WorkScope,'protected_departments_json'>):string[]|null {
   try {const values:unknown=JSON.parse(row.protected_departments_json??'[]');return Array.isArray(values)&&values.every(v=>typeof v==='string'&&v.length>0)&&new Set(values).size===values.length?values:null;}catch{return null;}
 }
+export function normalCollaborationTicket(row:WorkScope & {department_kind?:string|null}) {
+  return row.sensitivity==='normal' && row.department_kind!=='hr' && protectedDepartments(row)?.length===0;
+}
 export function workDepartmentScoped(row:Pick<WorkScope,'department_id'|'protected_departments_json'>):boolean {
   const retained=protectedDepartments(row);
   return Boolean(row.department_id)||retained===null||retained.length>0;

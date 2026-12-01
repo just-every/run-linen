@@ -1,7 +1,7 @@
 import { scopedTicketPermission } from './department-role-authority';
 import { notifyWorkEvent } from './notification-port';
 import {obligationHistory,ticketHistory} from './work-history';
-import { workReadable, workPrivateReadable, workDepartmentStaff, workDepartmentScoped, workReplyAllowed, workTransitionAllowed, workAttachmentAllowed } from './scope';
+import { normalCollaborationTicket, workReadable, workPrivateReadable, workDepartmentStaff, workDepartmentScoped, workReplyAllowed, workTransitionAllowed, workAttachmentAllowed } from './scope';
 import { departmentWorkBatch, requestDepartment, workReadSql, departmentNotHrSql } from './department-spaces';
 import { preparePendingRequest, pendingRequestSnapshot } from './pending-services';
 import { progressFor, requestProgress } from "./progress";
@@ -428,7 +428,8 @@ export async function conversation(ctx: WorkContext, workId: string) {
     .bind(work.requester_id, work.assignee_id).first();
   const current=await getWork(ctx,workId);
   if((current.department_id??null)!==(work.department_id??null)||privateAllowed&&!workPrivateReadable(ctx.principal,current)||attachments.results.some((file:any)=>!workAttachmentAllowed(ctx.principal,current,file.visibility==='private')))throw new ApiError(409,'department_authority_changed','Ticket workspace or current authority changed; reload');
-  return { permissions:{attachment:workAttachmentAllowed(ctx.principal,current,false,true),privateAttachment:workAttachmentAllowed(ctx.principal,current,true,true),reply:workReplyAllowed(ctx.principal,current),privateReply:workReplyAllowed(ctx.principal,current,true),transition:workTransitionAllowed(ctx.principal,current,'close'),participantTransition:workTransitionAllowed(ctx.principal,current,'reopen')}, work: { ...work, ...names }, ...await pendingRequestSnapshot(ctx,work), messages: messages.results, attachments: attachments.results, quotes: workReadable({...ctx.principal,departmentRoles:[]},current)?await quotesForRequest(ctx, workId):[], progress: await requestProgress(ctx, workId) };
+  const privateReply=workReplyAllowed(ctx.principal,current,true);
+  return { permissions:{attachment:workAttachmentAllowed(ctx.principal,current,false,true),privateAttachment:workAttachmentAllowed(ctx.principal,current,true,true),reply:workReplyAllowed(ctx.principal,current),privateReply,privateMention:privateReply&&normalCollaborationTicket(current),transition:workTransitionAllowed(ctx.principal,current,'close'),participantTransition:workTransitionAllowed(ctx.principal,current,'reopen')}, work: { ...work, ...names }, ...await pendingRequestSnapshot(ctx,work), messages: messages.results, attachments: attachments.results, quotes: workReadable({...ctx.principal,departmentRoles:[]},current)?await quotesForRequest(ctx, workId):[], progress: await requestProgress(ctx, workId) };
 }
 // The public line each conversation command records, in words people read.
 const transitionLabels: Record<string, string> = { reopen: "Reopened", cancel: "Cancelled", close: "Closed", pause: "Paused", resume: "Resumed", assign: "Assigned" };

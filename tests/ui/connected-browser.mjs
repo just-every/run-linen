@@ -10,7 +10,7 @@ import { connectedChanges } from './connected-change.mjs';
 import { connectedRequest } from './connected-request.mjs';
 import { responseJourney } from './response-journey.mjs';
 import { knowledgeDraftJourney } from './knowledge-draft-journey.mjs';
-import { collaborationJourney } from './sharing-journey.mjs';
+import { collaborationJourney, scopedMentionJourney } from './sharing-journey.mjs';
 const base=process.env.LINEN_TEST_URL,out=process.env.LINEN_TEST_OUTPUT;
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({ ...(process.env.LINEN_CHROMIUM_EXECUTABLE ? {executablePath:process.env.LINEN_CHROMIUM_EXECUTABLE} : {}), headless:true,args: ['--no-sandbox', "--use-mock-keychain","--password-store=basic"]});const context=await browser.newContext({timezoneId:'UTC',viewport:{width:1440,height:1000}});const page=await context.newPage();
@@ -33,6 +33,8 @@ try{
  await knowledgeDraftJourney(env);
  await collaborationJourney({...env,errors});
  checks.push('DESK-007 private mention and notified colleague, public-update watcher and vendor email/reply privacy at 1440; Slack remains CHANNEL-001 blocked');
+ await scopedMentionJourney({...env,errors});
+ checks.push('DESK-007 department-scoped private mention, in-app notice, requester privacy and recipient revocation');
  checks.push('KB-004 three resolved sources, reviewed publication and known-error rejection with scoped source links at 1440');
  await writeFile(out+'/persistence.json',JSON.stringify({commitmentId:env.commitmentId,workId:env.workId,grants:await api('/grants'),operations:await api('/operations'),fixture:await (await fetch(base+'/__fixture/evidence')).json()}));
  await env.issuerContext.close();

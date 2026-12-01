@@ -78,7 +78,8 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
     try { return (JSON.parse(work.context_json || "{}") as { sponsorReminder?: RecordValue }).sponsorReminder; } catch { return undefined; }
   })();
   const access = (work as WorkRecord & { access?: string }).access,
-    mine = [work.requester_id, work.beneficiary_id].includes(session.principal.userId);
+    mine = [work.requester_id, work.beneficiary_id].includes(session.principal.userId),
+    owner = session.principal.roles.includes('owner');
   // A shared colleague or a manager has no member directory; the shared view names the person it is for.
   const forName = access && work.beneficiary_name ? work.beneficiary_name : requestFor(work, personName);
   const exception = progressException(progress),
@@ -153,7 +154,7 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
       {session.principal.roles.some(r => ["owner","operator"].includes(r)) && <RepairCoverage workId={work.id} />}
       {!access && work.sensitivity === "normal" && (mine || operator) && <WorkShares workId={work.id} canShare={mine} canRevoke />}
       {!mine && session.principal.roles.some(r => ['owner', 'operator'].includes(r)) && <WorkMail workId={work.id} />}
-      {!access && work.sensitivity === 'normal' && session.principal.roles.includes('owner') && <WorkCollaboration workId={work.id} onChanged={changed} />}
+      {!access && rights?.privateMention && <WorkCollaboration key={`${work.id}:${owner}`} workId={work.id} owner={owner} onChanged={changed} />}
       {!access && session.principal.roles.includes('owner')&&<WorkDepartment key={`${work.id}:${work.revision}`} work={work} onChanged={changed}/>}
       <WorkaroundSuggestions workId={work.id} />
       <RecurringTasks workId={work.id} />

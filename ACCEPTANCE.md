@@ -983,8 +983,8 @@ Core · target · **partial** · Rules D-2, D-3
 7. Watchers must already read the ticket and receive notices for public updates only; removing a watcher or withdrawing readership removes later inbox access.
 8. Erasure and retention clear the new personal metadata, and archive restore carries no live collaboration authority.
 
-**Evidence.** `tests/work/relationship-cases.mjs`, `tests/work/runtime.mjs`, `tests/ui/sharing-journey.mjs`, `tests/ui/connected-run.mjs`
-**Gap.** Private Slack Network-team conversation/reply requires the unbuilt CHANNEL-001 mapping/consent and private-channel adapter plus real proof. Only a current owner can initiate collaboration (RL-106's interim floor); initiation by other authorized staff and on HR/restricted tickets remains unbuilt.
+**Evidence.** `tests/work/relationship-cases.mjs`, `tests/work/runtime.mjs`, `tests/ui/sharing-journey.mjs` (scopedMentionJourney covers agent send, colleague inbox, requester privacy and recipient revocation), `tests/ui/connected-run.mjs`
+**Gap.** On normal tickets, staff with private-note write access can mention existing private-note readers. Watcher and vendor email initiation still require an owner. Private Slack conversation and reply require CHANNEL-001 mapping, consent, a private-channel adapter and real proof.
 
 #### DESK-022 — Vendor email side conversations
 

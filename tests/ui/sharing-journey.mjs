@@ -146,4 +146,98 @@ export async function collaborationJourney({browser,page,api,base,out,errors}) {
   console.log('PASS DESK-007 native mention, colleague notification, watcher and email side reply as private notes, employee isolation at 1440. Slack remains blocked by CHANNEL-001.');
 }
 
-// Focus the existing collaboration journey against the connected worker during development.
+/** DESK-007: the authenticated private-note grant covers a mention within its department. */
+export async function scopedMentionJourney({browser,api,base,errors}) {
+  const password='synthetic-linen-scoped-mention-2026';
+  const member=async(name,alias)=>{
+    const email=`desk-007-${alias}@example.test`;
+    return {...await api('/members',{name,email,password,roles:['employee']}),email};
+  };
+  const sender=await member('Sam Morgan','sender');
+  const colleague=await member('Lee Patel','colleague');
+  const requester=await member('Alex Rivera','requester');
+  const department=await api('/departments',{name:'Desk 007 Facilities',kind:'facilities'});
+  const role=async(name,permissions)=>api('/department-roles',{name,departmentId:department.id,permissions});
+  const grant=async(role,userId,active=true,revision=0)=>api(`/department-roles/${role.id}/members`,{roleRevision:role.revision,userId,active,revision});
+  const reader=await role('Facilities private reader',['ticket.read','ticket.private.read']);
+  const writer=await role('Facilities private writer',['ticket.read','ticket.private.read','ticket.reply','ticket.private.reply']);
+  const readerGrant=await grant(reader,colleague.id);
+  await grant(writer,sender.id);
+
+  const contexts=[];
+  const signInAs=async member=>{
+    const context=await browser.newContext({viewport:{width:1440,height:1000}});
+    contexts.push(context);
+    const page=await context.newPage();
+    page.on('pageerror',error=>errors.push(String(error)));
+    await signIn(page,base,member.email,password);
+    return page;
+  };
+  const status=(page,path,input)=>page.evaluate(async ({path,input})=>{
+    const {csrfToken}=await (await fetch('/api/v1/session')).json();
+    return (await fetch('/api/v1'+path,input?{method:'POST',headers:{'Content-Type':'application/json','X-Linen-CSRF':csrfToken},body:JSON.stringify(input)}:{})).status;
+  },{path,input});
+  try {
+    const senderPage=await signInAs(sender), colleaguePage=await signInAs(colleague), requesterPage=await signInAs(requester);
+    const requesterApi=apiFor(requesterPage);
+    const title='Badge reader fails at the west entrance';
+    const body='The access controller queued a replacement credential for review.';
+    const reason='Ask the facilities colleague to review the controller event.';
+    const work=await requesterApi('/work',{title,body:'My badge stopped opening the west entrance.',departmentId:department.id,deduplicationKey:crypto.randomUUID()});
+    const unrelated=await requesterApi('/work',{title:'A separate request',body:'I need a new mouse.',deduplicationKey:crypto.randomUUID()});
+    const path=`/work/${work.id}`,endpoint=path+'/mentions';
+    const input={body,reason,consent:true,mentions:[colleague.id],sourceMessageId:crypto.randomUUID()};
+    assert.equal(await status(senderPage,`/work/${unrelated.id}/mentions`,input),404,'The grant applies within its department');
+    assert.equal(await status(senderPage,path+'/collaboration'),403,'Owner collaboration data stays gated');
+    assert.equal(await status(colleaguePage,endpoint,input),403,'Reading private notes does not allow sending mentions');
+    assert.equal(await status(requesterPage,endpoint),403,'The requester cannot list mention recipients');
+    assert.equal(await status(senderPage,endpoint,{...input,consent:false}),422);
+    assert.equal(await status(senderPage,endpoint,{...input,mentions:[requester.id]}),422,'The requester is only a public reader');
+
+    await senderPage.goto(base+'/app#'+path);
+    const summary=senderPage.locator('summary').getByText('Private collaboration',{exact:true});
+    await summary.click();
+    const panel=senderPage.locator('details').filter({has:summary});
+    const picker=panel.getByLabel('Colleague',{exact:true});
+    await picker.selectOption(colleague.id);
+    assert.equal(await picker.locator(`option[value="${requester.id}"]`).count(),0);
+    assert.equal(await panel.getByLabel('Action',{exact:true}).count(),0);
+    assert.equal(await panel.getByRole('region',{name:'Vendor email side conversations'}).count(),0);
+    await panel.getByLabel('Private note',{exact:true}).fill(body);
+    await panel.getByLabel('Reason for this collaboration',{exact:true}).fill(reason);
+    await panel.getByRole('checkbox').check();
+    const sent=senderPage.waitForResponse(r=>r.url().endsWith(endpoint)&&r.request().method()==='POST');
+    await panel.getByRole('button',{name:'Save private note and notify',exact:true}).click();
+    const response=await sent;
+    assert.equal(response.status(),201);
+    const note=await response.json();
+    assert.equal(note.visibility,'private');
+    await senderPage.locator('.message-body').getByText(body,{exact:true}).waitFor();
+
+    await colleaguePage.reload();
+    const inbox=colleaguePage.getByRole('region',{name:'Collaboration notifications'});
+    const notice=inbox.getByRole('link',{name:'You were mentioned in a private note',exact:true});
+    await notice.waitFor();
+    const colleagueApi=apiFor(colleaguePage);
+    const notices=await colleagueApi('/collaboration/inbox');
+    assert.equal(notices.items.filter(item=>item.message_id===note.id&&item.kind==='mention').length,1);
+    assert.ok(!JSON.stringify(notices).includes(body),'The inbox carries a link without the note text');
+    await notice.click();
+    await colleaguePage.locator(`[data-message-id="${note.id}"]`).getByText(body,{exact:true}).waitFor();
+
+    await requesterPage.goto(base+'/app#'+path);
+    await requesterPage.getByRole('heading',{name:title,exact:true}).waitFor();
+    assert.equal(await requesterPage.getByText(body,{exact:true}).count(),0);
+    assert.equal(await requesterPage.getByText('Private collaboration',{exact:true}).count(),0);
+    assert.equal(await requesterPage.getByRole('region',{name:'Collaboration notifications'}).count(),0);
+    assert.ok(!(await requesterApi(path)).messages.some(message=>message.id===note.id));
+    assert.ok(!(await requesterApi('/collaboration/inbox')).items.some(item=>item.message_id===note.id));
+
+    const assignment=readerGrant.members.find(member=>member.userId===colleague.id);
+    await grant(reader,colleague.id,false,assignment.revision);
+    assert.ok(!(await colleagueApi('/collaboration/inbox')).items.some(item=>item.message_id===note.id),'Withdrawing the grant hides the notice');
+    assert.equal(await status(colleaguePage,path),404,'A notice cannot confer ticket access');
+    assert.equal(await status(senderPage,endpoint,input),422,'A stale recipient choice cannot send a note');
+  } finally { for(const context of contexts)await context.close(); }
+  console.log('PASS DESK-007 browser: a department-scoped agent sends a private mention, the colleague opens it from the inbox, and requester privacy and recipient revocation hold');
+}
