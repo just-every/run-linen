@@ -45,10 +45,17 @@ export async function ticketActivity(ctx: WorkContext, workId: string) {
     if(message && typeof detail.preparedBy?.label==='string')attribution.set(String(message.id),detail.preparedBy.label);
   }
 
+  const freshservice = (message:Record<string,unknown>) => typeof message.id==='string' && /^fs_[a-f0-9]{40}$/.test(message.id)
+    && (message.source_key==='freshservice:description' || (typeof message.source_key==='string' && message.source_key.startsWith('freshservice:conversation:')));
+  const importedIds = [...new Set(view.messages.filter(freshservice).map((message:any)=>message.author_id))];
+  const importedAuthors = new Map(importedIds.length ? (await ctx.env.DB.prepare(`SELECT u.id,u.name FROM users u
+    JOIN memberships m ON m.user_id=u.id AND m.workspace_id=? WHERE u.id IN (SELECT value FROM json_each(?))`)
+    .bind(ctx.principal.workspaceId,JSON.stringify(importedIds)).all<{id:string;name:string}>()).results.map(row=>[row.id,row.name]) : []);
   const items: ActivityEntry[] = view.messages.map((message: any) => ({
-    id: message.id, at: message.created_at, kind: 'message', actor: attribution.get(String(message.id)) ?? (message.author_id==='[erased]'?'Erased person':authors.get(message.author_id) ?? message.author_id), actorKind: attribution.has(String(message.id))?'agent':authors.has(message.author_id) ? 'automation' : 'person',
+    id: message.id, at: message.created_at, kind: 'message', actor: attribution.get(String(message.id)) ?? (message.author_id==='[erased]'?'Erased person':authors.get(message.author_id) ?? (freshservice(message) ? importedAuthors.get(message.author_id) ?? 'Historical author' : message.author_id)), actorKind: attribution.has(String(message.id))?'agent':authors.has(message.author_id) ? 'automation' : 'person',
     action: message.source_key?.startsWith('transition:') ? 'Public status update' : 'Message',
     visibility: message.visibility, body: message.body, changes: [],
+    ...(freshservice(message)?{source:{system:'freshservice',table:'conversation',eventKey:message.source_key}}:{}),
   }));
   // A shared/participant view does not grant the agent's full ticket scope.
   if (operator(ctx.principal) && workPrivateReadable(ctx.principal,view.work) && !('access' in view.work)) {

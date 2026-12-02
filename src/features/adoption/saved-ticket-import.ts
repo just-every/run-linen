@@ -6,11 +6,13 @@ import { importBody } from './body';
 import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, sha256 } from '../../modules/import-kit/src/d1/index';
 import { parseExport, requireInput, type ImportInput } from './freshservice-import/format';
 import { mapping as freshserviceMapping } from './freshservice-import/mapping';
+import { stored } from '../../modules/import-kit/src/d1/jobs';
+import type { ImportPlan } from '../../modules/import-kit/src/d1/index';
 import { identityMatcher } from '../history/identity';
 import { requestContext, jobContext } from './freshservice-import/context';
 
 
-interface TicketImporter { base:string; namespacePrefix:string; mappingVersion:string; parse:(input:ImportInput,destination:string)=>ReturnType<typeof parseExport>; map:typeof freshserviceMapping }
+interface TicketImporter { base:string; namespacePrefix:string; mappingVersion:string; parse:(input:ImportInput,destination:string)=>ReturnType<typeof parseExport>; map:typeof freshserviceMapping; receipt?:(plan:ImportPlan)=>unknown }
 async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:TicketImporter) {
   const input = body.input as ImportInput, parsed = importer.parse(input,c.get('principal').workspaceId);
   const namespace = parsed.source.records[0].namespace, context = await requestContext(c,namespace);
@@ -24,7 +26,12 @@ async function review(c:Context<AppEnv>, body:Record<string,unknown>, importer:T
   const hashes=JSON.stringify([...values].map(value=>sha256(value))), priorPredicate=context.authorization.predicate;
   context.authorization.predicate=(action,destination)=>{const prior=priorPredicate(action,destination);return {sql:`(${prior.sql}) AND NOT EXISTS(SELECT 1 FROM adoption_tombstones WHERE workspace_id=? AND identity_hash IN (SELECT value FROM json_each(?))) AND NOT EXISTS(SELECT 1 FROM history_identity_tombstones WHERE workspace_id=? AND digest NOT IN (SELECT value FROM json_each(?)))`,params:[...prior.params??[],destination,hashes,destination,historyDigests]};};
   // Identity review grants record visibility only, never a membership or provider right.
-  for (const userId of Object.values(parsed.identities)) requireInput(await c.env.DB.prepare('SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1').bind(context.destination,userId).first(), 'Identity mapping must name a current member of this workspace');
+  const memberIds = [...new Set(Object.values(parsed.identities))];
+  if (memberIds.length) {
+    const active = await c.env.DB.prepare('SELECT COUNT(*) n FROM memberships WHERE workspace_id=? AND active=1 AND user_id IN (SELECT value FROM json_each(?))')
+      .bind(context.destination,JSON.stringify(memberIds)).first<{n:number}>();
+    requireInput(active?.n === memberIds.length, 'Identity mapping must name a current member of this workspace');
+  }
   const plan = await planD1Import(parsed.source,importer.map(parsed,context.destination,namespace),context);
   return {plan,context};
 }
@@ -41,7 +48,10 @@ export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:Ti
     const code=/^[A-Z][A-Z0-9_]+$/.test(message)?message:message.includes('IMPORT_ATOMIC_GUARD')?'IMPORT_ATOMIC_GUARD':'freshservice_import_failed';
     return c.json({error:{code,message:'Import refused; refresh the review or resolve the recorded conflict'}},code==='freshservice_import_failed'?422:409);
   });
-  app.post(`${base}/dry-run`,async c=>{const {plan}=await review(c,await importBody(c.req.raw),importer);return c.json(report(plan));});
+  app.post(`${base}/dry-run`,async c=>{
+    const {plan}=await review(c,await importBody(c.req.raw),importer);
+    return c.json({...report(plan),...(importer.receipt?{receipt:importer.receipt(plan)}:{})});
+  });
   app.post(base,async c=>{
     const body=await importBody(c.req.raw),{plan,context}=await review(c,body,importer);
     requireInput(body.acceptOmissions===true,'Review and explicitly accept the listed omissions');
@@ -58,6 +68,15 @@ export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:Ti
     const context=await contextForJob(c,c.req.param('id'));
     const operation=command==='undo'?undoD1Import:command==='rollback'?rollbackD1Import:resumeD1Import;
     return c.json(await operation(c.req.param('id'),context));
+  });
+  if(importer.receipt) app.get(`${base}/:id/receipt`,async c=>{
+    const id=c.req.param('id'),context=await contextForJob(c,id);
+    const job=await readD1ImportJob(id,context);
+    if(job.state!=='completed'||job.erasedRecords) throw new ApiError(409,'receipt_unavailable','A completed import with intact source custody is required');
+    const {plan}=await stored(id,context);
+    const current=await readD1ImportJob(id,context);
+    if(current.fence!==job.fence || plan.fingerprint!==job.fingerprint) throw new ApiError(409,'import_changed','The import changed while you were reading it');
+    return c.json(importer.receipt!(plan));
   });
   app.get(`${base}/:id/history`,async c=>{
     const context=await contextForJob(c,c.req.param('id')); await readD1ImportJob(c.req.param('id'),context);

@@ -40,8 +40,9 @@ this work**).
 
 ## Saved files instead of a connection
 
-If you have saved Freshservice exports instead of an API key, Linen can import tickets and
-conversations from those files through its owner-only API. The formats, limits and steps are in
+If you have saved Freshservice files, your company agent can provision active and inactive
+members and import ticket history through the owner API. Review the counts and named omissions
+before applying. Provisioning sends no invitations. The formats, limits and API steps are in
 [Freshservice saved files](/docs/freshservice-saved-files).
 
 ## Before you switch off Freshservice

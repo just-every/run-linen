@@ -1,0 +1,8 @@
+{
+  "departments": [
+    {"id": 61, "name": "Design", "description": "Northstar Fabrication", "head_user_id": 1010, "domains": ["example.com"], "custom_fields": {}, "workspace_id": 2, "created_at": "2026-10-19T08:12:21-07:00", "updated_at": "2026-10-20T09:14:35-04:00"},
+    {"id": 62, "name": "Fabrication", "description": "Northstar Fabrication", "head_user_id": 1011, "domains": ["example.com"], "custom_fields": {}, "workspace_id": 2, "created_at": "2026-10-19T08:12:21-07:00", "updated_at": "2026-10-20T09:14:35-04:00"},
+    {"id": 63, "name": "Operations", "description": "Northstar Fabrication", "head_user_id": 1012, "domains": ["example.com"], "custom_fields": {}, "workspace_id": 2, "created_at": "2026-10-19T08:12:21-07:00", "updated_at": "2026-10-20T09:14:35-04:00"},
+    {"id": 64, "name": "People", "description": "Northstar Fabrication", "head_user_id": 1013, "domains": ["example.com"], "custom_fields": {}, "workspace_id": 2, "created_at": "2026-10-19T08:12:21-07:00", "updated_at": "2026-10-20T09:14:35-04:00"}
+  ]
+}

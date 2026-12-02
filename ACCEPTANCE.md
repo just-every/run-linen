@@ -2706,8 +2706,8 @@ Core · target · **partial** · Rules D-4, D-6
 3. Attachments and private notes match by hash and visibility.
 4. A scale run on an account seeded with 50,000 tickets with attachments completes within 24 hours with no request rejected for exceeding the rate limit.
 
-**Evidence.** `src/features/adoption/freshservice-import`, `src/features/adoption/freshservice.ts`, `tests/adoption/freshservice-import.mjs`, `tests/adoption/runtime.mjs`
-**Gap.** Tickets and conversations only, 100 per job; no assets, catalog, KB, SLA, attachment bytes or 50,000-ticket scale run.
+**Evidence.** `src/features/adoption/freshservice-import`, `src/features/adoption/freshservice.ts`, `tests/adoption/freshservice-import.mjs`, `tests/adoption/freshservice-move-in.mjs`, `tests/adoption/runtime.mjs`
+**Gap.** Saved v2 files support reviewed native employee provisioning, 300 unique tickets per job, conversations and per-entity receipts. Source roles, archived/deleted tickets, assets, groups, department access and catalog are not restored as native records. No KB, SLA, attachment bytes or 50,000-ticket scale run.
 
 #### MIGRATE-002 — Jira Service Management migration
 

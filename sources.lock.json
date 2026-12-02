@@ -604,7 +604,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "348b315e665a2bfc0b462649a0c02341fa8c43372a30a30fe2e42efed723298a",
+      "sha256": "58c28704def6e0565bf97fa490cf0885dffa8a18ff554068a9dc369d16c3d08e",
       "executable": false
     },
     "ADOPTION.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "89567a3f04ce6f0e188e0700a57600bd9fabaab9a40eed2db45c52ce7d970af9",
+      "sha256": "c7b55999a71f5307c026f2c082e5b167d4fb18b427c71666781a69bf5edd4398",
       "executable": false
     },
     "DEMO.md": {
@@ -720,7 +720,7 @@
       "executable": false
     },
     "docs/FRESHSERVICE-MIGRATION.md": {
-      "sha256": "31d8c08a9ebb08763222a501d23c934e827ab42622e365f3d3205847224f2625",
+      "sha256": "5d8300108216138912a4c2289de256f9d37f109f498b123bf6c814e36c499e52",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -732,7 +732,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "94101009e5c3675a12695f4603abe3f04c0ed9e169587ef892056fc42290aa2e",
+      "sha256": "6cbb7e94e81b8b034d2c299c9d5feb2304e00798c48aa988be332be488b62ab3",
       "executable": false
     },
     "docs/people.md": {
@@ -1796,7 +1796,7 @@
       "executable": false
     },
     "scripts/verify.mjs": {
-      "sha256": "a61dde07e949ded63c85b3de7c5b6849561487ee1d436f6bb5926e68e3b2b9f0",
+      "sha256": "e3844ebbf3051154ca18d850e1de013d5aa3ade69d8f1b8d2f6f18ea29f24637",
       "executable": false
     },
     "seed.json": {
@@ -2087,24 +2087,40 @@
       "sha256": "96845e141e3d7abd68d363d6b9cea9f2fe7c0a268755f5076b0636a5e1881ba0",
       "executable": false
     },
+    "src/features/adoption/freshservice-import/files.ts": {
+      "sha256": "f2edd7595dc4a825a1ee22d075d1e9f63ff94c0f488d04b32e8c701af94964b2",
+      "executable": false
+    },
     "src/features/adoption/freshservice-import/format.ts": {
-      "sha256": "51cb7761686b68ce7f01cde6a9de3dcad1e1458fbe1b3102a432500a2bc225ec",
+      "sha256": "54620f194442da572cedb0b7b7c761d2e13166502e28e7638764869ae0ed5862",
       "executable": false
     },
     "src/features/adoption/freshservice-import/index.ts": {
-      "sha256": "43877438725167b20ce49c879b25a8f7c4bde9b22c483e12ec9b7bebe2e66000",
+      "sha256": "f01c70f7bd9dc93a44b2b87b8e6961cce442f8c14861cd46901c9143ea750489",
       "executable": false
     },
     "src/features/adoption/freshservice-import/mapping.ts": {
-      "sha256": "4fdaf3edbe72c9578376e9f18c56cfd0986b0e3e211ea8531c808ef3b7841e77",
+      "sha256": "0ef44561e11dcc1ca2894f0ab7e4694c98cc4f9680ff26316f514b3f90a4793e",
+      "executable": false
+    },
+    "src/features/adoption/freshservice-import/people.ts": {
+      "sha256": "9de32fb1c4cb795345ac8ace92a0fd6cd3c8528121a04a89ffe76bde1109bd28",
       "executable": false
     },
     "src/features/adoption/freshservice-import/privacy.ts": {
       "sha256": "64db97dd590b5dafd2c4c379405fc6e97b2f26788ee1c6a11f4ed3be8ef0178b",
       "executable": false
     },
+    "src/features/adoption/freshservice-import/receipt.ts": {
+      "sha256": "81e18c7f3e3fbf6127e0fd300559459bd10b92b67c716c21cbb88c09409e1921",
+      "executable": false
+    },
     "src/features/adoption/freshservice-import/targets.ts": {
       "sha256": "5127e5eba2ccdb592d96bff1975ba732244bef884679f2f117d316df7d540860",
+      "executable": false
+    },
+    "src/features/adoption/freshservice-import/unsupported.ts": {
+      "sha256": "e176a3bf012fb39d7472f2e3f3fc5355a81ae94f6373a28d60730d215558dd5f",
       "executable": false
     },
     "src/features/adoption/freshservice.ts": {
@@ -2168,7 +2184,7 @@
       "executable": false
     },
     "src/features/adoption/saved-ticket-import.ts": {
-      "sha256": "c02d5f14890cba853e994b1696b4055ef929ce4d632e32424294b673a5bbe9dd",
+      "sha256": "0f0102735fdc4945cd0614ae6618b0f422dd875429dcff26b079833e6b7aac28",
       "executable": false
     },
     "src/features/adoption/schema.ts": {
@@ -2948,7 +2964,7 @@
       "executable": false
     },
     "src/features/work/activity.ts": {
-      "sha256": "893605239e4ee70e8b7fb5535c8cb04719f31fcbb7a2f9b17616f1309b2b947f",
+      "sha256": "f45cd26611a998fae9d3fe48fe4e4d95f61fd2c5a483fb151b3c5f6277a73a98",
       "executable": false
     },
     "src/features/work/API.md": {
@@ -6380,7 +6396,7 @@
       "executable": false
     },
     "src/ui/work-activity.tsx": {
-      "sha256": "af0113cd9262afff1fd07ce87656f4f5363fb8a8912348f7488d3c5c75df5d9a",
+      "sha256": "d6ab3c0ceaf6b180e25c1a2ea0d4a062a2d6cf732f96409886d51dcf2fdf9cc4",
       "executable": false
     },
     "src/ui/work-bulk.tsx": {
@@ -6404,7 +6420,7 @@
       "executable": false
     },
     "src/ui/work-detail.tsx": {
-      "sha256": "59268c5135289d4fc190825b112e5ea083e45a3cfd1314bfc93152abe6ee6c9d",
+      "sha256": "c1c5c7af93fb42dcdf65ad84482062c93e11e8984c54dba1fab0e7479b4229ec",
       "executable": false
     },
     "src/ui/work-fields.tsx": {
@@ -6519,6 +6535,110 @@
       "sha256": "e4ec375a513f496a9e7aab37ce6251ae1a4d64ebadec070bd25168ca20196fc4",
       "executable": false
     },
+    "tests/adoption/fixtures/freshservice/northstar/agents.json": {
+      "sha256": "a88314633efa18b744ed176b3f1f62cfeaca6506c087bf67ff60081f5536cbef",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/archived-ticket-2163.json": {
+      "sha256": "70ea7f2e44baabe89878084b4530c839cf00071714b793d45220745cb225bf45",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/assets.json": {
+      "sha256": "f25b0b0e1d56717f6d1b3b5310cdbbe401872b927ec9d9c0964ec16a263a2a67",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2001.json": {
+      "sha256": "d544b33b39f95f78217211b47bb793a0115b02ecd56e598942acf014b20b3608",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2002.json": {
+      "sha256": "98a1f6d8d9b3865da86e10806992ecf41bafabf3bce082ddb453fcf2d7d02fa6",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2003.json": {
+      "sha256": "d4d74373b6bd69bfb59313831110eec345291fed8fa514e7bb57c9253e26d71c",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2004.json": {
+      "sha256": "edb96edd3dddd9bc588f9bff010a46b3bb4bccedd88a0ae0ce74719414ffe88f",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2005.json": {
+      "sha256": "dd7bb3135f4a6e4323b53cc2ed2f19d0bdb46bed75d33eefd9148ac21a528ac0",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2006.json": {
+      "sha256": "138a2ea483cfc9b043ebb52dbd0657fa5deac5abcfef72f00c7bfbb41c1c2bd9",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2007.json": {
+      "sha256": "874f6133ed477ae32952bc75abb9dd7ce461acdfb6ab42811bdb2e7ff16caa0c",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2008.json": {
+      "sha256": "bbaffdcbd84838e1de49fa1844809f8710d73befe48d9e1774d30bb95604c997",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2009.json": {
+      "sha256": "4c6faccbfea6a88bc4e22afa0ad284089ec0ea5b91ec5d2cd7660dac2fd0a387",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2010.json": {
+      "sha256": "83c1c3baa53575f8be73227c937f15d054f5b1f66af3cb2f4df5384c60c9643c",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2161.json": {
+      "sha256": "457710ac48ce0f03ba4e03d71cc1d067b5007538f744b656339b93311de666bf",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/conversations-2163.json": {
+      "sha256": "c600f9ae9d77a65f3e7293ba09404ecc9694c47cc7694cba13b97f33b9a3dd4d",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/departments.json": {
+      "sha256": "a895181b4eba7fbe76b09a5167f919b5a87b6c2341f0eeee966e927cd3e09cb4",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/groups.json": {
+      "sha256": "6c6e0cb073e032b571680a11c1bafb733decaef0c71c615277c030d8d84b63db",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/README.md": {
+      "sha256": "2c1c31e00ea9764ed8f0f7c6b78d520566a34cdf68e68585eebbf30fd4cc7741",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/requesters-page-1.json": {
+      "sha256": "f2efe32a39b2fd1d992c50261744453ef5876a3cc77cc83469682b5dead7532f",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/requesters-page-2.json": {
+      "sha256": "63569d9519743bba680a152c175f1b0ddf8ebb6b3e277ad8cb35ee631d2e0ca7",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/service-items.json": {
+      "sha256": "f0c5b3401caa10ae53bff57a7ec5c3e733a60aa28824f51c93b4f7f1217fccf4",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/ticket-2004.json": {
+      "sha256": "56983ba3af2c37fa33d3527e259820b07edbbedee5fe44b2e9ad61cb296a09ea",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/tickets-deleted.json": {
+      "sha256": "0e2e5cf199de41f52a635250a1be624d933ed51237b14afe2f09c238cdd22114",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/tickets-page-1.json": {
+      "sha256": "38398f87a139a23ad334c7fa3bfdf329651ffaccf0212024592b54b3ddda0088",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/tickets-page-2.json": {
+      "sha256": "98e34ed839ab49584f0a80dd6db4bc24da0567fbb09e9fc0ba938bf523541d6f",
+      "executable": false
+    },
+    "tests/adoption/fixtures/freshservice/northstar/tickets-spam.json": {
+      "sha256": "4ac80a810458593caab5e8d7ab4bbb391ba9e3a76d7293f56db627be94905172",
+      "executable": false
+    },
     "tests/adoption/fixtures/freshservice/README.md": {
       "sha256": "40cc38887428ab1e25085144c54325860f42a5d9e2d85c5d5ac7448a14708326",
       "executable": false
@@ -6545,6 +6665,10 @@
     },
     "tests/adoption/freshservice-import.mjs": {
       "sha256": "6adcd95ec0da21050cd2e180de3e3d6f85b42efb5ebef09671ddf4949fce7e5a",
+      "executable": false
+    },
+    "tests/adoption/freshservice-move-in.mjs": {
+      "sha256": "3cf4d8c5cfe45f53cfd37bf5c19d2a5ca328585ae068c479351521fa2c7f7723",
       "executable": false
     },
     "tests/adoption/freshservice-network-fixture.ts": {
@@ -6772,7 +6896,7 @@
       "executable": false
     },
     "tests/platform/base-auth-server.mjs": {
-      "sha256": "726dc219e8de6beea016245137183722d9003304732e01ba1904cf8e9384aa65",
+      "sha256": "a849962aca115183548d8433540f41f2e6728947fca34bb03288f16cf90e2641",
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {

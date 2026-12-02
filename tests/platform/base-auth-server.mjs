@@ -13,7 +13,7 @@ const require=createRequire(import.meta.resolve('wrangler/package.json'))
 const {build}=require('esbuild')
 const {Miniflare,convertV4MiniflareOptions}=require('miniflare')
 
-export async function startBaseAuthServer() {
+export async function startBaseAuthServer({ownerEmail='owner@example.test'}={}) {
  const socket=createServer()
  socket.listen(0,'127.0.0.1')
  await once(socket,'listening')
@@ -25,7 +25,7 @@ export async function startBaseAuthServer() {
  const policyFixture=await agentPolicyFixture(origin)
  const key='synthetic-dev-key-000000000000000000000000000000000000'
  const secret='synthetic-session-secret-0000000000000000000000000000'
- const bindings={RER_BUSINESS_TRUST:policyFixture.trust,SESSION_SECRET:secret,SETUP_TOKEN:secret,ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),OWNER_EMAIL:'owner@example.test',AUTH_ORIGIN:origin,APP_ORIGIN:'http://localhost:1',AUTH_LOCAL:'true',MAIL_PROVIDER:'resend',MAIL_API_KEY:'synthetic-provider-key',MAIL_FROM:'auth@localhost.test',RER_DEV_KEY:key}
+ const bindings={RER_BUSINESS_TRUST:policyFixture.trust,SESSION_SECRET:secret,SETUP_TOKEN:secret,ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),OWNER_EMAIL:ownerEmail,AUTH_ORIGIN:origin,APP_ORIGIN:'http://localhost:1',AUTH_LOCAL:'true',MAIL_PROVIDER:'resend',MAIL_API_KEY:'synthetic-provider-key',MAIL_FROM:'auth@localhost.test',RER_DEV_KEY:key}
  const compatibilityDate='2026-09-08',compatibilityFlags=['nodejs_compat']
  const databaseId='local-linen'
  const dir=await mkdtemp(join(tmpdir(),'linen-base-auth-'))

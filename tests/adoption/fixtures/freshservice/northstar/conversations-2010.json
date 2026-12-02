@@ -1,0 +1,6 @@
+{
+  "conversations": [
+    {"id": 20100, "body": "<div>Public update for FS-2010: The studio confirmed the revised handover time.</div>", "body_text": "Public update for FS-2010: The studio confirmed the revised handover time.", "incoming": false, "private": false, "created_at": "2026-10-19T19:10:29+02:00", "updated_at": "2026-10-19T19:15:29+02:00", "user_id": 1201, "ticket_id": 2010, "source": 2, "to_emails": [], "cc_emails": [], "attachments": []},
+    {"id": 20101, "body": "<div>PRIVATE bench note for FS-2010: serial checked under magnification.</div>", "body_text": "PRIVATE bench note for FS-2010: serial checked under magnification.", "incoming": false, "private": true, "created_at": "2026-10-19T19:15:29+02:00", "updated_at": "2026-10-19T19:15:29+02:00", "user_id": 1202, "ticket_id": 2010, "source": 2, "to_emails": [], "cc_emails": [], "attachments": []}
+  ]
+}

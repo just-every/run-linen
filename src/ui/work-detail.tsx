@@ -39,6 +39,12 @@ const day = (value: string) => {
   return Number.isNaN(at.getTime()) ? value : new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(at);
 };
 
+function readWorkContext(json: string | undefined) {
+  try { return JSON.parse(json || '{}') ?? {}; } catch { return {}; }
+}
+
+const freshserviceStatuses: Record<string,string> = { '2':'Open', '3':'Pending', '4':'Resolved', '5':'Closed' };
+
 const stateLead: Record<string, string> = {
   closed: "This conversation is closed. Closure alone does not verify that your work is restored.",
   cancelled: "Cancellation is recorded. Effects already made or still uncertain remain part of this request.",
@@ -70,6 +76,9 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
   if (detail.error) return <ErrorNotice error={detail.error} retry={detail.refresh} />;
   if (!work) return null;
   const progress = detail.data?.progress ?? [];
+  const context = readWorkContext(work.context_json);
+  const sourceStatus = context.importedFrom === 'freshservice' && typeof context.sourceStatus === 'string'
+    ? freshserviceStatuses[context.sourceStatus] ?? context.sourceStatus : undefined;
   const rights=detail.data?.permissions;
   const taskReminder = (() => {
     try { return (JSON.parse(work.context_json || "{}") as { lifecycleTaskReminder?: RecordValue }).lifecycleTaskReminder; } catch { return undefined; }
@@ -130,6 +139,7 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
         )}
       </dl>
       <dl className="meta-line">
+        {sourceStatus && <div><dt>Freshservice status</dt><dd>{sourceStatus}</dd></div>}
         {work.department_name&&<div><dt>Service workspace</dt><dd>{work.department_name}</dd></div>}
         <div>
           <dt>Requested by</dt>

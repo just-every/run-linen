@@ -1,0 +1,25 @@
+{
+  "ticket": {
+    "id": 2163,
+    "subject": "Archived switch replacement from 2020",
+    "description": "<div>Northstar Fabrication studio request 2163. Reported during the morning shift.</div>",
+    "description_text": "Northstar Fabrication studio request 2163. Reported during the morning shift.",
+    "type": "Incident",
+    "status": 5,
+    "priority": 3,
+    "requester_id": 1019,
+    "requested_for_id": 1019,
+    "responder_id": 1202,
+    "source": 2,
+    "group_id": 51,
+    "department_id": 63,
+    "created_at": "2020-02-28T12:00:00Z",
+    "updated_at": "2020-03-01T18:11:00Z",
+    "deleted": false,
+    "spam": false,
+    "custom_fields": {
+      "studio_floor": 1
+    },
+    "workspace_id": 2
+  }
+}
