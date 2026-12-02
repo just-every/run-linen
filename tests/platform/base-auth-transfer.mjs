@@ -364,6 +364,17 @@ try{
 
  await run(['exec','rer','reset','--yes'])
  const checkpoint=await run(['exec','rer','import','--input',archive,'--journal','exports/after.rer','--yes'],1);assert.match(checkpoint,/erasure_epoch/)
+
+ // Run the published full-replacement steps, with archives at their example paths.
+ // An empty destination no longer has the newer erasure checkpoint in D1.
+ const recoveryGuide=await readFile(join(root,'docs/backup-and-restore.md'),'utf8');
+ const replacement=Array.from(recoveryGuide.matchAll(/```sh\n([\s\S]*?)\n```/g),match=>match[1])
+  .find(block=>block.startsWith('rer reset '));
+ assert.ok(replacement,'The backup guide provides executable full-replacement steps');
+ await cp(archive,join(root,'exports','linen-2026-10-14.rer'));
+ await cp(later,join(root,'exports','linen-current.rer'));
+ const documented=await run(['exec','bash','-c',replacement],1);
+ assert.match(documented,/erasure_epoch/,'The documented replacement refuses an archive that predates a completed erasure');
  // Build the deploy artifact without provider credentials; retained resources stay protected.
  for (const key of Object.keys(commandEnvironment)) if (key.startsWith('LINEN_') || key.startsWith('CLOUDFLARE_')) delete commandEnvironment[key]
  if(process.env.LINEN_TEST_BUILT)await cp(join(source,'dist'),join(root,'dist'),{recursive:true});

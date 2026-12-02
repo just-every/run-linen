@@ -30,8 +30,9 @@ to. Keep that release and its exact source/release identity with each archive.
 
 Restore into an empty installation. Rehearse in a separate checkout at the
 backup's commit. Run `rer install` there, import from the backup's full path,
-then follow **After a restore**. Check counts, original record links, and access
-as the owner and an affected employee.
+then follow the setup and sign-in steps under **After a restore**. Keep the
+rehearsal's connections disconnected and its work on hold. Check counts,
+original record links, and access as the owner and an affected employee.
 
 After accidental deletion, stop writers and export the current state for undo.
 Compare it with the rehearsed backup and use Linen's own record routes to
@@ -39,14 +40,23 @@ recover the affected records where those routes can preserve the required IDs
 and relationships. Keep later good work and deliberate deletions. If Linen has
 no such route for the affected records, retain both copies for a scoped repair.
 
-For a full replacement on this computer, keep a backup of the current state and
-make sure losing or separately recovering any work since the chosen backup is
-acceptable. With Linen stopped, `rer reset --yes` deletes this checkout's local
-data before `rer import` restores the chosen point:
+For a full replacement on this computer, export the stopped installation's
+current state to a fresh private archive, such as `exports/linen-current.rer`.
+Use that archive as the erasure journal when rehearsing the import of the older
+backup. The journal must come from the same installation. Keep writers stopped
+from that export through replacement. If writes resume, take a new current
+archive and repeat the rehearsal. If the import refuses the older backup because
+of a later erasure, keep the current data and recover the missing records through
+a scoped repair that preserves that erasure.
+
+Proceed only after the rehearsal passes and you have accounted for later work.
+Keep both private archives. With Linen stopped, `rer reset --yes` deletes this
+checkout's local data. The import restores the chosen point with the tested
+journal:
 
 ```sh
-rer reset --yes
-rer import --input exports/linen-2026-10-14.rer --yes
+rer reset --yes &&
+  rer import --input exports/linen-2026-10-14.rer --journal exports/linen-current.rer --yes
 ```
 
 To restore on another computer, clone the repository at the same commit, run
@@ -57,18 +67,24 @@ To restore on another computer, clone the repository at the same commit, run
 Restore the local owner settings before starting Linen:
 
 ```sh
-rer setup --owner-email '<original owner email>'
-rer dev
+rer setup --owner-email '<original owner email>' && rer dev
 ```
 
 Replace `<original owner email>` inside the quotes with the email that owned the exported
 installation, for example `'alex@example.com'`. Keep the quotes, not the angle brackets.
 `rer dev` uses these saved settings; it does not ask for the previous owner email.
 
-- **Sign in again.** Open the owner link from `rer dev`, or use `rer outbox` (see
-  [Get started](/docs/getting-started#sign-in-later)). When checking employee access,
-  use a fresh sign-in for the existing employee account. Their old password cannot
-  sign them in on the restored copy.
+- **Check owner and employee access.** Open the `RER_OPEN` link from `rer dev`
+  and check the owner account. For an employee access check on a local restore,
+  open that link in a separate browser profile. At the same local address, open
+  `/__dev/personas`, find the existing employee's `as` value, then open
+  `/auth/dev/enter?as=<value>` in that profile. Confirm the employee's identity
+  and check what they can open. When sign-in email is configured, the employee
+  can request a fresh link from `/signin` for ordinary sign-in. The archive
+  excludes their old password.
+
+For the installation you are putting back into service:
+
 - **Re-enter connections.** Stored credentials are not part of a backup; open **Connections &
   setup** and enter each one again.
 - **Release held work.** Anything that was in flight when you exported is restored as held. In

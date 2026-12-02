@@ -136,9 +136,9 @@ After import, replace `<original owner email>` inside the quotes with the origin
 owner's email (for example `'alex@example.com'`). Keep the quotes, not the angle
 brackets. Setup restores the local owner settings before startup; `rer dev` uses
 those settings and does not ask for the previous email. Sign in again after the
-restore: archived sessions are excluded. Import requires an empty installation;
-see the [backup and restore guide](docs/backup-and-restore.md) before resetting
-an existing copy.
+restore: archived sessions are excluded. Import requires an empty installation.
+Follow the [backup and restore guide](docs/backup-and-restore.md) to rehearse with
+the current erasure journal before resetting an existing copy.
 
 Archives go in the checkout's `exports/` folder or at an absolute path outside the
 checkout; `rer` refuses any other path inside it. An archive restores with the Linen
