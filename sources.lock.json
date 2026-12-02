@@ -668,7 +668,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "4178f61391cbfbe75e180704236fb1cf0784b7a8416658ba2f38addbe3c876b7",
+      "sha256": "5d5bd5d93295fd78960df4dd2256915357860c4d7a364adaf69968548d7e66d8",
       "executable": false
     },
     "docs/ci-shards.md": {
@@ -1308,7 +1308,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "62964802561235ed1f1a0df07cd51cb06711830df5ddcdc60e058fd995c6847d",
+      "sha256": "705092340915524bf16adefc9b78535b6119701125791c0c82948768c4491e26",
       "executable": false
     },
     "package.json": {

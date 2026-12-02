@@ -119,8 +119,11 @@ configuration, test restoration, and choose recovery time/data-loss targets.
 Source publication is not a backup. Native archive export freezes declared data,
 hashes private attachment chunks and excludes sessions, credentials and live
 authority. The [adoption API](src/features/adoption/API.md) documents exact
-export/restore, Freshservice, identity mapping and cutover procedures. Keep
-export files private. The public archive commands are:
+export/restore, Freshservice, identity mapping and cutover procedures. Stop the
+local dev or preview server and any other writers before exporting. Keep export
+files private. Use an empty checkout at the backup's commit to test a restore.
+See the [backup and restore guide](docs/backup-and-restore.md) for preserving
+later work after accidental deletion. The public archive commands are:
 
 ```sh
 rer export --output ./exports/private-backup.rer
