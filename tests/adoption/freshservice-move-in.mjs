@@ -160,7 +160,7 @@ async function suite() {
       return result.json();
     };
   };
-  const snapshotTables=['users','memberships','audit_events','work_records','work_messages','work_attachments','ik_jobs','ik_batches','ik_provenance','execution_grants','execution_outbox','work_intake_events','platform_auth_links'];
+  const snapshotTables=['users','memberships','adoption_identity_map','audit_events','work_records','work_messages','work_attachments','ik_jobs','ik_batches','ik_provenance','execution_grants','execution_outbox','work_intake_events','platform_auth_links'];
   const inventory = async () => {
     const result=await db.batch(snapshotTables.map(table=>db.prepare(`SELECT * FROM ${table} ORDER BY rowid`)));
     const counts=Object.fromEntries(result.map((table,index)=>[snapshotTables[index],table.results.length]));

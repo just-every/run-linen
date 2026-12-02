@@ -10,6 +10,8 @@ export function ticketReceipt(plan: ImportPlan) {
     conversation: {input:0,carried:0,notCarried:0},
     attachment: {input:0,carried:0,notCarried:0},
   };
+  const omissions: {entity:'conversation'; sourceId:string; ticketId:string; fields:string[]; reason:string}[] = [];
+  const nativeFields = new Set(['id','ticket_id','private','body_text','created_at','user_id','attachments']);
   const losses: {entity:Entity; sourceId:string; reason:string; location?:unknown}[] = [];
   const add = (entity:Entity, sourceId:string, reason?:string, location?:unknown) => {
     const count = entities[entity] ??= {input:0,carried:0,notCarried:0};
@@ -28,18 +30,24 @@ export function ticketReceipt(plan: ImportPlan) {
   };
   for (const entry of plan.entries) {
     const id = entry.source.sourceId;
-    const payload = entry.source.payload as {ticket:Json; conversations:(Record<string,Json>)[]};
+    const payload = entry.source.payload as {identityMappings?:Record<string,string>; ticket:Json; conversations:(Record<string,Json>)[]};
     const reason = entry.rejection ?? (entry.effects.length ? undefined : 'No native destination');
     add('ticket', id, reason, entry.source.location);
     attachmentRows(`ticket:${id}`,payload.ticket);
     for (const conversation of payload.conversations) {
       const conversationId = String(conversation.id);
       add('conversation',conversationId,reason && `Parent ticket ${id}: ${reason}`);
+      if (!reason) {
+        const fields = Object.keys(conversation).filter(field => !nativeFields.has(field));
+        if (!payload.identityMappings?.[`user:${conversation.user_id}`]) fields.push('user_id');
+        if (fields.length) omissions.push({entity:'conversation',sourceId:conversationId,ticketId:id,fields:fields.sort(),
+          reason:'These fields remain in source history only. An unmapped author has no native member attribution.'});
+      }
       attachmentRows(`conversation:${conversationId}`,conversation);
     }
   }
   for (const diagnostic of plan.diagnostics) {
     if (diagnostic.code === 'duplicate_row' || diagnostic.code === 'report_only_row') add(diagnostic.kind as Entity,diagnostic.sourceId!,diagnostic.message,diagnostic.location);
   }
-  return {entities,losses};
+  return {entities,losses,omissions};
 }

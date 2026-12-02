@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { Hono, type Context } from 'hono';
 import type { AppEnv } from '../../platform/types';
-import { ApiError, requiredString } from '../../platform/http';
+import { ApiError, requireRole, requiredString } from '../../platform/http';
 import { importBody } from './body';
 import { planD1Import, createD1ImportJob, readD1ImportJob, readD1ImportOriginals, resumeD1Import, undoD1Import, rollbackD1Import, sha256 } from '../../modules/import-kit/src/d1/index';
 import { parseExport, requireInput, type ImportInput } from './freshservice-import/format';
@@ -49,10 +49,12 @@ export function registerSavedTicketImportRoutes(parent:Hono<AppEnv>, importer:Ti
     return c.json({error:{code,message:'Import refused; refresh the review or resolve the recorded conflict'}},code==='freshservice_import_failed'?422:409);
   });
   app.post(`${base}/dry-run`,async c=>{
+    requireRole(c,'owner');
     const {plan}=await review(c,await importBody(c.req.raw),importer);
     return c.json({...report(plan),...(importer.receipt?{receipt:importer.receipt(plan)}:{})});
   });
   app.post(base,async c=>{
+    requireRole(c,'owner');
     const body=await importBody(c.req.raw),{plan,context}=await review(c,body,importer);
     requireInput(body.acceptOmissions===true,'Review and explicitly accept the listed omissions');
     return c.json(await createD1ImportJob(plan,{...context,reviewedFingerprint:requiredString(body.reviewedFingerprint,'reviewedFingerprint'),operationKey:requiredString(body.operationKey,'operationKey',100)}),201);

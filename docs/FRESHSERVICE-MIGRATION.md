@@ -7,7 +7,11 @@ with the source files the company's agent already has.
 
 The [Freshservice ticket export guide](https://support.freshservice.com/support/solutions/articles/50000006341-exporting-tickets)
 describes CSV/XLSX export, account-wide XML and the API for complete conversations.
-Use saved v2 API responses for this workflow. Save every response page and follow
+The account-wide XML export cannot be opened by this importer. The full roster
+and history workflow requires separately saved v2 API responses. When collecting
+older tickets, set `updated_since` to cover the migration period and select the
+intended Freshservice workspace. The default ticket list covers the last 30 days
+in the primary workspace. Save every response page and follow
 Freshservice's pagination links during collection. Linen sees only the pages
 you pass and cannot establish their completeness.
 
@@ -38,7 +42,10 @@ conversation attribution and message privacy. Original Freshservice status is
 visible on the ticket. Deleted, spam, archived and unsupported ticket types stay
 in owner-only source custody, with their conversations accounted for in the
 receipt. Attachment metadata stays in source custody. Attachment bytes are
-reported as missing and no URL is fetched. Other unmapped ticket fields such as
+reported as missing and no URL is fetched. A ticket raised for a distinct beneficiary stays in owner-only history until
+the beneficiary relationship can be reviewed. Each carried conversation's
+receipt lists fields preserved only in the source, including edit times, email
+recipients and unresolved author IDs. Other unmapped ticket fields such as
 priority, responder, SLA or service-request item details remain in the original
 owner-only data. XML, XLSX, attachment downloads and other API resources are
 outside this door. Base refuses credential-shaped data.
@@ -59,7 +66,10 @@ before writing to an existing desk.
    run, `provisionMembers: true` and `acceptOmissions: true`. This is an explicit
    owner decision to provision the listed people as Linen employees with the
    source active or inactive flag. Existing matching members keep their Linen
-   roles. The receipt names duplicates, missing identity details, email or ID
+   roles. A reviewed source ID and its native member remain bound across batches.
+   A native uniqueness conflict at apply returns HTTP 409 and rolls back the
+   whole roster. The review uses only the current workspace directory.
+   The receipt names duplicates, missing identity details, email or ID
    conflicts and activity disagreements. It lists omitted profile fields,
    including source roles, group privileges and old login state. No password,
    invite, challenge or message is generated. Active people can use Linen's

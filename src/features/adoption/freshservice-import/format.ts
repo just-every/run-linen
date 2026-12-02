@@ -67,7 +67,7 @@ export function parseExport(input: ImportInput, destination: string): ParsedExpo
       rows.forEach((raw, i) => {
         requireInput(raw && typeof raw === 'object' && !Array.isArray(raw), 'Saved API ticket must be an object');
         requireInput(!raw.conversations?.length && !raw.comments?.length, 'Supply complete conversation pages separately, without embedded conversations');
-        if (key === 'tickets') requireInput(typeof raw.status === 'number' && Number.isSafeInteger(raw.status), 'Freshservice numeric ticket status required');
+        requireInput(typeof raw.status === 'number' && Number.isSafeInteger(raw.status), 'Freshservice numeric ticket status required');
         add({ id: identifier(raw.id), title: plain(raw.subject, 'subject'), description: plain(raw.description_text, 'description_text'), status: String(raw.status), kind: raw.type, requester: `user:${identifier(raw.requester_id)}`, created: timestamp(raw.created_at), updated: timestamp(raw.updated_at), raw, conversations: [], archived:file.format==='archived-ticket-json' }, artifact, i + 1);
       });
     } else if (file.format === 'conversations-json') {
