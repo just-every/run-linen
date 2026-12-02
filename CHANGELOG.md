@@ -2,7 +2,7 @@
 
 ## 0.1.4 (2 Dec 2026)
 
-- rer 0.2.175: setup finishes inside an agent sandbox that refuses ps. Pin rer 0.2.160 and run the focused native sign-in and agent-door check over direct local HTTP so the MCP ticket read after erasure completes on a busy developer machine.
+- rer 0.2.175: setup finishes inside an agent sandbox that refuses ps. The focused native sign-in and agent-door check runs over direct local HTTP so the MCP ticket read after erasure completes on a busy developer machine.
 
 ## 0.1.3 (1 Dec 2026)
 
