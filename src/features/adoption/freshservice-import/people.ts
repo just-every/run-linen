@@ -120,7 +120,9 @@ async function reviewRoster(c:Context<AppEnv>,body:Record<string,unknown>) {
     else if(boundMember.has(memberId) && boundMember.get(memberId)!==existing?.id) reason='Previously reviewed source identity has a different native member or email';
     else if(existing && ((boundSource.has(existing.id) && boundSource.get(existing.id)!==memberId) ||
       (/^fs_[a-f0-9]{40}$/.test(existing.id) && existing.id!==memberId))) reason='This member already belongs to a different imported identity';
-    else if(existing && existing.active!==Number(active)) reason='Existing Linen membership has different activity; owner reconciliation is required';
+    else if(existing && existing.name!==name && existing.id!==memberId && boundMember.get(memberId)!==existing.id) {
+      reason='Email matches a current member but the name differs and there is no reviewed source identity';
+    } else if(existing && existing.active!==Number(active)) reason='Existing Linen membership has different activity; owner reconciliation is required';
     if(reason){
       entities[entity].notCarried++;
       losses.push({entity,sourceId,location,reason});

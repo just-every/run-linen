@@ -66,7 +66,8 @@ before writing to an existing desk.
    run, `provisionMembers: true` and `acceptOmissions: true`. This is an explicit
    owner decision to provision the listed people as Linen employees with the
    source active or inactive flag. Existing matching members keep their Linen
-   roles. A reviewed source ID and its native member remain bound across batches.
+   roles. An initial match to a native member requires a matching name and email.
+   A reviewed source ID and its native member remain bound across batches.
    A native uniqueness conflict at apply returns HTTP 409 and rolls back the
    whole roster. The review uses only the current workspace directory.
    The receipt names duplicates, missing identity details, email or ID

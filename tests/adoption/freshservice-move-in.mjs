@@ -71,7 +71,9 @@ export async function moveNorthstar({owner, customerFor, inventory, beforeCustom
     assert.equal(tickets.receipt.losses.filter(loss=>loss.entity===entity&&loss.sourceId&&loss.reason).length,count.notCarried);
   }
   for (const id of ['2161','2162','2163']) assert.ok(tickets.receipt.losses.some(loss=>loss.sourceId===id));
-  assert.ok(tickets.receipt.losses.some(loss=>loss.entity==='conversation'&&loss.reason.includes('already supplied')));
+  const overlapping = tickets.receipt.losses.filter(loss=>loss.entity==='conversation' && loss.sourceId==='20020');
+  assert.equal(overlapping.length,1);
+  assert.deepEqual(overlapping[0].location,{artifact:'conversations-2002.json',row:3});
   const create={input,reviewedFingerprint:tickets.fingerprint,operationKey:'northstar-rehearsal-v1',acceptOmissions:true};
   start=performance.now();
   const job=await owner(base,create,201);

@@ -720,7 +720,7 @@
       "executable": false
     },
     "docs/FRESHSERVICE-MIGRATION.md": {
-      "sha256": "8c805afbb515b56d77b721ad2bd1aacefdd416b3ff4535f66b6d3882e1947adc",
+      "sha256": "f05b42468eb9eaad3429d6ad1e8dfd8b9d3ef730d9038808865cea1551425790",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -2104,7 +2104,7 @@
       "executable": false
     },
     "src/features/adoption/freshservice-import/people.ts": {
-      "sha256": "2564d928697dbd2af2c7d516a0e476ec1b9eb410657b2387fd401e7dd2fcfc23",
+      "sha256": "31431cbe5c458d898310968995345ab886e4bf9eae89d7454a3de2eda8ab23a0",
       "executable": false
     },
     "src/features/adoption/freshservice-import/privacy.ts": {
@@ -6668,7 +6668,7 @@
       "executable": false
     },
     "tests/adoption/freshservice-move-in.mjs": {
-      "sha256": "080f09aec869297a0d1a745bc7c3c7dc3fa62e51ccf3af6686388e816ca726b0",
+      "sha256": "313817b931ada0b166d26c0806a286c569143c34b3eaa247e50a2b6345c624ee",
       "executable": false
     },
     "tests/adoption/freshservice-network-fixture.ts": {
@@ -6676,7 +6676,7 @@
       "executable": false
     },
     "tests/adoption/freshservice-review.mjs": {
-      "sha256": "ea2d704cc443a89674abffb70a241acb31751589b89e5f59f0cfa83253d13b25",
+      "sha256": "3a2e120c47ec2e81474490b64bc8a9528b8c03eaf192edd44743193a7d1081e8",
       "executable": false
     },
     "tests/adoption/harness.mjs": {

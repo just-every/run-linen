@@ -67,6 +67,14 @@ for (const [name, email, sourceId] of [
   });
 }
 
+test('an unbound reused email needs matching identity details before it can receive ticket history', async () => {
+  const body = {...roster(802,'owner@example.test','Former','Holder'), account:'reassigned-email'};
+  const result = await provision(body);
+  assert.equal(result.created, 0);
+  assert.deepEqual(result.receipt.entities.requester, {input:1, carried:0, notCarried:1});
+  assert.deepEqual(result.receipt.ticketIdentities, {});
+});
+
 test('malformed or duplicate-key roster JSON is a client error', async () => {
   for (const json of ['{', '{"requesters":[],"requesters":[]}']) {
     const body = {account:'review',files:[{name:'people.json',format:'requesters-json',base64:Buffer.from(json).toString('base64')}]};
