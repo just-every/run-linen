@@ -31,7 +31,7 @@ try {
   }
   assert.ok(ready, output)
   assert.deepEqual(await (await fetch(`${origin}/health`)).json(), {
-    status: 'ok', ok: true,
+    status: 'ok', ok: true, version: null,
     deployment: { sourceSha: null, fingerprint: null, versionId: null },
   })
   const branding = JSON.parse(await readFile(new URL('../src/branding.json', import.meta.url)))
