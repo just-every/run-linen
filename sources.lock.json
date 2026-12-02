@@ -669,7 +669,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "af33a72d437159628c1f08aebe50fc931ea4ab4d5c5863880a0b761eb9c65886",
+      "sha256": "9416b0678e25a83716f4c23af4207545261df7f4e994e4075da67a3409c8d5b9",
       "executable": false
     },
     "docs/ci-shards.md": {
@@ -1313,7 +1313,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "62964802561235ed1f1a0df07cd51cb06711830df5ddcdc60e058fd995c6847d",
+      "sha256": "3cefb4347cacbb653f91fb3311ab8c55ce535b43e4a4c05f718faf6a80801557",
       "executable": false
     },
     "package.json": {
@@ -6797,7 +6797,7 @@
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
-      "sha256": "95e6b418bdcfd6f760fcc25d604cc9f31e0c744c069a2864da9acc9b07f4ac2e",
+      "sha256": "90bb19b946093d41cd6f47e9c10dfc62013d3064bcbcc299ee02a31bed660288",
       "executable": false
     },
     "tests/platform/config-runtime.mjs": {
