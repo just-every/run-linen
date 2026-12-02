@@ -1,8 +1,8 @@
 {
-  "version": "0.1.3",
-  "previousVersion": "0.1.2",
-  "publicReleaseNotes": "Pin rer 0.2.160 and run the focused native sign-in and agent-door check over direct local HTTP so the MCP ticket read after erasure completes on a busy developer machine.",
+  "version": "0.1.4",
+  "previousVersion": "0.1.3",
+  "publicReleaseNotes": "rer 0.2.177: setup finishes inside an agent sandbox that refuses ps.",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Upgrade in place from 0.1.2. This patch changes the local platform test fixture and has no migrations. Retain existing resource identities and backups."
+  "agentUpdateInstructions": "Back up the installation, retain existing resource identities, update to the tagged source, and rebuild. No database migrations are required."
 }

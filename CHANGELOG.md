@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 (2 Dec 2026)
+
+- rer 0.2.177: setup finishes inside an agent sandbox that refuses ps.
+
 ## 0.1.3 (1 Dec 2026)
 
 - Pin `@runeditrun/rer` to `0.2.160`.
