@@ -391,6 +391,15 @@ try{
  await writeFile(statePath,JSON.stringify({kind:'rer-deploy-owner-state',project:'runeditrun/linen',environment:'production',accountId:commandEnvironment.CLOUDFLARE_ACCOUNT_ID,worker:'linen'}))
  assert.match(await run(['exec','rer','deploy','--dry-run'],4),/must retain Worker linen/)
  await rm(statePath)
+ // Satisfy the CLI's company-answer preflight to reach the retained-resource guard.
+ const firstRunPath=join(root,'src','first-run.json')
+ const firstRun=JSON.parse(await readFile(firstRunPath,'utf8'))
+ firstRun.content={
+  name:'Archive verification desk',
+  supportEmail:'help@example.test',
+  requestTypes:[{name:'Repair desk help'}],
+ }
+ await writeFile(firstRunPath,JSON.stringify(firstRun)+'\n')
  // Only the paid/network edge is faked. The actual rer command must stop on
  // verified live legacy bindings before any build, upload or provider mutation.
  commandEnvironment.NODE_OPTIONS=`${commandEnvironment.NODE_OPTIONS??''} --import ${pathToFileURL(join(root,'tests/platform/deploy-edge.mjs'))}`.trim()

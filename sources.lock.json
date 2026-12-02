@@ -1305,7 +1305,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "e07c3373f4f24dfae3cd0fc7943f7dc94b8b387f113994301938ae6efb8cdf66",
+      "sha256": "0e576acfeac9c5101ec62288f676606e76aebe96931004aef6a661f4e929fe67",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -6793,7 +6793,7 @@
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
-      "sha256": "05fe960709389528b6f72f9711963a2f7df4f635af6adc624a30ee28124e5f8e",
+      "sha256": "ec791aab9f2c3cbe52839100f22b384dd3df0d2607ce8cbc79daaa88f0995f74",
       "executable": false
     },
     "tests/platform/config-runtime.mjs": {
