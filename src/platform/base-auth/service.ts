@@ -20,7 +20,7 @@ export function operatorAuth(env:Env){
   const sender=env.MAIL_PROVIDER==='development'?createMailSender({provider:'development',mode:'development'}):createMailSender({provider:env.MAIL_PROVIDER,mode:'production',apiKey:env.MAIL_API_KEY,relayUrl:env.MAIL_RELAY_URL,...(env.MAIL_ACCOUNT_ID?{accountId:env.MAIL_ACCOUNT_ID}:{})})
   return sender.send(message)
  }}
- const auth=createOperatorAuth({db:env.DB,accounts:nativeAccounts(store),proofs:nativeProofs(store),config:{origin,OWNER_EMAIL:env.OWNER_EMAIL||'owner@localhost.test',SESSION_SECRET:env.SESSION_SECRET,SETUP_TOKEN:env.SETUP_TOKEN||env.BOOTSTRAP_TOKEN,local,MAIL_FROM:env.MAIL_FROM||'auth@localhost.test',branding:{productName:theme.productName,accentColor:theme.accentColor,signInPath:'/signin',theme:theme.href}},mailSender,clientIp:request=>local?'local-loopback':request.headers.get('CF-Connecting-IP')||''})
+ const auth=createOperatorAuth({db:env.DB,accounts:nativeAccounts(store,env),proofs:nativeProofs(store),config:{origin,OWNER_EMAIL:env.OWNER_EMAIL||'owner@localhost.test',SESSION_SECRET:env.SESSION_SECRET,SETUP_TOKEN:env.SETUP_TOKEN||env.BOOTSTRAP_TOKEN,local,MAIL_FROM:env.MAIL_FROM||'auth@localhost.test',branding:{productName:theme.productName,accentColor:theme.accentColor,signInPath:'/signin',theme:theme.href}},mailSender,clientIp:request=>local?'local-loopback':request.headers.get('CF-Connecting-IP')||''})
  const ownerSignIn=nativeOwnerSignIn(store,{origin,local})
  if(!mailOff)return {...auth,...ownerSignIn}
  const refuseMail=async(request:Request)=>{

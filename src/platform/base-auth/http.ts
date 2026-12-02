@@ -1,4 +1,5 @@
 import { createAuthHandler, devGate, devNotFound } from '../../modules/operator-auth/index.mjs'
+import { firstDeskLobby } from '../../features/first-desk/lobby'
 import { lobbyResponse } from '../../base/lobby'
 import { setupStateResponse, claimedWhen, admitted } from '../../base/setup-state'
 import type { Env } from '../types'
@@ -19,6 +20,7 @@ export async function baseAuthResponse(request:Request,original:Env):Promise<Res
  }
  if(path.startsWith('/__dev/')||path==='/auth/dev/enter')return devNotFound()
  const state=await setupStateResponse(request,env,claimed);if(state)return state
+ const desk=await firstDeskLobby(request,env,()=>operatorAuth(env).getSession(request));if(desk)return desk
  const lobby=await lobbyResponse(request,env,identity,claimed);if(lobby)return lobby
  if(!path.startsWith('/auth/')&&!['/signin','/setup','/app'].includes(path))return null
  if(!admitted(request,env.AUTH_ORIGIN))return new Response('Not found',{status:404,headers})

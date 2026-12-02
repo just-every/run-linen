@@ -6,6 +6,7 @@ import {createRequire} from 'node:module'
 import {createServer} from 'node:net'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {agentPolicyFixture} from './agent-door-fixture.mjs'
 import {mailEdge} from './mail-edge.mjs'
 
@@ -13,7 +14,7 @@ const require=createRequire(import.meta.resolve('wrangler/package.json'))
 const {build}=require('esbuild')
 const {Miniflare,convertV4MiniflareOptions}=require('miniflare')
 
-export async function startBaseAuthServer() {
+export async function startBaseAuthServer({ firstRun, demo = false } = {}) {
  const socket=createServer()
  socket.listen(0,'127.0.0.1')
  await once(socket,'listening')
@@ -25,7 +26,7 @@ export async function startBaseAuthServer() {
  const policyFixture=await agentPolicyFixture(origin)
  const key='synthetic-dev-key-000000000000000000000000000000000000'
  const secret='synthetic-session-secret-0000000000000000000000000000'
- const bindings={RER_BUSINESS_TRUST:policyFixture.trust,SESSION_SECRET:secret,SETUP_TOKEN:secret,ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),OWNER_EMAIL:'owner@example.test',AUTH_ORIGIN:origin,APP_ORIGIN:'http://localhost:1',AUTH_LOCAL:'true',MAIL_PROVIDER:'resend',MAIL_API_KEY:'synthetic-provider-key',MAIL_FROM:'auth@localhost.test',RER_DEV_KEY:key}
+ const bindings={...(demo?{RER_DEMO:'1'}:{}),RER_BUSINESS_TRUST:policyFixture.trust,SESSION_SECRET:secret,SETUP_TOKEN:secret,ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),OWNER_EMAIL:'owner@example.test',AUTH_ORIGIN:origin,APP_ORIGIN:'http://localhost:1',AUTH_LOCAL:'true',MAIL_PROVIDER:'resend',MAIL_API_KEY:'synthetic-provider-key',MAIL_FROM:'auth@localhost.test',RER_DEV_KEY:key}
  const compatibilityDate='2026-09-08',compatibilityFlags=['nodejs_compat']
  const databaseId='local-linen'
  const dir=await mkdtemp(join(tmpdir(),'linen-base-auth-'))
@@ -35,8 +36,12 @@ export async function startBaseAuthServer() {
   finally { await rm(dir,{recursive:true,force:true}) }
  }
  try {
+  const firstDeskImports=firstRun ? `
+import {withFirstRun} from ${JSON.stringify(fileURLToPath(import.meta.resolve('@runeditrun/rer/modules/first-run')))};
+import {applyFirstDesk} from ${JSON.stringify(resolve('src/features/first-desk/setup.ts'))};` : ''
   const config=join(dir,'wrangler.json'),entry=join(dir,'worker.ts'),file=join(dir,'schema.sql')
-  await writeFile(entry,`${mailEdge}
+  await writeFile(entry,`${firstDeskImports}
+${mailEdge}
 import {baseAuthResponse} from ${JSON.stringify(resolve('src/platform/base-auth/http.ts'))};
 import {createApplication} from ${JSON.stringify(resolve('src/application.ts'))};
 import {originBindings} from ${JSON.stringify(resolve('src/platform/base-auth/service.ts'))};
@@ -48,7 +53,7 @@ const production={async fetch(request, env, context) {
  env=originBindings(env);
  return await baseAuthResponse(request,env)??app.fetch(request,env,context);
 }};
-const development=withNativeDevIdentity(production);
+const development=withNativeDevIdentity(${firstRun ? `withFirstRun(production, {content: ${JSON.stringify(firstRun)}, apply: applyFirstDesk})` : 'production'});
 export default {fetch(request, env, context) {
  if(request.headers.get('x-test-mail-off')==='yes')return production.fetch(request,{...env,MAIL_PROVIDER:'none',MAIL_FROM:undefined,MAIL_API_KEY:undefined},context);
  if(request.headers.get('x-test-production')==='yes')return production.fetch(request,{...env,AUTH_LOCAL:'false'},context);

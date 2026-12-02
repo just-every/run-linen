@@ -501,6 +501,7 @@
           "src/router.tsx",
           "src/routes",
           "src/branding.json",
+          "src/first-run.json",
           "public",
           "migrations",
           "tests",

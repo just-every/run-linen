@@ -1,3 +1,4 @@
+import { firstDeskStatements, readFirstDesk } from '../features/first-desk/setup'
 import { registerSandboxRoutes } from './sandboxes'
 import { registerSandboxWorkflowRoutes } from './sandbox-workflows'
 import { Hono } from 'hono'
@@ -22,8 +23,10 @@ export function platformApp(){
   const email=requiredString(b.email,'email',320).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new ApiError(400,'invalid_email','Valid email required')
   if(c.env.SETUP_TOKEN&&c.env.OWNER_EMAIL&&email!==c.env.OWNER_EMAIL.trim().toLowerCase())throw new ApiError(403,'bootstrap_denied','Configured owner email required')
   const name=requiredString(b.name,'name',120), workspaceName=requiredString(b.workspaceName,'workspaceName',120),hash=await passwordHash(b.password as string),uid=id(),wid=id(),time=now()
+  const desk=await readFirstDesk(c.env)
   try{await c.env.DB.batch([
    c.env.DB.prepare('INSERT INTO bootstrap_lock VALUES(1)'),c.env.DB.prepare('INSERT INTO workspaces VALUES(?,?,?)').bind(wid,workspaceName,time),c.env.DB.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(uid,email,name,hash,time),c.env.DB.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(wid,uid,JSON.stringify(['owner'])),c.env.DB.prepare('INSERT INTO workspace_settings(workspace_id) VALUES(?)').bind(wid),
+   ...firstDeskStatements(c.env.DB,desk,wid,uid,time),
   ])}catch(e){if(await c.env.DB.prepare('SELECT 1 FROM bootstrap_lock UNION ALL SELECT 1 FROM users UNION ALL SELECT 1 FROM workspaces UNION ALL SELECT 1 FROM platform_first_run LIMIT 1').first())throw new ApiError(409,'already_configured','Installation already has an owner');throw e}
   await createSession(c,uid,wid);return c.json({created:true},201)
  })

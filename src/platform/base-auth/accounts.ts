@@ -1,8 +1,9 @@
 import type { NativeAccountsAdapter } from '../../modules/operator-auth/index.mjs'
-import type { Role } from '../types'
+import { firstDeskStatements, readFirstDesk } from '../../features/first-desk/setup'
+import type { Env, Role } from '../types'
 import { hashToken } from '../crypto'
 import { cookie, rawCookie, personSelect, project, type PersonRow, type Person, type Store } from './store'
-export function nativeAccounts(store:Store):NativeAccountsAdapter<Role>{
+export function nativeAccounts(store:Store, env:Env):NativeAccountsAdapter<Role>{
  const {db,byId,byEmail,fence,guard,transaction,sessionInsert}=store
  return {
   findById:byId,findByEmail:byEmail,
@@ -23,8 +24,8 @@ export function nativeAccounts(store:Store):NativeAccountsAdapter<Role>{
    if(await db.prepare('SELECT 1 FROM bootstrap_lock UNION ALL SELECT 1 FROM users UNION ALL SELECT 1 FROM workspaces UNION ALL SELECT 1 FROM platform_first_run LIMIT 1').first())return null
    const uid=crypto.randomUUID(),wid=crypto.randomUUID(),time=new Date(now).toISOString()
    const p:Person={id:uid,email,displayName:displayName.trim().slice(0,120)||'Owner',role:'owner',owner:true,status:'active',version:2,createdAt:now,workspaceId:wid}
-   const issued=await sessionInsert(request,p,'native',now)
-   try{if(!await transaction([db.prepare('INSERT INTO bootstrap_lock VALUES(1)'),db.prepare('INSERT INTO workspaces VALUES(?,?,?)').bind(wid,'Linen',time),db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(uid,email,p.displayName,'!email-link',time),db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(wid,uid,'["owner"]'),db.prepare('INSERT INTO workspace_settings(workspace_id) VALUES(?)').bind(wid),...issued.statements]))return null}
+   const issued=await sessionInsert(request,p,'native',now),desk=await readFirstDesk(env)
+   try{if(!await transaction([db.prepare('INSERT INTO bootstrap_lock VALUES(1)'),db.prepare('INSERT INTO workspaces VALUES(?,?,?)').bind(wid,desk?.company_name??'Linen',time),db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(uid,email,p.displayName,'!email-link',time),db.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(wid,uid,'["owner"]'),db.prepare('INSERT INTO workspace_settings(workspace_id) VALUES(?)').bind(wid),...firstDeskStatements(db,desk,wid,uid,time),...issued.statements]))return null}
    catch(error){if(String(error).includes('installation_already_claimed')||String(error).includes('UNIQUE constraint failed: bootstrap_lock'))return null;throw error}
    return {...issued.completed,returnTo}
   },

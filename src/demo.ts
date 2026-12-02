@@ -22,7 +22,7 @@ export async function demoBindings(env: Env): Promise<Env> {
 }
 
 export async function demoOwner(env: Env) {
- return (await nativeAccounts(nativeStore(env)).owner())?.email ?? null
+ return (await nativeAccounts(nativeStore(env), env).owner())?.email ?? null
 }
 
 /** Only the demo accepts this transport; ordinary Linen keeps its existing auth routes. */

@@ -32,6 +32,9 @@ rer dev
 Open the local address printed by RER (`RER_READY` or `RER_OPEN`); RER selects
 and records an available port. The installed Lobby is at `/`, first-run owner
 setup is at `/setup`, and the Linen application is at `/app`.
+For a fresh desk, `rer setup --answers FILE` can open a company-branded help
+page at `/` and a ready-to-use staff request catalog. See the answers example
+in [ONBOARDING.md](ONBOARDING.md).
 
 Linen is an owned IT service system. Its intended employee experience centers on
 one conversation and a concise **Needs your decision** view, with contextual
@@ -82,7 +85,7 @@ A development companion is not endpoint management.
 
 Linen's source is developed in the public repository
 [just-every/run-linen](https://github.com/just-every/run-linen). The RER package is
-`@runeditrun/rer` version `0.2.160`. Publishing source does not deploy Linen,
+`@runeditrun/rer` version `0.2.174`. Publishing source does not deploy Linen,
 configure a provider, or satisfy an acceptance gate.
 
 ## Preserved product requirements
