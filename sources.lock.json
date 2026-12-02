@@ -669,7 +669,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "4178f61391cbfbe75e180704236fb1cf0784b7a8416658ba2f38addbe3c876b7",
+      "sha256": "af33a72d437159628c1f08aebe50fc931ea4ab4d5c5863880a0b761eb9c65886",
       "executable": false
     },
     "docs/ci-shards.md": {
@@ -1305,7 +1305,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "0e576acfeac9c5101ec62288f676606e76aebe96931004aef6a661f4e929fe67",
+      "sha256": "cf79f20f506bf848d40b3867b6329d0f6c41141d96038daac1a44707027541f5",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "scripts/installer/transfer.mjs": {
-      "sha256": "3c606ba48d126176b9f700df7a712111d15accfb121882eb5c682d190692db78",
+      "sha256": "ffbd8857f5b10e11fe8880df1d7fc52a5077afe714ae3ee00be6e08dec4f456f",
       "executable": false
     },
     "scripts/installer/ui/background.svg": {
@@ -2428,12 +2428,16 @@
       "sha256": "9f27cd8f85cfbff754d756aa38b827e6d5d78e4075a49ca7d0fadcbdc0de0af6",
       "executable": false
     },
+    "src/features/first-desk/content.mjs": {
+      "sha256": "160055ce957ca09c6fb5c23b48e41a941dbd81a60e83672020056cf9233e1147",
+      "executable": false
+    },
     "src/features/first-desk/lobby.ts": {
-      "sha256": "6ab65753eecd94cea180373c3030732321436e74d3090ba99df737522f095ef4",
+      "sha256": "ca39af1a38e10fa73a22d6c041147f2fb299e06773d62a8913642be1b97b02a5",
       "executable": false
     },
     "src/features/first-desk/setup.ts": {
-      "sha256": "152f7c865de94534c36fff1262f3b14c7e84bfed9482ccfba75ff3cae48f634e",
+      "sha256": "8eadc163b460e716ac5e238280e9586b34202bfc7901a09af458da68e20da994",
       "executable": false
     },
     "src/features/history/adoption.ts": {
@@ -5669,7 +5673,7 @@
       "executable": false
     },
     "src/platform/portability-policy.mjs": {
-      "sha256": "c5f518be4e0c2c2553c726655119dcc23742b62ba0ce9b742017119354da7130",
+      "sha256": "06131f3b0ea3c274a0e24c170ee46068500f57bc4eb505b9a26649532e64809f",
       "executable": false
     },
     "src/platform/privacy.ts": {
@@ -5677,7 +5681,7 @@
       "executable": false
     },
     "src/platform/routes.ts": {
-      "sha256": "41a7764aab210ab86c346ca8b954fee05c44e9407c8ea13c178f6683180068d7",
+      "sha256": "2b39982366266e1b6309845cb366e711749ae4abd7999d5a4365b585a3974a97",
       "executable": false
     },
     "src/platform/sandbox-approvals.ts": {
@@ -6793,7 +6797,7 @@
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
-      "sha256": "ec791aab9f2c3cbe52839100f22b384dd3df0d2607ce8cbc79daaa88f0995f74",
+      "sha256": "95e6b418bdcfd6f760fcc25d604cc9f31e0c744c069a2864da9acc9b07f4ac2e",
       "executable": false
     },
     "tests/platform/config-runtime.mjs": {
@@ -6809,7 +6813,7 @@
       "executable": false
     },
     "tests/platform/first-desk-runtime.mjs": {
-      "sha256": "fa33b2eb709f93772a8796cadc2a3febcd7532bbcf1dab1a4bd4e6692c7c3593",
+      "sha256": "a95d93c0dbc66cf2fc5a8338be0398ce71d7a700161648ebdb45b69be7a5ae64",
       "executable": false
     },
     "tests/platform/mail-edge.mjs": {

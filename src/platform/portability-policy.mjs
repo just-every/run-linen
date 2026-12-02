@@ -1,10 +1,13 @@
 import { prepareArchiveIdentityProjection } from '../features/history/archive-identities.mjs';
+import { validArchivedFirstDesk } from '../features/first-desk/content.mjs';
 import { historyExportRow,validateHistoryStaged } from '../features/history/portability.mjs';
 // Retain accounts, memberships, all domain history, Freshservice custody and R2
 // bytes. An archive is data custody, never permission to resume remote effects.
 export const portabilityPolicy={
  product:'runeditrun/linen',
- replaceableTables:['platform_auth_policy'],
+ // A starter desk can exist before the first claim. The archive replaces it;
+ // retained workspaces and owners still require an empty restore destination.
+ replaceableTables:['platform_auth_policy','linen_first_desk'],
  // Retain relay memberships, suppression digests and the public help desk.
  // The first-run hash is runtime bookkeeping that setup can recreate.
  excludeTables:['rer_first_run','svc_software_guards','work_bi_checkpoints','configuration_masked_epochs','configuration_masked_records','configuration_sandboxes','history_service_rewrite_permits','history_archive_origin','history_write_guards','work_approval_mail_subscriptions','platform_archive_recovery','sessions','login_limits','platform_auth_session_proofs','platform_auth_links','platform_auth_steps','platform_auth_limits','platform_auth_guard','oa_owner_signins','agent_door_replay_aliases','execution_secrets'],
@@ -16,6 +19,11 @@ export const portabilityPolicy={
  // credential before native restore can write objects or records.
  async validateStaged({db,tables,projectArchiveRow}){
   if(!await validateHistoryStaged(db,tables,projectArchiveRow))return false;
+  const deskTable=tables.linen_first_desk;
+  if(deskTable){
+   const desk=await db.prepare(`SELECT * FROM "${deskTable.replaceAll('"','""')}"`).first();
+   if(desk&&!validArchivedFirstDesk(desk))return false;
+  }
   const rest=tables.rest_credentials;
   if(rest && await db.prepare(`SELECT 1 FROM "${rest.replaceAll('"','""')}" WHERE secret_hash IS NOT NULL OR state<>'revoked' LIMIT 1`).first())return false;
   const table=tables.mcp_credentials;

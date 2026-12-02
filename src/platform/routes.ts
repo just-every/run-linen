@@ -22,8 +22,8 @@ export function platformApp(){
   if(bootstrapToken&&b.bootstrapToken!==bootstrapToken)throw new ApiError(403,'bootstrap_denied','Installation token required')
   const email=requiredString(b.email,'email',320).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new ApiError(400,'invalid_email','Valid email required')
   if(c.env.SETUP_TOKEN&&c.env.OWNER_EMAIL&&email!==c.env.OWNER_EMAIL.trim().toLowerCase())throw new ApiError(403,'bootstrap_denied','Configured owner email required')
-  const name=requiredString(b.name,'name',120), workspaceName=requiredString(b.workspaceName,'workspaceName',120),hash=await passwordHash(b.password as string),uid=id(),wid=id(),time=now()
   const desk=await readFirstDesk(c.env)
+  const name=requiredString(b.name,'name',120),workspaceName=desk?.company_name??requiredString(b.workspaceName,'workspaceName',120),hash=await passwordHash(b.password as string),uid=id(),wid=id(),time=now()
   try{await c.env.DB.batch([
    c.env.DB.prepare('INSERT INTO bootstrap_lock VALUES(1)'),c.env.DB.prepare('INSERT INTO workspaces VALUES(?,?,?)').bind(wid,workspaceName,time),c.env.DB.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(uid,email,name,hash,time),c.env.DB.prepare('INSERT INTO memberships VALUES(?,?,?,1)').bind(wid,uid,JSON.stringify(['owner'])),c.env.DB.prepare('INSERT INTO workspace_settings(workspace_id) VALUES(?)').bind(wid),
    ...firstDeskStatements(c.env.DB,desk,wid,uid,time),

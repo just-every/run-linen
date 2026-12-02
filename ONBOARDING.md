@@ -49,8 +49,8 @@ existing accounts. The first owner confirms their account at `/setup`.
 `requestTypes` are internal IT requests handled by staff. If omitted, Linen
 starts with three request types for IT issues, work devices, and software or
 access help. Pass an empty list to use only the general request form. Setup
-creates the catalog during the first owner claim and records the installer in the
-workspace audit. Repeating setup leaves the installed desk and its catalog as
+trims names and creates one entry per distinct name during the first owner
+claim, recording the installer in the workspace audit. Repeating setup leaves the installed desk and its catalog as
 they are. Set up the public landing and starter catalog before the first owner
 claim. Keep the answers in the company's own checkout. For production, RER
 requires an explicit public support email and company request types when the

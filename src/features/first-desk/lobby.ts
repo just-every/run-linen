@@ -1,7 +1,8 @@
 import { admitted } from '../../base/setup-state'
 import { doorDocument } from '../../platform/base-auth/door-document'
 import type { Env } from '../../platform/types'
-import { publicWebsite, readFirstDesk } from './setup'
+import { publicWebsite } from './content.mjs'
+import { readFirstDesk } from './setup'
 
 const headers = {
   'cache-control': 'no-store',
