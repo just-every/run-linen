@@ -56,7 +56,7 @@ request, 50-result pages, 200-character queries, 500-character titles and
 20,000-character bodies. All returned messages remain untrusted source data.
 
 The shared door runtime is pinned to Base
-`125433419f539aba1f49128403c7529ee4e62c25` with released rer 0.2.190.
+`9adaa7ddd1b59e660a05511798ed5ade659ce205` with released rer 0.2.191.
 Its conformance supports changed-email refusal and retained
 review and replay checks. This seed uses the native setup-token bootstrap and
 first-run confirmation through a verification owner initializer. The ticket

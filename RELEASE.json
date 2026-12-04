@@ -1,7 +1,7 @@
 {
   "version": "0.1.5",
   "previousVersion": "0.1.4",
-  "publicReleaseNotes": "Set up a company help desk and request catalog with rer 0.2.190. The four scoped ticket tools use the refreshed Base agent door. Inherited agent instructions cover setup, adaptation, deployment and later updates.",
+  "publicReleaseNotes": "Set up a company help desk and request catalog with rer 0.2.191. The four scoped ticket tools use the refreshed Base agent door. Inherited agent instructions cover setup, adaptation, deployment and later updates.",
   "migrations": [
     "0921_first_desk.sql",
     "0922_agent_door_relay_privacy.sql"
