@@ -33,7 +33,7 @@ The primary journey: an employee asks for help in Slack, Teams, email or the por
 - Done means every acceptance point passes through Linen's own doors (product routes, documented API and MCP, provider sandboxes or official-schema fakes at the network edge, seeded scale runs) in a recorded Verify run. A local test or fixture provider does not establish live-provider, hosted or owner acceptance; a partial row names what exists and its Gap names what is missing, and a missing row has no implementation.
 - Real-world proof Linen cannot produce in its own repository (store and marketplace listings, a human screen-reader pass, a VPAT, real vendor tenants, owner acceptance) is in the Field proof register; it never blocks done.
 - Existing clause IDs are preserved: the E1–E7 employee floor, A1–A7 safeguards, O1–O3 flagship operations and F1–F7 frontier extensions keep their meaning, and the `AREA-NNN` clauses spell out the complete category job those clauses summarize. Difficulty (provider applications, native apps, connector breadth) is engineering work, never a reason to narrow the product. Door rules D-1 to D-7 are stated once below; a clause that lists them proves them at its own door.
-- ACCEPTANCE.md and docs/CLAIMS.md are generated from this file. Rulings are in RULINGS.md, history in CHANGELOG.md, and mechanism in docs/.
+- ACCEPTANCE.md and docs/CLAIMS.md are generated from this file. Contract decisions and mechanism are in `docs/contract/mechanism.md`. See CHANGELOG.md for release history.
 
 ## Door rules
 

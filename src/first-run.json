@@ -1,0 +1,14 @@
+{
+  "opens": "the public help desk at / and the staff request catalog at /app after sign-in",
+  "takes": {
+    "supportEmail": { "label": "public support email", "optional": true },
+    "requestTypes": {
+      "label": "staff request types",
+      "default": [
+        { "name": "Report an IT issue" },
+        { "name": "Get help with a work device" },
+        { "name": "Ask for help with software or access" }
+      ]
+    }
+  }
+}

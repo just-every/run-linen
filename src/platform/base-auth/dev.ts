@@ -12,7 +12,7 @@ export const DEV_LAYER_MARKER='rer-dev-layer:local-only-never-deploy'
 export function withNativeDevIdentity(worker:ExportedHandler<Env>):ExportedHandler<Env>{return {...worker,async fetch(request,original,execution){
  const env=originBindings(original),gate=localEnabled(env)?devGate({key:env.RER_DEV_KEY,origin:env.AUTH_ORIGIN,local:true}):null,path=new URL(request.url).pathname
  registerDevAdmission(gate?r=>gate.admits(r):null)
- const store=nativeStore(env),accounts=nativeAccounts(store)
+ const store=nativeStore(env),accounts=nativeAccounts(store,env)
  const owner=await accounts.owner()
  // Personas refer to existing native members only. Dev never invents an owner or expands a role.
  const rows=gate?await env.DB.prepare(`SELECT DISTINCT u.email,u.id FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.active=1 ORDER BY u.id`).all<{email:string,id:string}>():{results:[]}

@@ -45,6 +45,8 @@ export function supported(table: string) { return (nativeTables as readonly stri
 // Deliberate exclusions are checked against the actual migrated schema in tests.
 // Credentials, live authority, locks and derivative recovery indexes are never restored.
 export const excludedTables: Record<string,string> = {
+ linen_first_desk:'installation public help desk; retained in full-installation archives',
+ rer_first_run:'first-run hash bookkeeping; excluded from all archives',
  bs_settings:'signed installation Business settings; never workspace import authority',
  bs_overrides:'installation Business overrides; retained in full-installation archives',
  bs_logo:'installation Business branding; retained in full-installation archives',

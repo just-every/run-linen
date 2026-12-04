@@ -10,9 +10,11 @@ embedded agents, and `emit(event)` for native person actions. `handle` returns
 `null` outside its routes; the edition keeps its existing router. Public exports
 also include `defineTool`, `ToolRefusal`, `operatorAuthPeople` and runtime types.
 Keep this code out of browser bundles. Apply `schema/agent-door.sql` through a
-new numbered edition migration before using the database-backed runtime. The policy singleton is
-created only by an adopted policy or a person changing a setting, so a fresh
-or reset installation remains empty for archive restore.
+new numbered edition migration before using the database-backed runtime. The policy singleton
+is created on demand when recording policy or pause state or acquiring a decision lease.
+A fresh or reset installation has no policy row before one of these operations.
+
+An approved local agent can use its granted tool scopes immediately. The default local policy requires owner approval for payments and personal provider steps. A company can configure approval, review or denial for its other tools through the local policy endpoint. A paired installation uses the Business’s signed policy and honors its revocation, pause and expiry.
 
 ## Routes
 

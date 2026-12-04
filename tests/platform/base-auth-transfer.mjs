@@ -69,6 +69,8 @@ try{
  await rm(join(root,'.rer'),{recursive:true,force:true});
 
  let env=await open();const stamp=new Date().toISOString()
+ const archivedDesk={singleton:1,company_name:'Transfer repair desk',public_email:'repair@example.test',public_website:null,request_types:'["Monitor for training"]',applied_at:stamp};
+ await env.DB.prepare('INSERT INTO linen_first_desk VALUES(?,?,?,?,?,?)').bind(...Object.values(archivedDesk)).run();
  const retainedHrDepartment={id:'synthetic-linen-12005',workspace_id:'workspace',name:'synthetic-linen-12006',kind:'hr',active:1,revision:1,created_at:stamp,updated_at:stamp};
  const retainedRole={id:'synthetic-linen-12014',workspace_id:'workspace',department_id:'retained-facilities',name:'synthetic-linen-12015',permissions_json:JSON.stringify(['ticket.read','ticket.reply']),revision:3,active:1,created_by:'owner',created_at:stamp,updated_at:stamp};
  const retainedRoleMember={workspace_id:'workspace',role_id:retainedRole.id,user_id:'retained-staff',role_revision:3,revision:2,active:1,granted_by:'owner',created_at:stamp,updated_at:stamp};
@@ -214,8 +216,16 @@ try{
  let archivedAccessPolicy;for await(const record of fileRecords(archive))if(record.kind==='part')for(const item of record.items)if(item.kind==='row'&&item.table==='work_access_policies'&&item.row.id==='synthetic-linen-12010')archivedAccessPolicy=item.row;
  assert.ok(archivedAccessPolicy);assert.equal(archivedAccessPolicy.active,0,'LIFE-003 public rer export carries no active baseline authority');
  await run(['exec','rer','reset','--yes'])
- await run(['exec','rer','import','--input',archive,'--yes'])
+ // An unclaimed desk can already have served the destination's setup answers.
+ // The operator explicitly restores the source desk and every native row.
+ await run(['exec','wrangler','d1','migrations','apply','linen','--local','--persist-to','.wrangler/state','--config','wrangler.jsonc'])
  env=await open()
+ await env.DB.prepare('INSERT INTO linen_first_desk VALUES(?,?,?,?,?,?)').bind(1,'Destination starter desk','destination@example.test',null,'[]',stamp).run()
+ await close()
+ const restore=await run(['exec','rer','import','--input',archive,'--yes'])
+ assert.match(restore,/replaced.*starter desk/i)
+ env=await open()
+ assert.deepEqual(await env.DB.prepare('SELECT * FROM linen_first_desk').first(),archivedDesk)
  assert.equal((await env.DB.prepare('SELECT title FROM work_records WHERE id=?').bind('work').first()).title,'Retained real record')
  assert.equal(await(await env.ATTACHMENTS.get('workspace/private-file')).text(),'Private retained attachment')
  assert.equal(JSON.parse((await env.DB.prepare('SELECT settings_json FROM workspace_settings WHERE workspace_id="workspace"').first()).settings_json).executionHeld,true)
@@ -391,6 +401,15 @@ try{
  await writeFile(statePath,JSON.stringify({kind:'rer-deploy-owner-state',project:'runeditrun/linen',environment:'production',accountId:commandEnvironment.CLOUDFLARE_ACCOUNT_ID,worker:'linen'}))
  assert.match(await run(['exec','rer','deploy','--dry-run'],4),/must retain Worker linen/)
  await rm(statePath)
+ // Satisfy the CLI's company-answer preflight to reach the retained-resource guard.
+ const firstRunPath=join(root,'src','first-run.json')
+ const firstRun=JSON.parse(await readFile(firstRunPath,'utf8'))
+ firstRun.content={
+  name:'Archive verification desk',
+  supportEmail:'help@example.test',
+  requestTypes:[{name:'Repair desk help'}],
+ }
+ await writeFile(firstRunPath,JSON.stringify(firstRun)+'\n')
  // Only the paid/network edge is faked. The actual rer command must stop on
  // verified live legacy bindings before any build, upload or provider mutation.
  commandEnvironment.NODE_OPTIONS=`${commandEnvironment.NODE_OPTIONS??''} --import ${pathToFileURL(join(root,'tests/platform/deploy-edge.mjs'))}`.trim()

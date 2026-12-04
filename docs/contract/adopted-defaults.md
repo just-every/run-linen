@@ -1,6 +1,6 @@
 # Adopted defaults awaiting a ct ruling
 
-Defaults a build round adopted where no ct ruling existed yet, moved here from CONTRACT.md in the 28 October 2026 contract cleanup. Each stays in force until ct rules; a ct ruling goes to RULINGS.md. The adopted defaults that ct's 28 October ruling pass decided are now RL-101 to RL-108.
+Defaults a build round adopted where no ct ruling existed yet, moved here from CONTRACT.md in the 28 October 2026 contract cleanup. Each stays in force until a decision supersedes it. See [contract decisions](mechanism.md#contract-decisions) for RL-101 through RL-108.
 
 ## Branding and devices (CHANNEL-004)
 

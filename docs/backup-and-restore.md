@@ -23,8 +23,10 @@ An archive restores with the Linen release that made it. Restore into the same v
 you exported from (the same commit of this repository), then update Linen afterwards if you need
 to. Keep that release and its exact source/release identity with each archive.
 
-Restoring only goes into an empty installation, so it can never mix two workspaces. To restore
-over the copy on this computer, empty it first. `rer reset --yes` deletes this checkout's local
+Restore requires an installation without an owner or workspace. If you already opened an
+unclaimed starter desk, the restore replaces it with the archived help desk, or clears it
+if the archive has none. The import reports the change. To restore over a claimed copy on
+this computer, empty it first. `rer reset --yes` deletes this checkout's local
 Linen data, so make sure your backup is the one you want:
 
 ```sh

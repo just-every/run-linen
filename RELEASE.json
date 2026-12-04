@@ -1,8 +1,11 @@
 {
-  "version": "0.1.4",
-  "previousVersion": "0.1.3",
-  "publicReleaseNotes": "rer 0.2.177: setup finishes inside an agent sandbox that refuses ps.",
-  "migrations": [],
+  "version": "0.1.5",
+  "previousVersion": "0.1.4",
+  "publicReleaseNotes": "Set up a company help desk and request catalog with rer 0.2.190. The four scoped ticket tools use the refreshed Base agent door. Inherited agent instructions cover setup, adaptation, deployment and later updates.",
+  "migrations": [
+    "0921_first_desk.sql",
+    "0922_agent_door_relay_privacy.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation, retain existing resource identities, update to the tagged source, and rebuild. No database migrations are required."
+  "agentUpdateInstructions": "Back up the installation, retain existing resource identities, update to the tagged source, and apply both additive migrations. Rehearse on restored data before updating production."
 }

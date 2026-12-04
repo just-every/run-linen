@@ -54,7 +54,14 @@ try{
    return finalize(id,options)
   }
  }
+ const starterDesk=direction==='import'&&!resumed&&await proxy.env.DB.prepare('SELECT 1 FROM linen_first_desk').first()
  const result=resumed?{restored:true,resumed:true}:await(direction==='export'?exportArchive(service,path,['Sessions, bearer credentials, passwords and local outbox are excluded; provider execution must be reauthorized after restore.']):importArchive(service,path,[],journal))
- if(direction==='import'&&!resumed)await recordNativeRecovery(proxy.env.DB,archive)
+ if(direction==='import'&&!resumed){
+  await recordNativeRecovery(proxy.env.DB,archive)
+  if(starterDesk){
+   const restoredDesk=await proxy.env.DB.prepare('SELECT 1 FROM linen_first_desk').first()
+   console.log(restoredDesk?'Replaced the unclaimed starter desk with the archived help desk.':'Cleared the unclaimed starter desk because the archive has no help desk.')
+  }
+ }
  console.log(JSON.stringify(result))
 }finally{await proxy?.dispose()}

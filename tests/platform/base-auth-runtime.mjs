@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import surface from '../../agent-surface.json' with {type:'json'}
 import {createHash,randomBytes,randomUUID} from 'node:crypto'
 import {mcpToolCases} from './mcp-tools-cases.mjs'
 import {agentRpc,ticketCall,ticketTools} from './agent-door-fixture.mjs'
@@ -66,6 +67,10 @@ try {
   return {status:response.status,value:await response.json()};
  };
  const rpc=agentRpc(request);
+ const challenge=await request('/mcp',{method:'POST',body:{jsonrpc:'2.0',id:1,method:'tools/list'}});
+ assert.equal(challenge.status,401);
+ assert.equal(challenge.headers.get('www-authenticate'),`Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`);
+
  for(const bearer of [undefined,'linen_rest_synthetic-other-audience','linen_mcp_wrong']) {
   const denied=await request('/api/mcp',{method:'POST',
    headers:{'MCP-Protocol-Version':'2099-01-01','Mcp-Method':'tools/list',...(bearer?{Authorization:'Bearer '+bearer}:{})},
@@ -98,6 +103,15 @@ try {
  await policyFixture.adopt(request);
  assert.equal((await rpc(credential.secret,'initialize')).value.result.serverInfo.name,'Linen','API-003 authenticated MCP initialize');
  assert.deepEqual((await rpc(credential.secret)).value.result.tools.map(t=>t.name).sort(),ticketTools,'API-003 discovery lists the published four-tool registry; calls retain selected-subverb grants');
+ const discovery=await request('/mcp',{
+  method:'POST',headers:{Authorization:'Bearer '+credential.secret},
+  body:{jsonrpc:'2.0',id:2,method:'tools/list'},
+ });
+ assert.equal(discovery.status,200);
+ const names=(await discovery.json()).result.tools.map(tool=>tool.name).sort();
+ assert.deepEqual(names,surface.tools.map(tool=>tool.name).sort());
+ console.log('PASS /mcp: 401 with resource-metadata; authorized tools/list matches agent-surface.json ('+names.join(', ')+')');
+
  const legacyVersion='2025-06-18';
  const legacy=await request('/api/mcp',{method:'POST',headers:{Authorization:'Bearer '+credential.secret},
   body:{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:legacyVersion,capabilities:{},clientInfo:{name:'linen-native-check',version:'1'}}}});

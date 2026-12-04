@@ -720,7 +720,7 @@ function covCurrent(text) {
     }
   }
   const rulings = new Set();
-  for (const { text: value } of covVisibleLines(read('RULINGS.md') ?? '')) {
+  for (const { text: value } of covVisibleLines(read('docs/contract/mechanism.md') ?? '')) {
     const id = /^#{1,6}\s+(RL-\d+)\b/.exec(value)?.[1];
     if (id) rulings.add(id);
   }

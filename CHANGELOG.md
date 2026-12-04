@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5 (4 Dec 2026)
+
+- Pin rer 0.2.190 and refresh the shared agent door. Agents can discover Linen's four ticket tools under company policy and scoped native grants.
+- Set up a named help desk and staff request catalog from company answers. Starter records are created on fresh installations, and existing installations can update without these answers.
+- Use the inherited agent instructions for setup, adaptation, deployment and later updates.
+- Apply `0921_first_desk.sql` for the help desk and `0922_agent_door_relay_privacy.sql` for relay membership. Existing migration files stay byte-for-byte intact.
+
 ## 0.1.4 (2 Dec 2026)
 
 - rer 0.2.177: setup finishes inside an agent sandbox that refuses ps.
@@ -35,7 +42,7 @@ CONTRACT.md was rewritten to the RER contract standard from main `19816529116ae2
 
 - Oversized clauses were split into one-capability parts of at most eight acceptance points: CHANNEL-001 → CHANNEL-010; CATALOG-001 → CATALOG-007, CATALOG-008, CATALOG-009; CATALOG-002 → CATALOG-010, CATALOG-011; CATALOG-005 → CATALOG-012; DESK-001 → DESK-018; DESK-003 → DESK-019; DESK-004 → DESK-020; DESK-005 → DESK-021; DESK-007 → DESK-022; DESK-010 → DESK-023; DESK-011 → DESK-024; DESK-015 → DESK-025; DESK-016 → DESK-026; DESK-017 → DESK-027, DESK-028; LIFE-002 → LIFE-008; LIFE-003 → LIFE-009; PROB-002 → PROB-003; CHANGE-004 → CHANGE-009; CHANGE-005 → CHANGE-010; CHANGE-007 → CHANGE-011; KB-004 → KB-006; REPORT-005 → REPORT-006; API-001 → API-004; API-003 → API-005, API-006, API-007; SANDBOX-004 → SANDBOX-005, SANDBOX-006; MIGRATE-002 → MIGRATE-006; MIGRATE-003 → MIGRATE-007; MIGRATE-004 → MIGRATE-008; A6 → A8.
 - Repeated rules became door rules D-1 to D-7 (catalog doors, chat doors, mail doors, department boundaries, reporting attribution, inert imports and agents acting within their grants).
-- Rulings moved to RULINGS.md: RL-1 to RL-23 from the contract text, and ct's RL-101 to RL-108 from its 28 October ruling pass. Endpoints, stored kinds and refusal codes moved to `docs/contract/mechanism.md`; adopted defaults still awaiting ct moved to `docs/contract/adopted-defaults.md`; the hand-written ACCEPTANCE.md is kept as `docs/verify.md`.
+- RL-1 to RL-23 and RL-101 to RL-108 are recorded in [contract decisions](docs/contract/mechanism.md#contract-decisions). Endpoints, stored kinds and refusal codes moved to `docs/contract/mechanism.md`; adopted defaults still awaiting ct moved to `docs/contract/adopted-defaults.md`; the hand-written ACCEPTANCE.md is kept as `docs/verify.md`.
 - A11Y-001 moved to Base BASE-ACCESSIBILITY-001; the human VoiceOver audit and the VPAT are register rows R-4 and R-5. The Field proof register holds R-1 to R-8.
 - The Agent surface (SURFACE-001 to SURFACE-008) was added, and sentences that preset an approval or review for an agent were reworded as the risk class the step carries or the company's policy.
 - The homepage claims of run-linen.com were mapped for the first time (18 claims).
