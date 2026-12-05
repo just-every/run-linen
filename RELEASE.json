@@ -1,7 +1,7 @@
 {
   "version": "0.1.5",
   "previousVersion": "0.1.4",
-  "publicReleaseNotes": "Open a fresh Linen installation with a signed-in starter request catalog, or set up a named company help desk and custom catalog. Pins rer 0.2.199 and refreshes the Base agent door for Linen’s four scoped ticket tools. Inherited agent instructions cover setup, adaptation, deployment and later updates.",
+  "publicReleaseNotes": "Open a fresh Linen installation with a signed-in starter request catalog, or set up a named company help desk and custom catalog. Pins rer 0.2.200 and refreshes the Base agent door for Linen’s four scoped ticket tools. Inherited agent instructions cover setup, adaptation, deployment and later updates.",
   "migrations": [
     "0921_first_desk.sql",
     "0922_agent_door_relay_privacy.sql",

@@ -751,7 +751,7 @@
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "977b80bc5c4a75966e7c185b6a2bc2545e3c9b88",
+      "revision": "36a7223f47deb9d852b49389dac4834866f8f1ab",
       "files": {
         "src/modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
         "src/modules/agent-door/ADOPTING.md": "f937f72f9c9c7350f21b81c2dbe9921c06e5d80200e932603939bdf57255d856",
@@ -815,8 +815,8 @@
         "src/modules/agent-door/schema/replay-aliases.sql": "8ad6104039ba8ae3c07793e32d5ce4974bf440d56902c3b21d15d61bdfff27a8",
         "src/modules/agent-door/subscriptions.ts": "e13e70bd1b1cad93c47457b33f17e05562ebfd65be6c69009157a815b52b4a05",
         "src/modules/agent-door/target.ts": "4a0de4958e58b45fc0f5069df9b3cfd43e5fb519472cac64eca182621e7823b5",
-        "src/modules/agent-door/transport.ts": "fbbda7f1f48d3fd6f3d50254481540348353bfa476e8e6863bcd05aa7b898c23",
-        "src/modules/agent-door/types.ts": "f002cea47cbde57cfcb3ba9a75fecf9824cfd3dfb4aba5c41590c97cf45b14e8",
+        "src/modules/agent-door/transport.ts": "f41a838bc35a9f205c6bf3d546a42f9a9df1cfbd7078166f46759d75abca8176",
+        "src/modules/agent-door/types.ts": "5a3c956cd14a126ed4f9f70618e567656844a104b608e5e860f7392013bd31ef",
         "src/modules/agent-door/wire.ts": "3f708ef30806e3c6f6115f2be8421ca5add1b8ff7b1690b99a073e268998ba37"
       },
       "modes": {
@@ -984,6 +984,7 @@
         "modules/agent-door/tests/fixtures/schema-0.2.96/agent-door.sql",
         "modules/agent-door/tests/installer-grant.test.ts",
         "modules/agent-door/tests/mutation-tools.ts",
+        "modules/agent-door/tests/paired-delivery.mjs",
         "modules/agent-door/tests/runtime.mjs",
         "modules/agent-door/tests/schema-upgrade.test.ts",
         "modules/agent-door/tests/seed.ts",

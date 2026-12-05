@@ -2,7 +2,7 @@
 
 ## 0.1.5 (5 Dec 2026)
 
-- Pin rer 0.2.199 and refresh the shared agent door. Agents can discover Linen's four ticket tools under company policy and scoped native grants.
+- Pin rer 0.2.200 and refresh the shared agent door. Agents can discover Linen's four ticket tools under company policy and scoped native grants.
 - Open a fresh installation with three internal request types for IT issues, work devices, and software or access help. Company answers still set up a named help desk and custom staff catalog. Existing desks stay as configured.
 - Use the inherited agent instructions for setup, adaptation, deployment and later updates.
 - Apply `0921_first_desk.sql` for the help desk, `0922_agent_door_relay_privacy.sql` for relay membership, and `0923_agent_door_installer_grants.sql` for the Base agent-door schema. Existing migration files stay byte-for-byte intact.

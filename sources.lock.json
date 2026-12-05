@@ -6,7 +6,7 @@
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "3ce2f4bc6357b80a2a744ab7572160ca73eea08c5c627402957bce492f22b6a5"
+    "sha256": "cff8799694e7f910e548629e94a14af12f2cdf4eeb2a94e6d946d28c5a0c4137"
   },
   "components": [
     {
@@ -629,11 +629,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "1c4bc42ec9f158508fc14fc682fd09eebbd3d55b78fbf2f4e4c5189585f42c14",
+      "sha256": "f857dd011b6dc1ce0b007eb9a0ac9081e8e11a1b4ceb987b1e11fd75aad988c6",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c21e5695176299ddee4a65c8ef490b3e920f4ef11b9af0f74ea8ed6e5e65038f",
+      "sha256": "b955cbd3ad1a07cab871d70061381b083a97dca7faa53a63cb59f4f147e40e99",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1325,7 +1325,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "1232e6fcb589a574f94a2ba9d283ddcd1753eccc33f01e3e68fec57d18e7d4cd",
+      "sha256": "7c666f5ba631a02d1f40801b24c33e5bb436de998cf404b4335a886daeac4dbd",
       "executable": false
     },
     "packaging.json": {
@@ -1333,7 +1333,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "e58b09d60ce6188c0dcc5c3e2dea7baf092362628507705a0c4ed5abf4498b8c",
+      "sha256": "ea48e87ba6dfee57c6bd52ae3802ce3ab86cec755219b782cba0f49130e6fc90",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1593,7 +1593,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "a45b1094bf1dc97d10ef214ee54601078f148fd54a72173f2d01d04b62fcae13",
+      "sha256": "31c2a196288b93b1e91cd58e866fe9c8e8afd34e793b33b93dead59da1da8522",
       "executable": false
     },
     "rer-project.json": {
@@ -3973,11 +3973,11 @@
       "executable": false
     },
     "src/modules/agent-door/transport.ts": {
-      "sha256": "fbbda7f1f48d3fd6f3d50254481540348353bfa476e8e6863bcd05aa7b898c23",
+      "sha256": "f41a838bc35a9f205c6bf3d546a42f9a9df1cfbd7078166f46759d75abca8176",
       "executable": false
     },
     "src/modules/agent-door/types.ts": {
-      "sha256": "f002cea47cbde57cfcb3ba9a75fecf9824cfd3dfb4aba5c41590c97cf45b14e8",
+      "sha256": "5a3c956cd14a126ed4f9f70618e567656844a104b608e5e860f7392013bd31ef",
       "executable": false
     },
     "src/modules/agent-door/wire.ts": {
