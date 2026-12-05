@@ -10,5 +10,25 @@
         { "name": "Ask for help with software or access" }
       ]
     }
+  },
+  "starter": {
+    "whenEmpty": ["bootstrap_lock", "workspaces", "users", "platform_first_run", "work_catalog"],
+    "bootstrap": [
+      { "table": "history_archive_origin", "values": { "id": 1 }, "generated": ["origin"] },
+      { "table": "platform_auth_policy", "values": { "singleton": 1, "version": 1 } }
+    ],
+    "rows": [
+      {
+        "table": "linen_first_desk",
+        "values": {
+          "singleton": 1,
+          "company_name": "",
+          "public_email": null,
+          "public_website": null,
+          "request_types": "[\"Report an IT issue\",\"Get help with a work device\",\"Ask for help with software or access\"]",
+          "applied_at": "1970-01-01T00:00:00.000Z"
+        }
+      }
+    ]
   }
 }

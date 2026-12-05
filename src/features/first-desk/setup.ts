@@ -4,7 +4,7 @@ import { id, now } from '../../platform/http'
 import { normalizeFirstDesk } from './content.mjs'
 
 interface FirstDesk {
-  company_name: string
+  company_name: string | null
   public_email: string | null
   public_website: string | null
   request_types: string
@@ -28,7 +28,9 @@ export async function readFirstDesk(env: Env): Promise<FirstDesk | null> {
   // Native auth also serves stores from before the first desk migration.
   // The configured installer still requires the migration in applyFirstDesk.
   if (!await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='linen_first_desk'").first()) return null
-  return env.DB.prepare('SELECT company_name,public_email,public_website,request_types FROM linen_first_desk WHERE singleton=1').first<FirstDesk>()
+  // A company-independent starter supplies request types without naming the workspace.
+  return env.DB.prepare(`SELECT NULLIF(company_name, '') AS company_name, public_email, public_website, request_types
+    FROM linen_first_desk WHERE singleton=1`).first<FirstDesk>()
 }
 
 /** In the native owner claim's transaction, initialize the new owner's manual request catalog. */

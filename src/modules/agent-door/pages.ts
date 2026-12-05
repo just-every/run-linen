@@ -9,6 +9,7 @@ import { SCHEMA } from './policy/document.ts'
 import { reviewDoor, type reviewView } from './reviews.ts'
 import type { ApprovalDisplaySummary, Person, PolicyState, Runtime } from './types.ts'
 import { pageScript, pageStyle } from './page-style.ts'
+import { installerGrants } from './installer-grants.ts'
 import { actionName, activityOutcome, answers, approvalStatus, approverNames, className, decisionName, factsSentence, isIdentifier, measureText, policyAnswer, words } from './page-words.ts'
 
 type Approval = ReturnType<typeof approvalView>
@@ -126,6 +127,14 @@ function countTable(counts: Count[], since: number): string {
   return `<section aria-labelledby="week-title"><h2 id="week-title">This week</h2><p class="meta">Since ${time(since)}</p><table aria-labelledby="week-title"><thead><tr><th scope="col">Kind of action</th><th scope="col">Handled</th><th scope="col">Calls</th></tr></thead><tbody>${rows.map(row => `<tr><th scope="row">${escape(className(row.class))}</th><td>${escape(decisionName(row.decision))}</td><td data-agents-count data-class="${escape(row.class)}" data-decision="${escape(row.decision)}">${row.count}</td></tr>`).join('')}</tbody></table></section>`
 }
 
+type GrantView = Awaited<ReturnType<typeof installerGrants>>[number]
+const grantState: Record<string, string> = { active: 'Active', revoked: 'Revoked', superseded: 'Replaced by a newer grant', expired: 'Expired', key_withdrawn: 'Ended: its install key was withdrawn', job_withdrawn: 'Ended: the job is no longer offered', sponsor_changed: 'Ended: the owner changed' }
+function grantList(grants: GrantView[]): string {
+  if (!grants.length) return ''
+  const live = new Set(grants.filter(grant => grant.state === 'active').map(grant => grant.agent.id))
+  return `<section aria-labelledby="grants-title"><h2 id="grants-title">Agent grants</h2><p class="meta">Grants the installing agent gave itself under install authority. Revoking an agent ends its grants and refuses new ones.</p><ul class="stack">${grants.map(grant => `<li data-agent-grant="${escape(grant.id)}" data-agent-grant-state="${escape(grant.state)}"><p class="row-title">${escape(grant.agent.name)}</p><p class="meta">${escape(grant.job)}: ${escape(grant.scopes.join(', '))}</p><p class="meta">${escape(grantState[grant.state])} · granted ${time(grant.issued_at)} · ends ${time(grant.expires_at)}</p>${grant.state === 'active' && live.delete(grant.agent.id) ? action(`/agents/api/agents/${encodeURIComponent(grant.agent.id)}/revoke`, 'Revoke', `data-agent-revoke="${escape(grant.agent.id)}"`) : ''}</li>`).join('')}</ul></section>`
+}
+
 async function dashboard(rt: Runtime, request: Request, person: Person): Promise<Response> {
   const role = businessRole(rt.options.people, person), canAudit = role === 'owner' || role === 'editor'
   const today = Math.floor(rt.now() / 86400000), weekStart = (today - (new Date(rt.now()).getUTCDay() + 6) % 7) * 86400000
@@ -146,6 +155,7 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
   content += approvalFeed(rt, approvals.approvals) + reviewFeed(rt, reviews.reviews) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
   if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow))
   if (counts) content += countTable(counts.results, weekStart)
+  if (role === 'owner' && rt.options.installer) content += grantList(await installerGrants(rt))
   if (complete) content += policy
   return shell(rt, 'Agents', content + zone, 200, true)
 }

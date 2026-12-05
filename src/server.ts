@@ -22,4 +22,7 @@ const worker = {
  async scheduled(_controller,env){await processScheduledWork(await demoBindings(env))},
 } satisfies ExportedHandler<Env>
 const { content } = firstRun as typeof firstRun & { content?: FirstRunContent }
-export default withDemo(withFirstRun(worker, { content, apply: applyFirstDesk }), { seed: seedDemo, owner: demoOwner })
+const initialized = content
+ ? withFirstRun(worker, { content, apply: applyFirstDesk })
+ : withFirstRun<Env, typeof worker>(worker, { starter: firstRun.starter })
+export default withDemo(initialized, { seed: seedDemo, owner: demoOwner })

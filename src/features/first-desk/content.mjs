@@ -47,7 +47,10 @@ export function validArchivedFirstDesk(row) {
     const names = JSON.parse(row.request_types)
     const normalized = requestNames(names, name => name)
     publicWebsite(row.public_website)
-    return text(row.company_name, 'name', 120) === row.company_name
+    const validName = row.company_name === ''
+      ? row.public_email === null && row.public_website === null
+      : text(row.company_name, 'name', 120) === row.company_name
+    return validName
       && mailbox(row.public_email ?? undefined) === row.public_email
       && names.length === normalized.length
       && names.every((name, index) => name === normalized[index])

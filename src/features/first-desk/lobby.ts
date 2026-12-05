@@ -18,7 +18,7 @@ const escape = (value: string) => value.replace(/[&<>"']/g, c => ({
 export async function firstDeskLobby(request: Request, env: Env, signedIn: () => Promise<unknown>) {
   if (new URL(request.url).pathname !== '/' || !admitted(request, env.AUTH_ORIGIN)) return null
   const desk = await readFirstDesk(env)
-  if (!desk) return null
+  if (!desk?.company_name) return null
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { ...headers, allow: 'GET, HEAD' } })
   }

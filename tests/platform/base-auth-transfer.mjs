@@ -382,7 +382,13 @@ try{
  assert.ok((await readFile(resolve(root,'dist/server',artifact.main))).length,'The deploy artifact contains its Worker entry')
  // The public dry run validates the local plan without provider credentials or writes.
  commandEnvironment.MAIL_API_KEY='synthetic-dry-run-mail-key'
- const localPlan=await run(['exec','rer','deploy','--dry-run','--owner-name','synthetic-linen-4','--json'])
+ delete commandEnvironment.RER_DEPLOY_CONTROL
+ delete commandEnvironment.RER_DEPLOY_TRUST
+ const deployPlan=['exec','rer','deploy','--dry-run','--owner-name','synthetic-linen-4','--json']
+ assert.match(await run(deployPlan,4),/Isolated deploy requires RER_DEPLOY_CONTROL/)
+ // This disposable checkout runs the seed's legacy deploy hook directly.
+ commandEnvironment.RER_DEPLOY_TRUST='operator-trusted'
+ const localPlan=await run(deployPlan)
  const planned=localPlan.trim().split('\n').filter(line=>line.startsWith('{')).map(line=>JSON.parse(line)).findLast(event=>event.event==='result')
  assert.equal(planned.dryRun,true)
  assert.equal(planned.deployed,false)

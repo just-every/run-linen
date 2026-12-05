@@ -65,6 +65,7 @@ export const excludedTables: Record<string,string> = {
  agent_door_relay:'installation Business decision memberships; retained in full-installation archives',
  agent_door_retired_refs:'installation policy reference suppression digests; retained in full-installation archives',
  agent_door_replay_aliases:'installation-private replay custody; excluded from all archives',
+ agent_door_installer_grants:'installation authority; excluded from all archives',
  configuration_catalog_versions:'non-personal catalog gate history; portable fulfilment snapshots carry the retained manager gate',
  configuration_masked_epochs:'value-free local masked-copy concurrency fence; never portable authority',
  configuration_masked_records:'local fully masked ticket copies; excluded from portable archives and authority',

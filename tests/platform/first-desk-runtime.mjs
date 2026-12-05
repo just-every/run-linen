@@ -140,6 +140,12 @@ test('native restore rejects a desk that could not be served or claimed', async 
       await db.batch([db.prepare('DELETE FROM staged_desk'), insert.bind(content.name, website, names, '2026-12-02')])
       assert.equal(await portabilityPolicy.validateStaged(staged), valid, `staged desk with website ${website} and names ${names}`)
     }
+    await db.batch([db.prepare('DELETE FROM staged_desk'), insert.bind('', null, '["Report an IT issue"]', '1970-01-01')])
+    assert.equal(await portabilityPolicy.validateStaged(staged), true)
+    await db.prepare("UPDATE staged_desk SET public_email='help@example.test'").run()
+    assert.equal(await portabilityPolicy.validateStaged(staged), false)
+    await db.prepare("UPDATE staged_desk SET public_email=NULL, public_website='https://example.test/'").run()
+    assert.equal(await portabilityPolicy.validateStaged(staged), false)
   } finally {
     await close()
   }
