@@ -2,7 +2,7 @@
 
 ## 0.1.6 (12 Dec 2026)
 
-- Business can verify the active Linen owner before opening a paired installation. The check requires a signed request for that installation. Linen now honors revocation of Business access tokens and uses rer 0.2.238.
+- Business can verify the active Linen owner before opening a paired installation. The check requires a signed request for that installation. Linen now honors revocation of Business access tokens and uses rer 0.2.239.
 - 0924 records revoked access tokens. 0925 lets the owner check read Linen’s existing setup confirmation without changing accounts.
 - Back up the installation and rehearse the listed migrations on a restored copy before switching Workers. Keep resource identities, settings, pairing and applied migrations. Restore all unexpired access denials, including any issued after the backup. If that is impossible, keep Business bearer access closed until those tokens expire. An older Worker cannot enforce these denials. Never restore installer grants.
 

@@ -31,8 +31,8 @@ importers:
         specifier: 5.20260908.1
         version: 5.20260908.1
       '@runeditrun/rer':
-        specifier: 0.2.238
-        version: 0.2.238
+        specifier: 0.2.239
+        version: 0.2.239
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
@@ -635,8 +635,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@runeditrun/rer@0.2.238':
-    resolution: {integrity: sha512-5qaH06tEj0TfkCEWQT9BIeFa01i1iQMzBzWbILy7QixLCRJ6aNarVGbGkXk3tRLm0pB4znzQ2SWcLPJev7WVQA==}
+  '@runeditrun/rer@0.2.239':
+    resolution: {integrity: sha512-oiD5y5aq1fRXk4NeCziNkjWLDfPW4PNBRcPy0PNFm+69Y3o96QWNv0vKLVN/pPZxJWctWMV+16U7puixwv/CXw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -1743,7 +1743,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@runeditrun/rer@0.2.238': {}
+  '@runeditrun/rer@0.2.239': {}
 
   '@sindresorhus/is@7.2.0': {}
 
