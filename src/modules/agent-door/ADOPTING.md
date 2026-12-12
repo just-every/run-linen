@@ -6,6 +6,8 @@ Keep the edition's existing interface and authorization decisions authoritative.
 
 A review-disposition call that completes must retain its linked review; a native refusal must audit `refused` with the returned code, open no review, and preserve any bracketing native witness.
 
+Conformance reads the whole review history by following the review list's `Link: rel="next"` cursor. A seed with a vendored `reviews.ts` takes the paged list from this module's `reviews.ts`; an unpaged copy shows only its newest 200 stored reviews, so a journey that opens more than 200 reviews loses its earliest links.
+
 ## Declare a native company-policy decision
 
 A seed may pass `companyPolicy: { decide }` to `createAgentDoor`. Omit it to keep
@@ -104,6 +106,16 @@ inventory, add its exact path to the `ignore` array in `base-copies.json`. This
 covers migrations removed from the inventory to preserve applied SQL and
 one-time forward migrations. Preserve the migration's filename and bytes. See
 the [exact-path ignore rule](../catalogue-ordering/ADOPTING.md#fresh-schema-and-populated-cutover).
+
+## Retiring a Business access token
+
+Route `POST /api/rer/agent-access/revoke` to the agent door. Copy the shared
+`modules/agent-access-revocation` module and apply its `schema.sql` as a new migration
+on existing installations before switching Workers. The fresh agent-door schema includes it.
+Keep the table in same-installation backups. Preserve all active denials when restoring older
+data or keep Business bearer access closed until every outstanding denied token expires.
+An older Worker can accept a token its successor already acknowledged as retired.
+Keep enforcement in service through the last such expiry before returning to that Worker.
 
 ## Refreshing a copy older than 0.2.96
 
@@ -268,6 +280,14 @@ Approved native actions receive `ctx.approvers`, while the agent remains the
 preparer. Native reversal receives `UndoContext`: the reviewer is `person`,
 `agent` is null, and `actor.kind` is person.
 
+A read tool whose `classify` performs the read itself, to refuse what the caller
+may not see or to classify what it returned, must not read again in `run`: the
+door classifies each call and then runs it, so a heavy read would cost twice.
+Wrap the read once with `preparedRead(read)` and call `prepare(args,ctx)` from
+`classify` and `take(args,ctx)` from `run`. One immediate call reads once; a call
+run later from saved arguments, after an approval or review wait, reads afresh.
+`prepared-read.ts` imports nothing, so an edition may copy that one file.
+
 Tools declaring access or security require `authority(args,ctx)`, returning the
 authority subject and whether the proposed change widens it. Name the native
 person id, email or agent id; the door normalises these and refuses self-widening
@@ -394,7 +414,7 @@ edition with a different domain. Use `door.invoke` for embedded agents and
 
 Expose resources through explicit readers and treat imported or external
 content as untrusted. Every resource declares non-empty catalogue `classes`
-and `classify(record,ctx)`, based on the record itself. Resource adapters receive consent and operation identity (`consent`, `operationId`, `idempotencyKey`, and optional `continuationItemId`) alongside `{person, agent, clientId, scopes, db}`; a resource that changes between check and read refuses `resource_changed`.
+and `classify(record,ctx)`, based on the record itself. Resource adapters receive consent and operation identity (`consent`, `operationId`, `idempotencyKey`, and optional `continuationItemId`) alongside `{person, agent, clientId, scopes, db}`; a resource is read once per call, when it is classified, and the record classified is the record served.
 Use this authenticated authority for service and client fences, including events
 and subscriptions; a sponsor's administrator role never bypasses a registered
 resource's reader. `ToolContext` carries the same scopes and client id.
@@ -763,8 +783,18 @@ Retained event replay, listing and subscription delivery re-read each event's
 current native resource with `ResourceDefinition.read`. A sponsor, actor or
 Business role cannot override that reader's refusal or null result. Readers
 must authorize on every call, including after grants narrow. Unknown resources
-and refused reads produce no event, notification or new cursor. Base approval
-resources use their current approval reader rules.
+and refused reads produce no event or notification. Base approval resources use
+their current approval reader rules.
+
+One `events.list` call spends a bounded number of D1 statements on these reads
+and leaves room in the request for the door's own admission and audit, so it
+can return fewer events than `limit`, or none. Its `cursor` marks the last
+event whose visibility it decided: that event's id when it was shown, else an
+opaque `checkpoint:` position in the log, never a hidden event's id, since a
+seed may key events by their record. The caller passes it as `after` and reads
+on until a call returns no events and the same cursor. A cursor that moves
+without events shows only that the log moved on, never which record, type or
+content it passed.
 
 Tool names use `<seed>.<segment>(.<segment>)*`: each segment is lowercase
 `[a-z][a-z0-9_]*`. The existing seed-id grammar allows hyphens in the seed
@@ -1587,8 +1617,11 @@ Business-granted deploy checks the pairing, active installation and manager's ac
 publishes the public ring. The manager reads `installerKey.{job,kid,keyFile}` from the private
 `.rer/deploy/<environment>.json` in its deployment control directory. Resolve the filename beside
 that state file and pass the absolute path to `rer agent-grant issue --key`. The live version and
-`receipt.config.vars.RER_AGENT_INSTALLER_KEYS` identify the public key. Updates reuse the same
-private file. A missing file or another manager's authority holds the update.
+`receipt.config.vars.RER_AGENT_INSTALLER_KEYS` identify the public key. The key belongs to the
+Business (`installerKey.business`), not to the computer or executor that deployed it: updates from
+that control directory reuse the same private file under whichever executor of the same Business
+now holds its approved grant, including after a re-Connect. A missing or changed key, a key the
+Worker does not serve, or another Business's authority holds the update.
 
 Wire it by passing `installer` to `createAgentDoor`:
 

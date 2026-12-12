@@ -802,6 +802,18 @@
       "name": "0923_agent_door_installer_grants.sql",
       "sha256": "9fe617e3df02d7d9ac895376e509b206449c9ce0661529f2825b38c086c0a8a6",
       "sql": "-- Installer-issued agent grants: the installing agent's own scoped, revocable grant, minted under install\n-- authority (a key ring only the deployer can set). Installation authority: never archived, exported or restored.\nCREATE TABLE IF NOT EXISTS agent_door_installer_grants (\n  id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, request_jti TEXT NOT NULL UNIQUE, kid TEXT NOT NULL,\n  agent TEXT NOT NULL, agent_name TEXT NOT NULL, job TEXT NOT NULL, scopes TEXT NOT NULL, sponsor TEXT NOT NULL,\n  issued_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER, revoked_by TEXT, revoked_person TEXT\n);\nCREATE INDEX IF NOT EXISTS agent_door_installer_grants_agent ON agent_door_installer_grants(agent,job);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0924_agent_access_revocations.sql",
+      "sha256": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe",
+      "sql": "CREATE TABLE IF NOT EXISTS agent_door_access_revocations (\n  issuer TEXT NOT NULL,\n  origin TEXT NOT NULL,\n  business TEXT NOT NULL,\n  installation_id TEXT NOT NULL,\n  token_id TEXT NOT NULL,\n  token_exp INTEGER NOT NULL,\n  PRIMARY KEY (issuer, origin, business, installation_id, token_id)\n);\nCREATE INDEX IF NOT EXISTS agent_door_access_revocations_expiry ON agent_door_access_revocations(token_exp);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0925_owner_status.sql",
+      "sha256": "273b0d8b01607c89e54ad2943a306a39895c309c9357dd42d49caf5f4f086de8",
+      "sql": "-- Expose the native setup confirmation to Base's signed owner check.\n-- Keep claim_id for the sign-in issuer. No owner or membership changes.\nDROP VIEW oa_bootstrap;\nCREATE VIEW oa_bootstrap AS\nSELECT completed_by AS claim_id, singleton FROM platform_first_run WHERE singleton=1;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -17,7 +17,7 @@ export interface Env {
   AUTH_LOCAL?: string
   OWNER_EMAIL?: string
   SETUP_TOKEN?: string
-  MAIL_PROVIDER?: string
+  MAIL_PROVIDER?: import('../modules/mail/index.mjs').MailProvider | 'none' | ''
   MAIL_FROM?: string
   MAIL_RELAY_URL?: string
   MAIL_API_KEY?: string

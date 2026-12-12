@@ -31,7 +31,7 @@ An approved local agent can use its granted tool scopes immediately. The default
 | `GET` / `PUT /agents/api/policy` | Standalone owner policy read and complete-document confirmation; PUT body `{"document":{...}}`. Paired policy is managed by Business. |
 | `POST /agents/api/pause` | Owner local Pause; body `{"paused":true}` or `false`. |
 | `GET /agents/api/approvals[/:id]`, `POST /agents/api/approvals/:id/approve` or `/reject` | Pending reads and named-person decisions; POST body includes the exact saved `revision` and `summary_sha256`. |
-| `GET /agents/api/reviews`, `POST /agents/api/reviews/:id/reviewed`, `/flag` or `/undo` | Review list, person marks and native reversal where supported. |
+| `GET /agents/api/reviews[?after=:cursor]`, `POST /agents/api/reviews/:id/reviewed`, `/flag` or `/undo` | Review list, person marks and native reversal where supported. A list call scans the newest 200 stored reviews before its cursor and returns those the person may see; when older reviews remain it sends `Link: </agents/api/reviews?after=:cursor>; rel="next"`, and a linked window may be empty. |
 
 Person API mutations require the application Origin and native person session;
 an Authorization header cannot stand in for that session. The edition supplies

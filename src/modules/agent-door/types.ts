@@ -107,6 +107,9 @@ export interface InstallerGrantOptions {
 export interface AgentDoorOptions {
   erasure?: import("./erasure.ts").AgentErasureOptions
   seed: string; name: string; specialist: string; version?: string; db: D1Database; origin: string; trust: Trust | null
+  /** The seed's own words for `initialize`: what the tool is for, the routine work an agent does through this door, where that
+   * work waits for people, and the guide's address. Without them the door names only its specialist. */
+  instructions?: string
   capabilities?: readonly Capability[]
   tools: ToolDefinition[]; resources?: ResourceDefinition[]
   prompts?: Array<{ name: string; title?: string; description: string; clauses?: string[]; messages(args: Record<string, string>): unknown[] }>

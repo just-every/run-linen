@@ -10,7 +10,7 @@ import surface from '../../../agent-surface.json';
 export async function agentResponse(request:Request, original:Env):Promise<Response|null> {
   const path=new URL(request.url).pathname;
   if (path==='/docs/agents') return new Response(await agentDocumentation(),{headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}});
-  if (!['/mcp','/api/mcp','/api/rer/agent-policy','/api/rer/agent-decisions','/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/mcp','/api/rer/business-settings','/rer-business-logo','/rer-business.css','/agents'].includes(path) && !path.startsWith('/agents/')) return null;
+  if (!['/mcp','/api/mcp','/api/rer/agent-policy','/api/rer/agent-decisions','/api/rer/agent-access/revoke','/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/mcp','/api/rer/business-settings','/rer-business-logo','/rer-business.css','/agents'].includes(path) && !path.startsWith('/agents/')) return null;
   const env=originBindings(original);
   const settings=await businessSettings(env).handle(request);
   if(settings)return settings;

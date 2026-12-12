@@ -266,3 +266,15 @@ production items refuse rollback. Grants, credentials and request records are
 outside both promotion and rollback. Native archives exclude local sandbox
 packages; after restore, create a fresh sandbox and obtain fresh approval.
 Every write uses the native session, same-origin check and CSRF token.
+
+## Restore after a Business access revocation
+
+Keep the migration ledger and the current settings with the installation.
+Full installation backups include `agent_door_access_revocations`. Before
+reopening Business access on a restored copy, retain every unexpired denial
+from the original store, including those recorded since the backup. Compare
+the issuer, origin, business, installation, token ID and expiry. If a denial
+is missing, keep Business bearer access closed until the token expires.
+Earlier Workers do not enforce this table. Keep enforcement in place through
+the last expiry before reverting code. Installer grants stay out of archives
+and require new authorization on the destination.

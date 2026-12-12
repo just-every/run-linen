@@ -1,12 +1,11 @@
 {
-  "version": "0.1.5",
-  "previousVersion": "0.1.4",
-  "publicReleaseNotes": "Open a fresh Linen installation with a signed-in starter request catalog, or set up a named company help desk and custom catalog. Pins rer 0.2.200 and refreshes the Base agent door for Linen’s four scoped ticket tools. Inherited agent instructions cover setup, adaptation, deployment and later updates.",
+  "version": "0.1.6",
+  "previousVersion": "0.1.5",
+  "publicReleaseNotes": "Business can verify the active Linen owner before opening a paired installation. The check requires a signed request for that installation. Linen now honors revocation of Business access tokens and uses rer 0.2.238. 0924 records revoked access tokens. 0925 lets the owner check read Linen’s existing setup confirmation without changing accounts.",
   "migrations": [
-    "0921_first_desk.sql",
-    "0922_agent_door_relay_privacy.sql",
-    "0923_agent_door_installer_grants.sql"
+    "0924_agent_access_revocations.sql",
+    "0925_owner_status.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation, retain existing resource identities, update to the tagged source, and apply the listed migrations. Rehearse on restored data before updating production."
+  "agentUpdateInstructions": "Back up the installation and rehearse the listed migrations on a restored copy before switching Workers. Keep resource identities, settings, pairing and applied migrations. Restore all unexpired access denials, including any issued after the backup. If that is impossible, keep Business bearer access closed until those tokens expire. An older Worker cannot enforce these denials. Never restore installer grants."
 }

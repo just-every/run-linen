@@ -1,16 +1,20 @@
 export type Role = 'owner' | 'admin' | 'member';
 export type SessionKind = 'native' | 'review' | 'oidc' | 'password' | 'dev';
 export interface Operator<R extends string = Role> { id: string; email: string; displayName: string; role: R; status: 'invited' | 'active' | 'inactive'; version: number; createdAt: number }
+/** An operator as the members list shows it: needsInvite when only a new, accepted invitation lets them sign in (a cancelled invitation, or staff held by an archive restore). */
+export interface OperatorListing<R extends string = Role> extends Operator<R> { needsInvite: boolean }
 export interface Session<R extends string = Role> { issuer?: string; subject?: string; sid?: string; id: string; kind: SessionKind; operatorId: string; operator: Operator<R>; createdAt: number; expiresAt: number }
 export interface CompletedSession<R extends string = Role> { session: Pick<Session<R>, 'id' | 'kind' | 'createdAt' | 'expiresAt'>; operator: Operator<R>; cookie: string; returnTo: string }
 export interface MailMessage { deliveryId: string; from: string; to: string[]; subject: string; text: string; html: string; headers: Record<string, string> }
 export interface MailSender { send(message: MailMessage): Promise<{ status: 'accepted' | 'rejected' | 'rate_limited' | 'uncertain' | 'development'; provider: string; providerMessageId: string | null; code?: string }> }
-export interface AuthBranding { productName?: string; accentColor?: string; signInPath?: string; /** Same-origin root-relative image pathname served by the installation. */ mark?: string; /** Same-origin path of the seed's served rer-theme.css. */ theme?: string }
-export interface AuthPresentation { readonly productName: string; readonly accentColor: string; readonly signInPath: string; readonly mark?: string; readonly theme?: string }
+/** One line each, at most 280 characters: `signIn` sits under the sign-in heading, `mail` closes sign-in and invitation mail, `lobby` is the Lobby's line (read by the Lobby, ignored here). */
+export interface BrandWording { signIn?: string; mail?: string; lobby?: string }
+export interface AuthBranding { productName?: string; accentColor?: string; signInPath?: string; /** Same-origin root-relative image pathname served by the installation. */ mark?: string; /** Public HTTPS logo shown in place of the seed mark. */ logoUrl?: string; /** Same-origin path of the seed's served rer-theme.css. */ theme?: string; /** The installation's customer-facing wording from its branding source (src/branding.json `wording`); other keys are ignored. */ wording?: BrandWording }
+export interface AuthPresentation { readonly productName: string; readonly accentColor: string; /** True when the seed supplied accentColor: it then wins over a theme's --rer-accent. */ readonly accentChosen?: true; readonly signInPath: string; readonly mark?: string; readonly theme?: string; readonly wording?: Readonly<Pick<BrandWording, 'signIn' | 'mail'>> }
 export interface LinkPreview { kind: 'magic' | 'invite' | 'step_up' | 'owner'; expiresInMinutes: number }
 /** A step-up confirmation proves the session's operator again; it issues no new session. */
 export interface StepUpConfirmed { stepUp: StepUpAction; returnTo: string; cookie?: undefined }
-export type StepUpAction = 'providers:unlink' | 'providers:relink' | 'domains:change' | 'owner:transfer' | 'export' | 'delete' | 'credentials:mint' | 'email:change';
+export type StepUpAction = 'providers:unlink' | 'providers:relink' | 'domains:change' | 'owner:transfer' | 'export' | 'delete' | 'credentials:mint' | 'email:change' | 'business:stop';
 export const STEP_UP_ACTIONS: readonly StepUpAction[];
 export type ProviderPreset = 'auth' | 'google' | 'microsoft' | 'okta' | 'legacy-rs256';
 /** One identity provider. Secrets and the private key are server bindings, never source text. */
@@ -84,21 +88,71 @@ export interface VerifiedIdentity extends VerifiedPrincipal { email: string; ema
 /** Deployment-owned association, never populated from token claims or HTTP input. */
 export interface IdentityAdmissionConfig { issuer: string; subjectEmails?: Record<string, string> }
 export type IdentityAdmission<R extends string = Role> = (request: Request, identity: VerifiedPrincipal, input?: { returnTo?: string }) => Promise<CompletedSession<R>>;
+export type AuthAuditAction = 'operators.invite' | 'operators.cancel-invite' | 'operators.deactivate' | 'operators.reactivate' | 'operators.role' | 'sessions.revoke' | 'domains.rule.set' | 'domains.rule.lift' | 'providers.unlink' | 'providers.relink';
+/** OA administrative mutation metadata only; no private identity, record or file data. */
+export interface AuthAuditEvent {
+  action: AuthAuditAction;
+  /** Opaque oa_operators.id of the authenticated actor. */
+  actorId: string;
+  /** Target oa_operators.id; null for domain and provider actions. */
+  subjectId: string | null;
+  /** New role/status, normalized domain, provider id, or null for session revocation. */
+  detail: string | null;
+  /** Action clock time in milliseconds since the Unix epoch. */
+  now: number;
+}
+export type AuthAuditStatement = [sql: string, args: unknown[]];
 export interface AuthHooks<R extends string = Role> {
   /** Before an email link is sent to an active operator. Return false to send nothing; the public answer is unchanged. */
   beforeMagicLink?(input: { request: Request; email: string; operator: Operator<R> }): boolean | void | Promise<boolean | void>;
   /** After an email-link or provider sign-in completes. Return a returnTo to redirect; throw to refuse (the new session is revoked). */
   afterConfirm?(input: { request: Request; operator: Operator<R>; session: CompletedSession<R>['session']; method: 'email' | 'oidc'; returnTo: string }): void | { returnTo?: string } | Promise<void | { returnTo?: string }>;
+  /** OA administration only: pure SQL generation for the same mutation batch. Failure refuses the action; no external writes. */
+  audit?(input: AuthAuditEvent): AuthAuditStatement[] | Promise<AuthAuditStatement[]>;
 }
 export type { ScheduledPolicy, ScheduledPolicyDoor, PolicyApproval, PolicyRun } from './scheduled/index.mjs';
+export interface BusinessSettingsIntegration {
+  publicBrand(): Promise<{ displayName?: string; logo?: string }>;
+  read(): Promise<{ document: { business: string } | null; rev: number; appliedAt: string | null; stopped: boolean }>;
+  /** The OA actor fence is supplied for an atomic owner-authority check. */
+  stop(actor: string, guard?: { sql: string; args: unknown[] }): Promise<void>;
+}
+export interface BusinessTeamRow { email: string; operatorId: string | null; invite: number; state: 'invited' | 'active' | 'inactive' | 'conflict' }
+export interface BusinessTeamAdapter {
+  ownerEmail(): Promise<string | null>;
+  prepare(input: {
+    members: Array<{ email: string; name: string; role: 'admin' | 'member'; invite: number }>;
+    managed: BusinessTeamRow[]; ownerEmail: string; roles: { admin: string; member: string };
+    /** Evaluated after the Business revision/nonce CAS in the same D1 batch. */
+    guard: { sql: string; args: unknown[] };
+  }): Promise<{ statements: Statement[]; rows: BusinessTeamRow[]; afterCommit(): Promise<void> }>;
+}
+/** Optional application admissions. Persistence stores only the link digest.
+ * Consume must validate live eligibility and atomically burn the proof, admit
+ * the operator and persist the supplied native session. */
+export interface DeferredEmailSignIn {
+  issue(proof: { email: string; hash: string; expiresAt: number; returnTo: string; now: number }): Promise<boolean>;
+  revoke(digest: string): Promise<void>;
+  preview(digest: string, now: number): Promise<{ email: string; expiresAt: number } | null>;
+  consume(digest: string, email: string, now: number, session: { id: string; hash: string; expiresAt: number }): Promise<{ returnTo: string } | null>;
+}
 export interface AuthOptions<R extends string = Role> {
+  businessSettings?: BusinessSettingsIntegration;
+  /** Enables the deployment-signed owner mail check for this Worker version. */
+  mailProofDeployment?: {
+    RER_DEPLOY_FINGERPRINT?: string; RER_DEPLOY_VERSION?: string; RER_VERSION?: { id: string };
+    RER_DEMO?: string; MAIL_PROVIDER?: string; MAIL_RELAY_URL?: string;
+  };
+  /** A transport for the ordinary sender test when sign-in uses a specialized wrapper. */
+  mailProofSender?: MailSender;
   /** OA store only: trusted source, re-read at approval/run/action time. */
   scheduledPolicies?: () => import('./scheduled/index.mjs').ScheduledPolicy[];
   db: Database; config: AuthConfig; mailSender?: MailSender; clientIp: (request: Request) => string | Promise<string>; rolePolicy?: RolePolicy; clock?: () => number;
   hooks?: AuthHooks<R>;
+  deferredEmailSignIn?: DeferredEmailSignIn;
   /** The runtime's fetch for provider discovery, JWKS and token calls (it must honour redirect: 'manual' and AbortSignal). */
   fetch?: typeof globalThis.fetch;
-  /** The Worker's waitUntil, so a hidden provider is re-checked after the page answers. */
+  /** The Worker's waitUntil for owner-only link delivery and background provider checks. */
   waitUntil?: (promise: Promise<unknown>) => void;
 }
 /** A person as the identity layer sees them through an accounts adapter. */
@@ -112,8 +166,8 @@ export interface AccountsAdapter<R extends string = Role> {
   findBinding(principal: { issuer: string; subject: string }): Promise<AccountPerson | null>;
   /** Never rebinds a principal bound to someone else; binds only proven emails or explicit associations; revokes earlier passwords. */
   bind(input: { issuer: string; subject: string; person: AccountPerson; associated: boolean }): Promise<boolean>;
-  issueSession(input: { person: AccountPerson; principal: Principal; method: 'oidc'; returnTo?: string; request: Request }): Promise<CompletedSession<R> | null>;
-  bindAndIssueSession?(input: { person: AccountPerson; principal: Principal; method: 'oidc'; returnTo?: string; request: Request }): Promise<CompletedSession<R> | null>;
+  issueSession(input: { person: AccountPerson; principal: Principal; method: 'oidc'; returnTo?: string; request: Request; verifiedOwnerEmail?: string }): Promise<CompletedSession<R> | null>;
+  bindAndIssueSession?(input: { person: AccountPerson; principal: Principal; method: 'oidc'; returnTo?: string; request: Request; verifiedOwnerEmail?: string }): Promise<CompletedSession<R> | null>;
   revokeSession(sessionId: string): Promise<void>;
   owner(): Promise<AccountPerson | null>;
   currentBoundSubject?(input: {personId:string;issuer:string}):Promise<string|null>;
@@ -138,6 +192,7 @@ export interface IdentityProviders {
   readonly callbackPaths?: Readonly<Record<string, string>>;
   begin(request: Request, id: string, input?: { returnTo?: string }): Promise<Response>;
   callback(request: Request, id: string): Promise<Response>;
+  registrationEnabled?(issuer: string): Promise<boolean>;
   list(): Promise<ProviderEntry[]>;
   relink(id: string): Promise<ProviderLink | null>;
   unlink(id: string): Promise<void>;
@@ -145,6 +200,12 @@ export interface IdentityProviders {
 }
 export interface DomainRule { domain: string; providerId: string; createdAt: number }
 export interface OperatorAuth<R extends string = Role> {
+  /** OA accounts only. Signed Business documents must be verified before calling. */
+  readonly businessTeam?: BusinessTeamAdapter;
+  readonly businessSettings?: BusinessSettingsIntegration;
+  publicPresentation?(): Promise<AuthPresentation>;
+  businessSettingsInfo?(request: Request): Promise<{ business: string | null; rev: number; appliedAt: string | null; stopped: boolean }>;
+  stopBusinessSettings?(request: Request): Promise<{ stopped: true }>;
   readonly scheduledPolicies?: import('./scheduled/index.mjs').ScheduledPolicyDoor;
   /** Key-gated local development or an isolated hosted demo; unavailable in production. */
   readonly oneClick?: {
@@ -164,23 +225,36 @@ export interface OperatorAuth<R extends string = Role> {
   readonly presentation: AuthPresentation;
   /** Whether this composition has a sender for email sign-in. */
   readonly emailSignInAvailable: boolean;
+  /** The owner key routes (/auth/owner-key, /auth/owner-key/signin); null for other paths. */
+  readonly ownerKey: (request: Request) => Promise<Response | null>;
   /** Linked identity providers; null when none is configured. */
   readonly providers: IdentityProviders | null;
   readonly admission: Admission<R>;
   readonly accounts: AccountsAdapter<R>;
   bootstrap(request: Request, input: { token: string; displayName: string; returnTo?: string }): Promise<CompletedSession<R>>;
   /** requiredProvider names the provider the address's domain must use, whoever asks. */
+  requestOwnerMagicLink?(request: Request, input: { email: string; returnTo?: string }): Promise<{ status: 'accepted'; requiredProvider?: string }>;
   requestMagicLink(request: Request, input: { email: string; returnTo?: string }): Promise<{ status: 'accepted'; requiredProvider?: string }>;
   previewLink(request: Request, token: string | null): Promise<LinkPreview | null>;
   confirmLink(request: Request, input: { token: string }): Promise<CompletedSession<R> | StepUpConfirmed>;
   getSession(request: Request): Promise<Session<R> | null>;
   signOut(request: Request): Promise<{ cookie: string }>;
-  invite(request: Request, input: { email: string; displayName: string; role?: Role; returnTo?: string }): Promise<{ status: 'accepted' }>;
-  listOperators(request: Request): Promise<Operator<R>[]>;
+  /** Remove sign-in rate counters from finished windows; call from a scheduled job. */
+  expireLimits(): Promise<void>;
+  /** `delivery: 'none'` means no message left this runtime (a development mail provider); `signInUrl` is then the key-gated local owner's way to open the invitation. */
+  invite(request: Request, input: { email: string; displayName: string; role?: Role; returnTo?: string }): Promise<{ status: 'accepted'; delivery?: 'none'; signInUrl?: string }>;
+  listOperators(request: Request): Promise<OperatorListing<R>[]>;
   /** Cancel a pending invitation using operators:deactivate policy; accepted invitations conflict. */
   cancelInvitation(request: Request, operatorId: string): Promise<Operator<R>>;
   setOperatorStatus(request: Request, operatorId: string, status: 'active' | 'inactive'): Promise<Operator<R>>;
   setRole(request: Request, operatorId: string, role: Role): Promise<Operator<R>>;
+  /** Trusted server only: caller admits the delegated principal; native policy
+   * and sponsor authority are checked again in each mutation transaction. */
+  delegatedAdministration(input: { personId: string; auditLabel: string; agentId: string }): {
+    invite(input: { email: string; displayName: string; role?: 'admin' | 'member'; returnTo?: string }): Promise<{ status: 'accepted' }>;
+    setRole(operatorId: string, role: 'admin' | 'member'): Promise<Operator<R>>;
+    listOperators(): Promise<OperatorListing<R>[]>;
+  };
   listSessions(request: Request, operatorId?: string): Promise<Array<{ id: string; kind: SessionKind; createdAt: number; expiresAt: number; active: boolean }>>;
   revokeSession(request: Request, sessionId: string): Promise<void>;
   issueReviewSession(request: Request, input?: { returnTo?: string }): Promise<CompletedSession<R>>;
@@ -213,6 +287,28 @@ export type { NativeAccountsAdapter, NativeAuthOptions, NativePerson, NativeOper
 export type { NativeProofPersistence } from './identity/email-link/index.mjs';
 export function createOperatorAuth<R extends string>(options: import('./accounts/native.mjs').NativeAuthOptions<R>): import('./accounts/native.mjs').NativeOperatorAuth<R>;
 export function createOperatorAuth(options: AuthOptions): OperatorAuth;
+/** Append both local proof writes to an already verified, guarded native session transaction. */
+export function verifiedOwnerMailboxStatements<S>(db: { prepare(sql: string): { bind(...values: (string | number | null)[]): S } }, person: Pick<Operator, 'id' | 'version'>, verifiedOwnerEmail?: string): S[];
+/** Mount the packaged owner-mail route ahead of an edition's own auth dispatcher. */
+export function createOwnerMailProofHandler<Env>(optionsFor: (env: Env) =>
+  Pick<AuthOptions, 'db' | 'config' | 'mailSender'> & { mailProofDeployment: NonNullable<AuthOptions['mailProofDeployment']> }
+): (request: Request, env: Env) => Promise<Response | null>;
+/** The owner key: the signed-in owner makes it once (shown once) at /auth/owner-key and pastes it at
+ * /auth/owner-key/signin to sign in without mail. It mints the one-time grant `rer signin` writes, so the
+ * seed's own /auth/owner-signin completes it. Mount ahead of the seed's auth dispatcher; null for other paths. */
+export function createOwnerKeyHandler(options: {
+  db: Database;
+  config: { origin: string; local?: boolean; branding: { productName: string; accentColor: string; signInPath: string } & Record<string, unknown> };
+  /** The signed-in active owner's operator id, or null. */
+  owner(request: Request): Promise<string | null>;
+  /** Completes a minted one-time grant through the seed's own owner sign-in; omitted, the owner presses Confirm. */
+  signIn?(request: Request, token: string): Promise<Response>;
+  clock?: () => number;
+}): (request: Request) => Promise<Response | null>;
+/** A POST to /auth/owner-signin carrying `token`, with the browser's own headers. */
+export function ownerSigninRequest(request: Request, token: string): Request;
+export const OWNER_KEY_PATH: '/auth/owner-key';
+export const OWNER_KEY_SIGNIN_PATH: '/auth/owner-key/signin';
 export function createAuthHandler<R extends string>(auth: OperatorAuth<R>): (request: Request) => Promise<Response | null>;
 export { createSignInHandler } from './signin/index.mjs';
 export type { SignInPageOptions } from './signin/index.mjs';
