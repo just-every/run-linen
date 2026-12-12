@@ -405,6 +405,7 @@ try{
  assert.match(await run(['exec','rer','deploy','--dry-run'],4),/must retain Worker linen/)
  await rm(statePath)
  // Satisfy the CLI's company-answer preflight to reach the retained-resource guard.
+ commandEnvironment.OWNER_EMAIL='owner@example.test'
  const firstRunPath=join(root,'src','first-run.json')
  const firstRun=JSON.parse(await readFile(firstRunPath,'utf8'))
  firstRun.content={

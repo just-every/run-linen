@@ -6961,7 +6961,7 @@
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
-      "sha256": "ea7a46412d6df5fda8bd51fde55af0639d578ed20f7ecbd8696c61a61725be5f",
+      "sha256": "1096dd8de6dd37708718672c2e7ec2d0dc7155052401c9eeb51c5889c9e84cd9",
       "executable": false
     },
     "tests/platform/config-runtime.mjs": {
