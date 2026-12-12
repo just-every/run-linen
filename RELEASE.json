@@ -1,7 +1,7 @@
 {
   "version": "0.1.6",
   "previousVersion": "0.1.5",
-  "publicReleaseNotes": "Business can verify the active Linen owner before opening a paired installation. The check requires a signed request for that installation. Linen now honors revocation of Business access tokens and uses rer 0.2.239. 0924 records revoked access tokens. 0925 lets the owner check read Linen’s existing setup confirmation without changing accounts.",
+  "publicReleaseNotes": "Business can verify the active Linen owner before opening a paired installation. The check requires a signed request for that installation. Linen now honors revocation of Business access tokens and uses rer 0.2.241. 0924 records revoked access tokens. 0925 lets the owner check read Linen’s existing setup confirmation without changing accounts.",
   "migrations": [
     "0924_agent_access_revocations.sql",
     "0925_owner_status.sql"

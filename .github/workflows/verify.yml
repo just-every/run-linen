@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   pull_request:
   push:
+    tags: ['v*']
     branches: [main, cloud/tp-slim-linen-1, cloud/tp-slim-linen-audit-2]
 permissions:
   contents: read

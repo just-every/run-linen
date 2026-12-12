@@ -751,7 +751,7 @@
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "8a0eba2830ebda4580a75c9a7b8ad0d0e09c22b9",
+      "revision": "7c07ea7b0a570b375516c37516dd96bbc85e5aec",
       "files": {
         "src/modules/agent-door/admission.ts": "8b368c747dbc8e3b9a5aff2463b2958fc5aca72b3fab1f25362a6fd9357cdce4",
         "src/modules/agent-door/ADOPTING.md": "3c6df97a1673a9c566704719cb3df24a7a8c9ddd0108f7d936ea2d72c19533f2",
@@ -1083,7 +1083,7 @@
     {
       "path": "src/modules/demo",
       "originPath": "modules/demo",
-      "revision": "8a0eba2830ebda4580a75c9a7b8ad0d0e09c22b9",
+      "revision": "7c07ea7b0a570b375516c37516dd96bbc85e5aec",
       "files": {
         "src/modules/demo/declaration.mjs": "5ae8b487b46ac8483594fa96bd93b3ff1bfdaf8bec6c2d6c8ea945b21cd78c3d",
         "src/modules/demo/effects.mjs": "e74d46fec165fdb5eafc62e53d6691e3064d5b9b5257c53f3cd6dd9a40386226",
@@ -1556,7 +1556,7 @@
     {
       "path": "src/modules/mail",
       "originPath": "modules/mail",
-      "revision": "8a0eba2830ebda4580a75c9a7b8ad0d0e09c22b9",
+      "revision": "7c07ea7b0a570b375516c37516dd96bbc85e5aec",
       "files": {
         "src/modules/mail/.gitignore": "bac5cb305c3cbf6aa42e50e7f2c0f5331a71d70dac15f239b8ec6746afed0db5",
         "src/modules/mail/doctor.mjs": "861a2be20c051247d590cc14d173037f648666fc28ac39f826d69e38e5e2f5d9",
@@ -1774,7 +1774,7 @@
     {
       "path": "src/modules/operator-auth",
       "originPath": "modules/operator-auth",
-      "revision": "8a0eba2830ebda4580a75c9a7b8ad0d0e09c22b9",
+      "revision": "7c07ea7b0a570b375516c37516dd96bbc85e5aec",
       "files": {
         "src/modules/operator-auth/accounts/adapter.mjs": "989fca51e86ecc80cb150661b6d6cb8b6a57f82a85eb408d1fa6286a8372a3aa",
         "src/modules/operator-auth/accounts/admin.mjs": "486708734615e31ec8ddb71570c2288665c38440215140e80904273e046e3dd1",
@@ -2192,7 +2192,7 @@
     {
       "path": "src/modules/owner-claim",
       "originPath": "modules/owner-claim",
-      "revision": "8a0eba2830ebda4580a75c9a7b8ad0d0e09c22b9",
+      "revision": "7c07ea7b0a570b375516c37516dd96bbc85e5aec",
       "files": {
         "src/modules/owner-claim/idp.mjs": "edb09dfeb0b66849cd84b651099d46c6420d1dc3f270446ae96595d91754d3e6",
         "src/modules/owner-claim/index.d.mts": "2f222f66519836c8fdc2bf6615bc26c479e8c620e3a94a0a4636f181695d6dcb",

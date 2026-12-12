@@ -589,7 +589,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "ffaf4376f802ab0fd2d943809288135341ddd9944d8539fc3313faf0feca609d",
+      "sha256": "37a04fe153ddc09a5fe6472354b235b6b5977dd29108721b385a323063083a30",
       "executable": false
     },
     ".gitignore": {
@@ -629,11 +629,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "ca0dd3fd4bdf037c6a17b10831935da7d3606fb07d090534180aaee6e7af8842",
+      "sha256": "5adaeaf57602591198067edfa926d95077055149c49b0522f418a0c8343091ab",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "6e5fefe873133f7c82eae123c17728963933c1db7afa03c2ba7ee3af86301a21",
+      "sha256": "402ae824665e6c21cb6938a4216a8228ff77b511f065b8740c566fadd7578492",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1333,7 +1333,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "65cfc9202130e8f0115678d280fd875ead752637985c243aff8b283b28ef88d9",
+      "sha256": "ced4ad057cfb3ae3e26a781a8da273c5cc13173ce012e921f5bf594a6136201d",
       "executable": false
     },
     "packaging.json": {
@@ -1341,7 +1341,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "b24f6d990b76973fd26c74eff07c9231500e3274b9c8e02e4a1ee5c0ea4ea260",
+      "sha256": "92dbf65f51f4642c8d721ee91cfc5abc5481d044106a455fb0fa31cc6fdc53ca",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "6dc41d074f524399cc673e43d4b3c628c6ada9ed136f64b4b3bf137003be9771",
+      "sha256": "cce6452eb0774d9bac72559f7b4f7782f7724c8bc86cdf387354b8ca0362f2ef",
       "executable": false
     },
     "rer-project.json": {
@@ -6961,7 +6961,7 @@
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
-      "sha256": "15a414b7f99eaa512d37f4e65e3ee37971c5e3a8105cdd76daaa081427169b86",
+      "sha256": "ea7a46412d6df5fda8bd51fde55af0639d578ed20f7ecbd8696c61a61725be5f",
       "executable": false
     },
     "tests/platform/config-runtime.mjs": {
