@@ -63,16 +63,18 @@ export function Queue({ selectedId }: { selectedId?: string }) {
     <section className="queue" aria-label="Request queue">
       {operator && (
         <div className="queue-view">
-          <DepartmentSelect items={(departments.data?.items??[]).filter(d=>d.canStaff)} value={departmentId} onChange={value=>{setDepartmentId(value);setSource('');}} label="Queue workspace" empty="All requests I can read"/>
-          <ErrorNotice error={departments.error} retry={departments.refresh}/>
-          <label>
-            Queue view
-            <select value={source} onChange={(e) => setSource(e.target.value)}>
-              <option value="">All requests I can read</option>
-              {leadOf.filter(g=>!departmentId||g.departmentId===departmentId).map((g) => <option key={g.id} value={`lead:${g.id}`}>Lead view · {g.name}</option>)}
-              {(views.data?.items ?? []).filter(v=>!departmentId||v.departmentId===departmentId).map((v) => <option key={v.id} value={`view:${v.id}`}>{v.name}{v.shared ? " · shared" : ""}</option>)}
-            </select>
-          </label>
+          <div className="queue-scope">
+            <DepartmentSelect items={(departments.data?.items??[]).filter(d=>d.canStaff)} value={departmentId} onChange={value=>{setDepartmentId(value);setSource('');}} label="Queue workspace" empty="All requests I can read"/>
+            <ErrorNotice error={departments.error} retry={departments.refresh}/>
+            <label>
+              Queue view
+              <select value={source} onChange={(e) => setSource(e.target.value)}>
+                <option value="">All requests I can read</option>
+                {leadOf.filter(g=>!departmentId||g.departmentId===departmentId).map((g) => <option key={g.id} value={`lead:${g.id}`}>Lead view · {g.name}</option>)}
+                {(views.data?.items ?? []).filter(v=>!departmentId||v.departmentId===departmentId).map((v) => <option key={v.id} value={`view:${v.id}`}>{v.name}{v.shared ? " · shared" : ""}</option>)}
+              </select>
+            </label>
+          </div>
           {(!departmentId||session.principal.roles.includes('owner'))&&<SaveView groups={(groups.data?.items ?? []).filter(g=>(g.departmentId??'')===departmentId)} departmentId={departmentId} onSaved={(v) => { views.refresh(); setSource(`view:${v.id}`); }} />}
           <BulkUpdate items={shown} onDone={() => { remote.refresh(); queue.refresh(); }} />
           <TriageShortcuts ids={shown.map((item) => item.id)} selectedId={selectedId} />

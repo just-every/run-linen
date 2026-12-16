@@ -7,7 +7,7 @@
   grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
   grid-template-areas: "head detail" "queue detail";
   grid-template-rows: auto 1fr;
-  gap: 0 8px;
+  gap: 0 16px;
   align-items: start;
 }
 .workbench-head {
@@ -30,6 +30,9 @@
 }
 .workbench-queue {
   grid-area: queue;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 .workbench-detail {
@@ -44,9 +47,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 0 14px;
+  gap: 4px 14px;
+  margin: 0 0 10px;
+  padding: 12px 14px 4px;
+  background: var(--surface);
+  border: 1px solid var(--app-panel-line);
+  border-radius: var(--radius-panel);
   font-size: 13px;
 }
 .queue-view label {
@@ -59,10 +65,39 @@
   min-height: 34px;
   max-width: 100%;
 }
-.queue-save-view,
-.queue-bulk,
-.queue-shortcuts {
+.queue-scope {
+  display: flex;
   flex: 1 1 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.queue-scope > label {
+  flex: 1 1 140px;
+  min-width: 0;
+  margin: 0;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.queue-scope > label select {
+  width: 100%;
+  font-size: 13px;
+  color: var(--ink);
+}
+.queue-view > details {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.queue-view > details[open] {
+  flex: 1 1 100%;
+}
+.queue-view > details > summary {
+  min-height: 40px;
+  color: var(--denim-ink);
+}
+.queue-view > details > summary::after {
+  margin-left: 0;
 }
 .queue-view summary {
   cursor: pointer;
@@ -118,8 +153,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 0 0 20px;
-  padding: 0 14px;
+  margin: 0 0 12px;
+  padding: 0;
 }
 .chip-filter {
   display: inline-flex;
@@ -180,6 +215,32 @@
   background: var(--surface);
 }
 
+.queue .chips {
+  gap: 6px;
+}
+.queue .chip-filter {
+  gap: 5px;
+  padding: 0 6px 0 10px;
+}
+.team-requests ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.team-requests li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.team-requests li span {
+  color: var(--muted);
+}
+
 /* The queue table. Its rows share one set of columns (subgrid): Updated and Status are as wide as their widest
    value, so every time and every pill keeps one line and its own room; the person and subject take the rest. */
 .queue-table {
@@ -191,7 +252,6 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-panel);
   background: linear-gradient(135deg, var(--surface), var(--app-field));
-  min-height: calc(100vh - 216px);
   box-shadow: 0 1px 2px rgba(12, 26, 58, .03);
 }
 /* Two-line rows, as the pick: the person and their team and place, then a subject clamped to two lines. */
@@ -402,7 +462,7 @@ a.queue-row.selected {
     grid-area: person;
     display: flex;
     flex-wrap: wrap;
-    gap: 0 8px;
+    gap: 0 16px;
   }
   .queue-row > .q-person strong {
     font-size: 13px;

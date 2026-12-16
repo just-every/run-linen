@@ -332,6 +332,7 @@ export async function deskScenarioJourney({browser,page,api,base,out,errors}) {
       await saved.getByText('state: open → paused', { exact: true }).waitFor();
       await saved.getByText('private note: none → added', { exact: true }).waitFor();
       await saved.getByRole('link', { name: 'Network recovery duties', exact: true }).waitFor();
+      await ap.getByRole('checkbox', { name: /Show internal activity/ }).check();
       const event = ap.getByRole('list', { name: 'Ticket activity', exact: true })
         .locator(':scope > li').filter({ hasText: 'Scenario · Escalate to Network L2 · Scenario run' });
       await event.getByText('Category: none → network', { exact: true }).waitFor();
@@ -351,6 +352,7 @@ export async function deskScenarioJourney({browser,page,api,base,out,errors}) {
     await captureJourney(ap, { path: `${out}/DESK-015-ticket-scenario-${width}.png`, fullPage: true });
   }
   // DESK-017: the native ticket timeline shows the scenario's actor and category change beside its messages.
+  await ap.getByRole('checkbox', { name: /Show internal activity/ }).check();
   const activity = ap.getByRole('list', { name: 'Ticket activity', exact: true });
   await activity.getByText('Scenario · Escalate to Network L2 · Scenario run', { exact: true }).waitFor();
   await activity.locator(':scope > li').filter({ hasText: 'Scenario · Escalate to Network L2 · Scenario run' }).getByText('Category: none → network', { exact: true }).waitFor();

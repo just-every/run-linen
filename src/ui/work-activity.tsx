@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { date, humanize } from './api';
 import { useRemote } from './state';
 import { ErrorNotice, Loading } from './primitives';
@@ -25,11 +25,21 @@ function value(v: unknown): string {
 export function WorkActivity({ conversation }: { conversation: Conversation }) {
   const remote = useRemote<{ items: ActivityEntry[] }>(`/work/${conversation.work.id}/activity`, 10000);
   useEffect(() => { remote.refresh(); }, [conversation]);
+  const [showActivity, setShowActivity] = useState(false);
   const entries = remote.data?.items;
   if (!entries) return remote.error ? <ErrorNotice error={remote.error} retry={remote.refresh} /> : <Loading />;
+  const messages = entries.filter(entry => entry.kind === 'message');
+  const changes = entries.length - messages.length;
   return <>
     <ErrorNotice error={remote.error} retry={remote.refresh} />
-    <ActivityTimeline entries={entries} label="Ticket activity" />
+    {changes > 0 && (
+      <label className="checkbox-field activity-filter">
+        <input type="checkbox" checked={showActivity} onChange={event => setShowActivity(event.target.checked)} />
+        <span>Show internal activity ({changes})</span>
+      </label>
+    )}
+    {!messages.length && !showActivity && <p>No messages yet.</p>}
+    <ActivityTimeline entries={showActivity ? entries : messages} label="Ticket activity" />
   </>;
 }
 

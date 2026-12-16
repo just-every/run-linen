@@ -86,11 +86,11 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
     service = queue.data?.items.find((item) => item.id === work.id)?.services?.[0];
   return (
     <article className="request-detail">
-      <a className="back-link" href="#/work">
-        <Icon name="back" size={18} />
-        Requests
-      </a>
       <div className="detail-top">
+        <a className="back-link" href="#/work">
+          <Icon name="back" size={18} />
+          Requests
+        </a>
         <span className={`q-kind kind-${work.kind}`}><Icon name={work.kind === "incident" ? "alert" : "file"} size={20} /></span>
         <span className="q-ref">{humanize(work.kind)} {shortRef(work.id)}</span>
         <span className="created">Recorded <time dateTime={work.created_at}>{date(work.created_at)}</time></span>
@@ -144,22 +144,11 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
           <dd><time dateTime={work.updated_at ?? work.created_at}>{date(work.updated_at ?? work.created_at)}</time></dd>
         </div>
       </dl>
-      {operator && <WorkClassification workId={work.id} onChanged={changed} />}
-      {!access && session.principal.roles.some(r => ["owner", "operator"].includes(r)) && <WorkGroup key={`${work.id}:${work.revision}`} work={work} onChanged={changed} />}
-      {!access && session.principal.roles.some(r => ["owner", "operator", "hr"].includes(r)) && <WorkScenarios work={work} onChanged={changed} />}
-      {session.principal.roles.some(r => ["owner", "operator", "auditor"].includes(r)) && <WorkSla workId={work.id} />}
-      {!access && <WorkFields workId={work.id} canEdit={operator} version={`${work.revision}:${work.updated_at ?? ""}`} />}
-      {session.principal.roles.some(r => ["owner", "operator", "auditor"].includes(r)) && <WorkRelationships workId={work.id} messages={(detail.data?.messages ?? []) as never} onChanged={changed} />}
-      {session.principal.roles.some(r => ["owner","operator"].includes(r)) && <RepairCoverage workId={work.id} />}
-      {!access && work.sensitivity === "normal" && (mine || operator) && <WorkShares workId={work.id} canShare={mine} canRevoke />}
-      {!mine && session.principal.roles.some(r => ['owner', 'operator'].includes(r)) && <WorkMail workId={work.id} />}
-      {!access && work.sensitivity === 'normal' && session.principal.roles.includes('owner') && <WorkCollaboration workId={work.id} onChanged={changed} />}
-      {!access && session.principal.roles.includes('owner')&&<WorkDepartment key={`${work.id}:${work.revision}`} work={work} onChanged={changed}/>}
-      <WorkaroundSuggestions workId={work.id} />
-      <RecurringTasks workId={work.id} />
       <Progress items={progress} exception={exception} operator={operator} />
       <HeldServices person={detail.data?.pendingPerson} services={detail.data?.heldServices} />
       <ErrorNotice error={detail.backgroundError} />
+      <WorkaroundSuggestions workId={work.id} />
+      <RecurringTasks workId={work.id} />
       <section className="agent-strip" aria-label="Linen">
         <h3>
           <Icon name="sparkle" size={20} />
@@ -177,6 +166,19 @@ export function RequestDetail({ selectedId, onChanged }: { selectedId: string; o
       <BundleProgress key={`bundle-${work.id}`} workId={work.id} />
       {sponsorReminder && work.beneficiary_id === session.principal.userId && <SponsorReattest context={sponsorReminder} onChanged={changed} />}
       {taskReminder && work.beneficiary_id === session.principal.userId && <LifecycleTaskReminder context={taskReminder} onChanged={changed} />}
+      <div className="request-tools">
+        {operator && <WorkClassification workId={work.id} onChanged={changed} />}
+        {!access && session.principal.roles.some(r => ["owner", "operator"].includes(r)) && <WorkGroup key={`${work.id}:${work.revision}`} work={work} onChanged={changed} />}
+        {!access && session.principal.roles.some(r => ["owner", "operator", "hr"].includes(r)) && <WorkScenarios work={work} onChanged={changed} />}
+        {session.principal.roles.some(r => ["owner", "operator", "auditor"].includes(r)) && <WorkSla workId={work.id} />}
+        {!access && <WorkFields workId={work.id} canEdit={operator} version={`${work.revision}:${work.updated_at ?? ""}`} />}
+        {session.principal.roles.some(r => ["owner", "operator", "auditor"].includes(r)) && <WorkRelationships workId={work.id} messages={(detail.data?.messages ?? []) as never} onChanged={changed} />}
+        {session.principal.roles.some(r => ["owner","operator"].includes(r)) && <RepairCoverage workId={work.id} />}
+        {!access && work.sensitivity === "normal" && (mine || operator) && <WorkShares workId={work.id} canShare={mine} canRevoke />}
+        {!mine && session.principal.roles.some(r => ['owner', 'operator'].includes(r)) && <WorkMail workId={work.id} />}
+        {!access && work.sensitivity === 'normal' && session.principal.roles.includes('owner') && <WorkCollaboration workId={work.id} onChanged={changed} />}
+        {!access && session.principal.roles.includes('owner')&&<WorkDepartment key={`${work.id}:${work.revision}`} work={work} onChanged={changed}/>}
+      </div>
       {operator && <WorkTime workId={work.id} />}
       {!access && rights?.participantTransition!==false && <WorkCommands work={work} onChanged={changed} operator={operator} transition={rights?.transition} />}
       <details className="evidence">

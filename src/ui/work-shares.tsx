@@ -1,5 +1,6 @@
 import { date, text, type RecordValue } from "./api";
 import { useMutation, useRemote } from "./state";
+import { useQueue } from "./queue";
 import { ActionForm } from "./forms";
 import { ErrorNotice, Notice } from "./primitives";
 
@@ -31,11 +32,31 @@ export function WorkShares({ workId, canShare, canRevoke }: { workId: string; ca
 
 /** CHANNEL-009: requests for the reader's direct and indirect reports, by their current manager on record. */
 export function TeamRequests() {
+  const queue = useQueue();
   const team = useRemote<{ items: RecordValue[] }>("/team-requests");
   if (!team.data?.items.length) return null;
-  return <section className="connection-record" aria-label="My team's requests">
-    <div className="section-heading"><h2>My team's requests</h2></div>
-    <p>Requests for people who report to you, directly or through their manager. HR and restricted requests are not shown, and private service notes never are.</p>
-    <ul>{team.data.items.map((w) => <li key={text(w.id)}><a href={`#/work/${text(w.id)}`}>{text(w.title)}</a> for {text(w.beneficiary_name ?? w.beneficiary_id)} · {text(w.state)}</li>)}</ul>
+  // A manager can see requests outside the ordinary queue. Keep those links in reach.
+  const queued = new Set(queue.data?.items.map(item => item.id));
+  const additional = team.data.items.filter(item => !queued.has(text(item.id)));
+  const overlapping = team.data.items.filter(item => queued.has(text(item.id)));
+  const links = (items: RecordValue[]) => (
+    <ul>{items.map(w => (
+      <li key={text(w.id)}>
+        <a href={`#/work/${text(w.id)}`}>{text(w.title)}</a>
+        <span>{text(w.beneficiary_name ?? w.beneficiary_id)} · {text(w.state)}</span>
+      </li>
+    ))}</ul>
+  );
+  return <section className="connection-record team-requests" aria-label="My team's requests">
+    {additional.length > 0 && <>
+      <h2>My team's requests</h2>
+      <p>Additional requests for direct and indirect reports. Restricted requests, HR requests and private service notes are excluded.</p>
+      {links(additional)}
+    </>}
+    {overlapping.length > 0 && <details>
+      <summary>{additional.length ? "Also in the queue" : "My team's requests"} ({overlapping.length})</summary>
+      <p>These requests for direct and indirect reports are in your main queue. Restricted requests, HR requests and private service notes are excluded.</p>
+      {links(overlapping)}
+    </details>}
   </section>;
 }

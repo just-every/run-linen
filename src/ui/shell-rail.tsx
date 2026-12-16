@@ -48,19 +48,30 @@ export function RailNav({ section }: { section: string }) {
     );
     return () => controller.abort();
   }, [section, queue.data, recorded]);
-  const items: [string, string, string, number | undefined, boolean][] = [
-    ["work", "Requests", "inbox", open, true],
-    ["decisions", "Decisions", "approve", waiting, true],
-    ["lifecycle", "People", "user", undefined, operator],
-    ["assets", "Devices", "laptop", undefined, operator],
-    ["walkup", "Walk-up desk", "user", undefined, operator],
-    ["software-assets", "Software", "cube", undefined, operator],
-    ["incidents", "Incidents", "alert", undefined, true],
-    ["changes", "Changes", "swap", undefined, operator],
-    ["knowledge", "Knowledge", "book", undefined, true],
-    ["reports", "Reports", "chart", undefined, operator],
-    ["connections", "Settings", "gear", undefined, operator],
+  type Link = [key: string, label: string, icon: string, count?: number, staffOnly?: boolean];
+  const groups: [string, Link[]][] = [
+    ["Inbox", [
+      ["work", "Requests", "inbox", open],
+      ["decisions", "Decisions", "approve", waiting],
+    ]],
+    ["Service desk", [
+      ["walkup", "Walk-up desk", "user", undefined, true],
+      ["incidents", "Incidents", "alert"],
+      ["changes", "Changes", "swap", undefined, true],
+      ["knowledge", "Knowledge", "book"],
+    ]],
   ];
+  if (operator) groups.push(
+    ["Directory", [
+      ["lifecycle", "People", "user"],
+      ["assets", "Devices", "laptop"],
+      ["software-assets", "Software", "cube"],
+    ]],
+    ["Workspace", [
+      ["reports", "Reports", "chart"],
+      ["connections", "Settings", "gear"],
+    ]],
+  );
   const current = section === "software-licenses" ? "software-assets" : settingsSections.some(([key]) => key === section) ? "connections" : section,
     rail = useRef<HTMLElement>(null);
   // The rail scrolls on its own when the open More list is taller than the screen: keep the current item in view.
@@ -71,39 +82,57 @@ export function RailNav({ section }: { section: string }) {
     if (bottom > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom - nav.clientHeight + 16;
     else if (top < nav.scrollTop) nav.scrollTop = top - 16;
   }, [section]);
-  const more: [string, string, boolean][] = [
-    ["services", "Service ownership", true],
-    ["commitments", "Continuing commitments", true],
-    ["suppliers", "Suppliers & handoffs", operator],
-    ["problems", "Causes & prevention", operator],
-    ["projects", "IT projects", operator],
-    ["research", "Research & evidence", operator],
-    ["engineering", "Engineering & adoption", operator],
-    ["capabilities", "Verified reusable repairs", operator],
-    ["simplifications", "Service simplification", operator],
+  const more: [string, [string, string][]][] = [
+    ["Services", [
+      ["services", "Service ownership"],
+      ["commitments", "Continuing commitments"],
+    ]],
   ];
+  if (operator) more.push(
+    ["Operations", [
+      ["suppliers", "Suppliers & handoffs"],
+      ["problems", "Causes & prevention"],
+      ["projects", "IT projects"],
+    ]],
+    ["Improvement", [
+      ["research", "Research & evidence"],
+      ["engineering", "Engineering & adoption"],
+      ["capabilities", "Verified reusable repairs"],
+      ["simplifications", "Service simplification"],
+    ]],
+  );
   return (
     <nav className="rail" aria-label="Main navigation" ref={rail}>
       <ul>
-        {items.filter(([, , , , shown]) => shown).map(([key, label, icon, count], index) => (
-          <li key={key}>
-            <a href={`#/${key}`} className={current === key ? "active" : ""} aria-current={current === key ? "page" : undefined}>
-              <Icon name={icon} size={20} />
-              <span>{label}</span>
-              {Boolean(count) && <span className={`rail-count ${index === 0 ? "strong" : ""}`}>{count}</span>}
-            </a>
+        {groups.map(([name, links]) => (
+          <li key={name} className="rail-group">
+            <span className="rail-label" aria-hidden="true">{name}</span>
+            <ul aria-label={name}>
+              {links.filter(([, , , , staffOnly]) => !staffOnly || operator).map(([key, label, icon, count]) => (
+                <li key={key}>
+                  <a href={`#/${key}`} className={current === key ? "active" : ""} aria-current={current === key ? "page" : undefined}>
+                    <Icon name={icon} size={20} />
+                    <span>{label}</span>
+                    {Boolean(count) && <span className={`rail-count ${key === "work" ? "strong" : ""}`}>{count}</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ul>
-      <details className="rail-more" open={more.some(([key]) => key === section) || undefined}>
+      <details className="rail-more" open={more.some(([, links]) => links.some(([key]) => key === section)) || undefined}>
         <summary>More</summary>
-        <ul>
-          {more.filter(([, , shown]) => shown).map(([key, label]) => (
-            <li key={key}>
-              <a href={`#/${key}`} className={section === key ? "active" : ""} aria-current={section === key ? "page" : undefined}>{label}</a>
-            </li>
-          ))}
-        </ul>
+        {more.map(([name, links]) => (
+          <ul key={name} aria-label={name}>
+            {operator && <li className="rail-label" aria-hidden="true">{name}</li>}
+            {links.map(([key, label]) => (
+              <li key={key}>
+                <a href={`#/${key}`} className={section === key ? "active" : ""} aria-current={section === key ? "page" : undefined}>{label}</a>
+              </li>
+            ))}
+          </ul>
+        ))}
       </details>
       {/* The pick's lower-left papercut, in flow under the last item: it fills only the rail's free corner. */}
       <div className="rail-foliage" aria-hidden="true">

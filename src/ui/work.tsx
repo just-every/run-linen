@@ -94,9 +94,9 @@ export function WorkSpace({ selectedId }: { selectedId?: string }) {
         )}
       </div>
       <div className="workbench-queue">
-        <RecurringWork />
         <Queue selectedId={selectedId} />
         <TeamRequests />
+        <RecurringWork />
       </div>
       <div className="workbench-detail">
         <HandoffDesk />

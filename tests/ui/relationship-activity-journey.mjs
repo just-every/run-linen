@@ -45,6 +45,7 @@ export async function relationshipActivityJourney({ agentPage, ownerApi, employe
     [duplicate.id, 'duplicate', ['State: open → closed', `Merged into: none → ${workId}`]],
   ]) {
     await agentPage.goto(`${base}/app#/work/${id}`);
+    await agentPage.getByRole('checkbox', { name: /Show internal activity/ }).check();
     const activity = agentPage.getByRole('list', { name: 'Ticket activity', exact: true });
     for (const text of expected) await activity.getByText(text, { exact: false }).first().waitFor();
     for (const width of [1440]) {
