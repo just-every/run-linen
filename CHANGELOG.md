@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7 (16 Dec 2026)
+
+- Requests groups queue controls together and puts recurring work below the list. Team requests already in the queue appear under a count. Open a request to see progress, blockers and the next action above the conversation. Select Show internal activity to see changes alongside messages.
+- Update from 0.1.6 without database migrations. Keep existing settings, resource bindings, access denials and pairing. Check that a blocked request links to its pending decision and that Show internal activity reveals its history.
+
 ## 0.1.6 (12 Dec 2026)
 
 - Business can verify the active Linen owner before opening a paired installation. The check requires a signed request for that installation. Linen now honors revocation of Business access tokens and uses rer 0.2.242.
