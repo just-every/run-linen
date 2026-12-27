@@ -117,6 +117,21 @@ export async function saveCalendar(
     .run();
   return { id: calendarId };
 }
+/** The business calendar advances by whole minutes. A partial first minute
+ * belongs to the commitment only if it began during working hours. Carry any
+ * fraction into the next working minute, including across a closing boundary. */
+function commitmentDue(start: string, minutes: number, calendar: BusinessCalendar, extraMs = 0) {
+  const whole = businessDue(start, minutes, calendar);
+  const instant = Date.parse(start), fraction = instant - Math.floor(instant / 60000) * 60000;
+  if (!extraMs && (!fraction || !minutes)) return whole;
+  const boundary = new Date(Date.parse(whole) - fraction).toISOString();
+  const remaining = extraMs + (businessMinuteTest(calendar)(instant) ? fraction : 0);
+  if (!remaining) return boundary;
+  const tail = Math.ceil(remaining / 60000);
+  const until = businessDue(boundary, tail, calendar);
+  return new Date(Date.parse(until) - (tail * 60000 - remaining)).toISOString();
+}
+
 export async function setCommitment(
   ctx: WorkContext,
   workId: string,
@@ -146,12 +161,12 @@ export async function setCommitment(
   if (!c)
     throw new ApiError(422, "calendar_missing", "Configured calendar required");
   const calendar = calendarFromRow(c);
-  const response = businessDue(
+  const response = commitmentDue(
       work.created_at,
       input.responseMinutes,
       calendar,
     ),
-    resolution = businessDue(
+    resolution = commitmentDue(
       work.created_at,
       input.resolutionMinutes,
       calendar,
@@ -222,15 +237,18 @@ export async function pauseCommitmentStatement(
     }>();
   if (!row) return null;
   const calendar:BusinessCalendar = row.calendar_snapshot_json?JSON.parse(row.calendar_snapshot_json):calendarFromRow(row), working = businessMinuteTest(calendar);
-  let pausedMinutes = 0;
-  for (
-    let instant = Date.parse(from);
-    instant < Date.parse(to);
-    instant += 60000
-  )
-    if (working(instant)) pausedMinutes++;
-  const response = businessDue(row.response_due_at, pausedMinutes, calendar),
-    resolution = businessDue(row.resolution_due_at, pausedMinutes, calendar);
+  const start = Date.parse(from), end = Date.parse(to);
+  let pausedMs = 0;
+  for (let instant = start; instant < end;) {
+    const next = Math.min(end, (Math.floor(instant / 60000) + 1) * 60000);
+    if (working(instant)) pausedMs += next - instant;
+    instant = next;
+  }
+  function extend(due: string) {
+    if (!pausedMs || Date.parse(due) <= start) return due;
+    return commitmentDue(due, Math.floor(pausedMs / 60000), calendar, pausedMs % 60000);
+  }
+  const response = extend(row.response_due_at), resolution = extend(row.resolution_due_at);
   return ctx.env.DB.prepare(
     "UPDATE work_commitments SET response_due_at=CASE WHEN EXISTS(SELECT 1 FROM work_records WHERE workspace_id=? AND id=? AND response_at IS NULL) THEN ? ELSE response_due_at END,resolution_due_at=?,revision=revision+1 WHERE workspace_id=? AND id=?",
   )

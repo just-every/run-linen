@@ -398,6 +398,60 @@
 .work-controls > .button-row {
   gap: 10px;
 }
+/* Keep the recipient, state and deadline together even in a narrow ticket pane. */
+.ticket-times {
+  container: ticket-times / inline-size;
+  overflow-x: auto;
+  margin-top: 12px;
+}
+.ticket-times table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ticket-times th[scope="row"],
+.ticket-times td[data-label="For"] {
+  min-width: 6rem;
+  overflow-wrap: anywhere;
+}
+.ticket-times :is(caption, th, td) {
+  text-align: start;
+  padding: 5px 4px;
+}
+.ticket-times caption {
+  font-weight: 600;
+}
+.ticket-times tbody tr {
+  border-top: 1px solid var(--app-row-line);
+}
+@container ticket-times (max-width: 33rem) {
+  .ticket-times thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .ticket-times tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 8px 0;
+  }
+  .ticket-times :is(th, td) {
+    grid-column: 1 / -1;
+    padding: 1px 0;
+  }
+  .ticket-times th[scope="row"] {
+    grid-column: 1;
+  }
+  .ticket-times td:has(.badge) {
+    grid-area: 1 / 2;
+    padding-left: 6px;
+  }
+  .ticket-times td[data-label]::before {
+    content: attr(data-label) " · ";
+    color: var(--muted);
+  }
+}
 .more-actions {
   flex-basis: 100%;
   margin-top: 4px;

@@ -1,4 +1,5 @@
 import {ticketHistory} from './work-history';
+import { assignmentFollowups } from './sla-policies';
 import {destinationAssignee} from './department-assignment';
 import { assertDepartmentConfig,departmentWorkBatch } from './department-spaces';
 import { departmentRows,requireDepartmentStaff,requireWorkDepartmentStaff } from './department-operations';
@@ -110,7 +111,9 @@ export async function setWorkGroup(ctx: WorkContext, workId: string, body: Recor
   const [changed] = await departmentWorkBatch(ctx,work,[
     ctx.env.DB.prepare(`UPDATE work_records SET group_id=?,assignee_id=?,revision=revision+1,updated_at=? WHERE workspace_id=? AND id=? AND revision=? AND (? IS NULL OR EXISTS(${assignment.sql}))`)
       .bind(target.id, assigneeId ?? null, t, ctx.principal.workspaceId, workId, body.revision,assigneeId??null,...assignment.bindings),
-    ticketHistory(ctx,work,'work.group_set',{group:work.group_id??null,assignee:work.assignee_id},{group:target.id,assignee:assigneeId??null},t),
+    ticketHistory(ctx,work,'work.group_set',{group:work.group_id??null,assignee:work.assignee_id},{group:target.id,assignee:assigneeId??null},t,
+      { contextFields: work.group_id !== target.id ? ['assignee'] : work.assignee_id !== assigneeId ? ['group'] : [] }),
+    ...await assignmentFollowups(ctx, work, assigneeId, t),
   ],'staff');
   if (!changed.meta.changes) throw new ApiError(409, 'revision_conflict', 'Work changed; refresh before deciding');
   return getWork(ctx, workId);

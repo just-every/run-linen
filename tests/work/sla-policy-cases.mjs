@@ -81,9 +81,12 @@ export async function slaPolicyChecks(workspaceApi, db) {
   assert.equal(clock.firstResponse.state, 'breached'); assert.ok(clock.firstResponse.metAt > clock.firstResponse.dueAt);
   assert.equal(clock.nextResponses.length, 1); assert.equal(clock.nextResponses[0].metAt, null);
   assert.ok(clock.nextResponses[0].dueAt > clock.nextResponses[0].startedAt);
+  const queuedReply = async () => check(await api('/work')).items.find(row => row.id === a.id).nextResponse;
+  assert.equal((await queuedReply()).dueAt, clock.nextResponses[0].dueAt, 'DESK-004 the queue shows the outstanding reply deadline');
   check(await api(`/work/${a.id}/messages`, { body: 'Replaced the fuser; try again.', visibility: 'public', sourceMessageId: 'sla-agent-2' }), 201);
   clock = check(await sla(a.id));
   assert.equal(clock.nextResponses[0].state, 'met');
+  assert.equal(await queuedReply(), undefined, 'DESK-004 a public answer clears the outstanding reply from the queue');
 
   // The breach shows on the report beside its denominator.
   const report = check(await api('/reports/work?from=2026-01-16T00:00:00.000Z&to=2026-01-17T00:00:00.000Z&timezone=America/New_York'));
@@ -521,6 +524,80 @@ export async function escalationChecks(workspaceApi, db) {
     assert.deepEqual(await closeFollowup(), firedClose, 'DESK-023 later passes do not fire the close again');
   }
   console.log('PROBE DESK-023 6: desk-fields, pause, fields and process-due routes -> empty or cleared required field preserves paused ticket, null resolution, no public close and unfired scheduled row on repeated due passes; filling the field lets a later pass close once with No response and one public closing line; repeated and later passes unchanged');
+
+  // A group handoff and an assignment during the same requester wait must not restart the service clock.
+  testAt = '2026-02-11T06:00:00.000Z';
+  const morning = check(await api('/work-groups', { name: 'Birch Desk' }), 201);
+  const afternoon = check(await api('/work-groups', { name: 'Lake Desk' }), 201);
+  const lead = { 'x-user': 'desk-lead', 'x-roles': '["operator"]' };
+  for (const [group, userId, isLead] of [[morning, 'owner', true], [afternoon, 'desk-lead', true], [afternoon, 'desk-agent', false]])
+    check(await api(`/work-groups/${group.id}/members`, { userId, lead: isLead }));
+  const loan = check(await api('/work', { title: 'Loan projector', body: 'Our class needs a loan projector.', deduplicationKey: 'desk005-projector' }, employee), 201);
+  const path = `/work/${loan.id}`;
+  const current = async () => check(await api(path)).work;
+  const change = async (route, body) => check(await api(path + route, { revision: (await current()).revision, ...body }));
+  await change('/group', { groupId: morning.id, assigneeId: 'owner' });
+  check(await api(path + '/classification/override', { type: 'service_request', category: 'hardware', subcategory: 'other', impact: 'medium', urgency: 'medium', priority: 'P3', reason: 'Equipment for a class', revision: 0, workRevision: (await current()).revision }));
+  const clock = async () => check(await api(path + '/sla')).firstResponse;
+  const levels = async () => (await followups(loan.id)).filter(row => row.kind === 'escalation');
+  const queueRow = async (route, headers) => check(await api(route, undefined, headers)).items.find(row => row.id === loan.id);
+  const seeNext = async (level, dueAt) => {
+    const step = (await levels()).find(row => row.level === level);
+    assert.ok(step, `scheduled level ${level} on the ticket`);
+    assert.deepEqual([step.state, step.next_due_at], ['scheduled', dueAt]);
+    for (const row of [await queueRow('/work'), await queueRow(`/work-groups/${afternoon.id}/queue`, lead)]) {
+      assert.ok(row?.nextEscalation, 'loan and its escalation are on the queue');
+      assert.deepEqual([row.group_name, row.assignee_id, row.nextEscalation.target, row.nextEscalation.level, row.nextEscalation.dueAt, row.nextEscalation.waitingOn],
+        ['Lake Desk', 'desk-agent', step.episode, level, dueAt, dueAt ? null : 'requester'], 'DESK-005 the owner and group lead see the same next escalation as the ticket');
+    }
+  };
+  const [initial] = await levels();
+  assert.equal(initial.next_due_at, '2026-02-11T13:45:00.000Z');
+  const start = '2026-02-11T11:30:00.500Z';
+  testAt = start;
+  await change('/commands', { command: 'pause', waitingOn: 'requester', reason: 'Which room?' });
+  check(await tick());
+  testAt = '2026-02-11T11:45:00.000Z';
+  await change('/group', { groupId: afternoon.id, assigneeId: 'desk-lead' });
+  testAt = '2026-02-11T12:00:00.000Z';
+  const assigned = await change('/commands', { command: 'assign', assigneeId: 'desk-agent', reason: 'Afternoon cover' });
+  assert.deepEqual([assigned.state, assigned.paused_at, assigned.paused_ms, (await clock()).state], ['paused', start, 0, 'paused']);
+  const placements = check(await api(path + '/assignments')).items;
+  assert.deepEqual(placements.map(entry => [entry.action, entry.to.groupId, entry.to.assigneeId]), [
+    ['work.group_set', morning.id, 'owner'], ['work.group_set', afternoon.id, 'desk-lead'], ['work.assigned', null, 'desk-agent'],
+  ]);
+  assert.equal(await queueRow(`/work-groups/${morning.id}/queue`), undefined);
+  assert.equal((await levels())[0].notify_id, 'desk-agent');
+  await seeNext(1, null);
+  check(await tick());
+  assert.deepEqual((await followups(loan.id)).filter(row => row.kind === 'requester_reminder').map(row => row.state), ['scheduled', 'scheduled']);
+  testAt = '2026-02-11T13:00:31.000Z';
+  const elapsed = Date.parse(testAt) - Date.parse(start);
+  const resumedLoan = await change('/commands', { command: 'resume', reason: 'Room confirmed' });
+  assert.equal(resumedLoan.paused_ms, elapsed);
+  const target = Date.parse(loan.created_at) + 480 * 60000 + elapsed;
+  const revised = new Date(target - 15 * 60000).toISOString();
+  assert.equal((await clock()).dueAt, new Date(target).toISOString());
+  await seeNext(1, revised);
+  for (const time of [initial.next_due_at, new Date(target - 15 * 60000 - 1).toISOString()]) {
+    testAt = time;
+    check(await tick());
+    await seeNext(1, revised);
+  }
+  testAt = revised;
+  check(await tick());
+  check(await tick());
+  const [first] = await levels();
+  assert.deepEqual([first.id, first.state, first.fired_at], [initial.id, 'fired', revised]);
+  assert.equal((await notes(loan.id)).filter(m => m.body.startsWith('Level 1 escalation')).length, 1);
+  const supervisorDue = new Date(target - 5 * 60000).toISOString();
+  await seeNext(2, supervisorDue);
+  testAt = supervisorDue;
+  check(await tick());
+  check(await tick());
+  const [, supervisor] = await levels();
+  assert.deepEqual([supervisor.notify_id, supervisor.state, supervisor.fired_at], ['desk-lead', 'fired', supervisorDue]);
+  assert.equal((await notes(loan.id)).filter(m => m.body.startsWith('Level 2 escalation')).length, 1);
   testAt = undefined;
   console.log('PASS DESK-005 public routes: P1 level-1 then level-2 escalation before the response target, private to agents, level 3 stopped by the response; awaiting-requester reminder then disclosed resolution; a reply before the due time stops both; business days on the SLA calendar');
 }

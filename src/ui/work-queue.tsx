@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRemote } from "./state";
 import { useGroups } from "./work-groups";
 import { SaveView, useViews } from "./work-views";
@@ -10,6 +10,8 @@ import { Badge, Empty, ErrorNotice, Loading } from "./primitives";
 import { usePeopleLabels } from "./people-labels";
 import { isOpen, useQueue } from "./queue";
 import type { WorkRecord } from "./work";
+import { QueueEscalation } from "./work-sla";
+import { slaTime } from "../features/work/sla-time";
 import { progressException, requestFacts, requestFor, requestStatus } from "./request-facts";
 import { DepartmentSelect,useDepartments } from './departments';
 
@@ -38,9 +40,14 @@ export function Queue({ selectedId }: { selectedId?: string }) {
   // DESK-001: a lead reads their group's view (its non-restricted tickets) in place of the whole queue.
   const leadOf = (groups.data?.items ?? []).filter((g) => g.members.some((m) => m.userId === me && m.lead)),
     views = useViews(operator),
-    lead = useRemote<{ items: WorkRecord[] }>(source ? (source.startsWith("lead:") ? `/work-groups/${encodeURIComponent(source.slice(5))}/queue` : `/work-views/${encodeURIComponent(source.slice(5))}/work`) : null),
+    lead = useRemote<{ items: WorkRecord[] }>(source ? (source.startsWith("lead:") ? `/work-groups/${encodeURIComponent(source.slice(5))}/queue` : `/work-views/${encodeURIComponent(source.slice(5))}/work`) : null, 30000),
     departmentQueue=useRemote<{items:WorkRecord[]}>(departmentId?`/work?departmentId=${encodeURIComponent(departmentId)}`:null,departmentId?30000:0),
     remote = source ? lead : departmentId?departmentQueue:queue;
+  // A change in the open conversation refreshes the main queue. Refresh its
+  // selected view too, including when the ticket just left this group.
+  useEffect(() => {
+    if (queue.loading && remote.refresh !== queue.refresh) remote.refresh();
+  }, [queue.loading, queue.refresh, remote.refresh]);
   const filters: Filter[] = operator
     ? [
         ["all", "All", () => true],
@@ -76,7 +83,7 @@ export function Queue({ selectedId }: { selectedId?: string }) {
             </label>
           </div>
           {(!departmentId||session.principal.roles.includes('owner'))&&<SaveView groups={(groups.data?.items ?? []).filter(g=>(g.departmentId??'')===departmentId)} departmentId={departmentId} onSaved={(v) => { views.refresh(); setSource(`view:${v.id}`); }} />}
-          <BulkUpdate items={shown} onDone={() => { remote.refresh(); queue.refresh(); }} />
+          <BulkUpdate items={shown} onDone={queue.refresh} />
           <TriageShortcuts ids={shown.map((item) => item.id)} selectedId={selectedId} />
         </div>
       )}
@@ -99,57 +106,74 @@ export function Queue({ selectedId }: { selectedId?: string }) {
       </div>
       {remote.loading ? (
         <Loading />
-      ) : remote.error ? (
-        <ErrorNotice error={remote.error} retry={remote.refresh} />
+      ) : remote.error || remote.backgroundError ? (
+        <ErrorNotice error={remote.error ?? remote.backgroundError} retry={remote.refresh} />
       ) : shown.length ? (
-        <div className="queue-table" role="table" aria-label="Your conversations">
-          <div className="queue-row queue-header" role="row">
-            <span role="columnheader" className="q-kind"><span className="visually-hidden">Kind</span></span>
-            <span role="columnheader">ID</span>
-            <span role="columnheader">For</span>
-            <span role="columnheader">Subject</span>
-            <span role="columnheader">Updated</span>
-            <span role="columnheader">Status</span>
-          </div>
-          {shown.map((item) => {
-            const attention = Boolean(progressException(item.progress)),
-              { team, place } = requestFacts(item);
-            return (
-              <a
-                className={`queue-row ${item.id === selectedId ? "selected" : ""}`}
-                href={`#/work/${item.id}`}
-                key={item.id}
-                role="row"
-                aria-current={item.id === selectedId ? "true" : undefined}
-              >
-                <span role="cell" className={`q-kind kind-${item.kind}`}>
-                  <Icon name={item.kind === "incident" ? "alert" : "file"} size={20} />
-                </span>
-                <span role="cell" className="q-ref">{shortRef(item.id)}</span>
-                <span role="cell" className="q-person">
-                  <strong>{requestFor(item, personName)}</strong>
-                  <small>{[item.department_name,team, place, item.group_name, item.priority].filter(Boolean).join(" · ") || (item.kind === "incident" ? "Incident" : "Request")}</small>
-                </span>
-                <span role="cell" className="q-subject" title={item.title}>
-                  <strong>{item.title}</strong>
-                </span>
-                <span role="cell" className={`q-time ${attention ? "late" : ""}`}>
-                  <Icon name="clock" size={15} />
-                  <time dateTime={item.updated_at ?? item.created_at}>{queueTime(item.updated_at ?? item.created_at)}</time>
-                </span>
-                <span role="cell" className="q-status">
-                  <Badge value={requestStatus(item)} />
-                </span>
-                <Icon name="chevron-right" size={18} className="q-go" />
-              </a>
-            );
-          })}
-        </div>
+        <QueueTable shown={shown} selectedId={selectedId} personName={personName} />
       ) : items.length ? (
         <Empty title="Nothing in this view.">No conversation matches {active[1].toLowerCase()}. Choose another view above.</Empty>
       ) : (
         <Empty title="A fresh start.">Your first request will appear here. Nothing is running or verified yet.</Empty>
       )}
     </section>
+  );
+}
+
+/** The same rows appear in the full queue, a saved view and a lead's view. */
+export function QueueTable({ shown, selectedId, personName }: {
+  shown: WorkRecord[];
+  selectedId?: string;
+  personName: (id: unknown) => string;
+}) {
+  return (
+    <div className="queue-table" role="table" aria-label="Your conversations">
+      <div className="queue-row queue-header" role="row">
+        <span role="columnheader" className="q-kind"><span className="visually-hidden">Kind</span></span>
+        <span role="columnheader">ID</span>
+        <span role="columnheader">For</span>
+        <span role="columnheader">Subject</span>
+        <span role="columnheader">Updated</span>
+        <span role="columnheader">Status</span>
+      </div>
+      {shown.map((item) => {
+        const attention = Boolean(progressException(item.progress)),
+          { team, place } = requestFacts(item);
+        return (
+          <a
+            className={`queue-row ${item.id === selectedId ? "selected" : ""}`}
+            href={`#/work/${item.id}`}
+            key={item.id}
+            role="row"
+            aria-current={item.id === selectedId ? "true" : undefined}
+          >
+            <span role="cell" className={`q-kind kind-${item.kind}`}>
+              <Icon name={item.kind === "incident" ? "alert" : "file"} size={20} />
+            </span>
+            <span role="cell" className="q-ref">{shortRef(item.id)}</span>
+            <span role="cell" className="q-person">
+              <strong>{requestFor(item, personName)}</strong>
+              <small>{[item.department_name,team, place, item.group_name, item.priority].filter(Boolean).join(" · ") || (item.kind === "incident" ? "Incident" : "Request")}</small>
+              {(item.group_name || item.nextEscalation || item.nextResponse) && <small>{item.assignee_id ? `Owner · ${personName(item.assignee_id)}` : "Unassigned"}</small>}
+            </span>
+            <span role="cell" className="q-subject">
+              <strong title={item.title}>{item.title}</strong>
+              {item.nextResponse && <small className={item.nextResponse.breached ? "late" : undefined}>
+                Next response {item.nextResponse.breached ? "overdue since" : "due"}{" "}
+                <time dateTime={item.nextResponse.dueAt}>{slaTime(item.nextResponse.dueAt, item.nextResponse.timezone)}</time>
+              </small>}
+              {item.nextEscalation && <QueueEscalation step={item.nextEscalation} />}
+            </span>
+            <span role="cell" className={`q-time ${attention ? "late" : ""}`}>
+              <Icon name="clock" size={15} />
+              <time dateTime={item.updated_at ?? item.created_at}>{queueTime(item.updated_at ?? item.created_at)}</time>
+            </span>
+            <span role="cell" className="q-status">
+              <Badge value={requestStatus(item)} />
+            </span>
+            <Icon name="chevron-right" size={18} className="q-go" />
+          </a>
+        );
+      })}
+    </div>
   );
 }

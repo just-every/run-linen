@@ -1,10 +1,12 @@
-import {followupConfiguration} from './followup-versions';
+import { followupConfiguration, type FollowupLevel as Level, type WaitingRule } from "./followup-versions";
+import { escalationStep, requesterReplied, requesterSteps, scheduleFollowup, stopFollowups, type FollowupStep } from "./followup-plan";
 import { ApiError, id, now, requiredString } from "../../platform/http";
 import { currentWorkPrincipal } from "./identity";
 import { getWork, permit, transitionWork, type WorkContext, type WorkRecord } from "./core";
 import { slaFor } from "./sla-policies";
 import { closeResolution } from "./desk-fields";
-import { slaDue, type SlaTargetState } from "./sla-clock";
+import type { SlaTargetState } from "./sla-clock";
+import { slaTime } from "./sla-time";
 import type { BusinessCalendar } from "./calendar";
 
 /** DESK-005 and DESK-021: multi-level escalation around SLA targets and the awaiting-requester reminder rule.
@@ -12,7 +14,6 @@ import type { BusinessCalendar } from "./calendar";
  * due rows and stops rows whose obligation is satisfied. */
 const targets = ["first_response", "resolution"] as const;
 const OFFSET_LIMIT = 10080;
-interface Level { id?: string; target: string; level: number; offset_minutes: number; notify: string|null; label: string }
 interface Followup { id: string; kind: string; episode: string; level: number; state: string; next_due_at: string | null }
 const activeOperator = "SELECT 1 FROM memberships WHERE workspace_id=? AND user_id=? AND active=1 AND EXISTS(SELECT 1 FROM json_each(roles_json) WHERE value IN ('owner','operator'))";
 
@@ -72,74 +73,74 @@ export async function readFollowups(ctx: WorkContext, workId: string) {
     .bind(ctx.principal.workspaceId, workId).all()).results };
 }
 
-/** A business day is one working day's hours on the ticket's SLA calendar; without one, 24 hours. */
-function afterBusinessDays(start: string, days: number, calendar: BusinessCalendar | null) {
-  return slaDue(start, days * (calendar ? (calendar.endHour - calendar.startHour) * 60 : 1440), calendar, []);
-}
-const zoneTime = (value: string, calendar: BusinessCalendar | null) => new Intl.DateTimeFormat("en-US", {
-  timeZone: calendar?.timezone ?? "UTC", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
-}).format(new Date(value));
+const zoneTime = (value: string, calendar: BusinessCalendar | null) => slaTime(value, calendar?.timezone);
 
-async function upsert(ctx: WorkContext, workId: string, row: { kind: string; episode: string; level: number; notifyId: string | null; label: string; dueAt: string | null }) {
-  await ctx.env.DB.prepare("INSERT INTO work_followups(id,workspace_id,work_id,kind,episode,level,notify_id,label,next_due_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace_id,work_id,kind,episode,level) DO UPDATE SET next_due_at=excluded.next_due_at,notify_id=excluded.notify_id,label=excluded.label WHERE work_followups.state='scheduled'")
-    .bind(id(), ctx.principal.workspaceId, workId, row.kind, row.episode, row.level, row.notifyId, row.label, row.dueAt).run();
+async function upsert(ctx: WorkContext, work: WorkRecord, row: FollowupStep) {
+  await scheduleFollowup(ctx, work, row).run();
   return ctx.env.DB.prepare("SELECT * FROM work_followups WHERE workspace_id=? AND work_id=? AND kind=? AND episode=? AND level=?")
-    .bind(ctx.principal.workspaceId, workId, row.kind, row.episode, row.level).first<Followup>();
+    .bind(ctx.principal.workspaceId, work.id, row.kind, row.episode, row.level).first<Followup>();
 }
-const stop = (ctx: WorkContext, workId: string, kind: string, reason: string, at: string, episode?: string) =>
-  ctx.env.DB.prepare(`UPDATE work_followups SET state='stopped',stopped_at=?,stop_reason=?,next_due_at=NULL WHERE workspace_id=? AND work_id=? AND kind=? AND state='scheduled'${episode ? " AND episode=?" : ""}`)
-    .bind(at, reason, ctx.principal.workspaceId, workId, kind, ...(episode ? [episode] : [])).run();
-/** Claims a due row once; a concurrent tick that loses the claim does nothing. */
-async function claim(ctx: WorkContext, row: Followup, at: string) {
-  const claimed = await ctx.env.DB.prepare("UPDATE work_followups SET state='fired',fired_at=? WHERE workspace_id=? AND id=? AND state='scheduled' AND next_due_at<=?")
-    .bind(at, ctx.principal.workspaceId, row.id, at).run();
-  return claimed.meta.changes > 0;
+/** A tick can claim only the schedule and ticket revision it evaluated. */
+function claim(ctx: WorkContext, work: WorkRecord, row: Followup, at: string) {
+  return ctx.env.DB.prepare(`UPDATE work_followups SET state='fired',fired_at=?
+    WHERE workspace_id=? AND work_id=? AND id=? AND state='scheduled' AND next_due_at=? AND next_due_at<=?
+    AND EXISTS (SELECT 1 FROM work_records w WHERE w.workspace_id=work_followups.workspace_id
+      AND w.id=work_followups.work_id AND w.revision=? AND w.state IN ('open','paused'))`)
+    .bind(at, ctx.principal.workspaceId, work.id, row.id, row.next_due_at, at, work.revision);
 }
-const note = (ctx: WorkContext, workId: string, key: string, visibility: "public" | "private", body: string, at: string) =>
-  ctx.env.DB.prepare("INSERT OR IGNORE INTO work_messages(id,workspace_id,work_id,author_id,visibility,body,source_key,created_at) VALUES(?,?,?,?,?,?,?,?)")
-    .bind(id(), ctx.principal.workspaceId, workId, ctx.principal.userId, visibility, body, key, at).run();
+
+/** A failed note leaves the step eligible for retry. A second tick that loses
+ * the claim inserts nothing, even when both ticks use the same instant. */
+async function fireNote(ctx: WorkContext, work: WorkRecord, row: Followup, visibility: "public" | "private", body: string, at: string) {
+  await ctx.env.DB.batch([
+    claim(ctx, work, row, at),
+    ctx.env.DB.prepare(`INSERT INTO work_messages(id,workspace_id,work_id,author_id,visibility,body,source_key,created_at)
+      SELECT ?,?,?,?,?,?,?,? WHERE changes()=1`)
+      .bind(id(), ctx.principal.workspaceId, work.id, ctx.principal.userId, visibility, body, `followup:${row.id}`, at),
+  ]);
+}
 
 async function escalate(ctx: WorkContext, work: WorkRecord, levels: Level[], sla: NonNullable<Awaited<ReturnType<typeof slaFor>>>, at: string) {
   const zone = sla.policy.calendar;
   for (const target of targets) {
     const state: SlaTargetState = target === "first_response" ? sla.firstResponse : sla.resolution;
-    if (state.metAt) { await stop(ctx, work.id, "escalation", "target met", at, target); continue; }
+    if (state.metAt) { await stopFollowups(ctx, work.id, at, "target met", "escalation", target).run(); continue; }
     for (const level of levels.filter((l) => l.target === target)) {
-      const notifyId = level.notify === "assignee" ? work.assignee_id : level.notify;
-      const dueAt = state.dueAt && new Date(Date.parse(state.dueAt) + level.offset_minutes * 60000).toISOString();
-      const row = await upsert(ctx, work.id, { kind: "escalation", episode: target, level: level.level, notifyId, label: level.label, dueAt });
-      if (!row || row.state !== "scheduled" || !row.next_due_at || row.next_due_at > at || !(await claim(ctx, row, at))) continue;
+      const step = escalationStep(work, level, state.dueAt);
+      const { notifyId } = step;
+      const row = await upsert(ctx, work, step);
+      if (!row || row.state !== "scheduled" || !row.next_due_at || row.next_due_at > at) continue;
       const person = notifyId ? (await ctx.env.DB.prepare("SELECT name FROM users WHERE id=?").bind(notifyId).first<{ name: string }>())?.name ?? notifyId : null;
       const when = state.dueAt! < at ? `breached at ${zoneTime(state.dueAt!, zone)}` : `due ${zoneTime(state.dueAt!, zone)}`;
-      await note(ctx, work.id, `followup:${row.id}`, "private",
+      await fireNote(ctx, work, row, "private",
         `Level ${level.level} escalation (${level.label}${person ? `: ${person}` : ": no agent is assigned"}): ${target === "first_response" ? "first response" : "resolution"} ${when} under ${sla.policy.name}.`, at);
     }
   }
 }
 
-async function remindRequester(ctx: WorkContext, work: WorkRecord, rule: { remind_business_days: number; resolve_business_days: number }, calendar: BusinessCalendar | null, messages: { author_id: string; visibility: string; source_key: string; created_at: string }[], at: string) {
+async function remindRequester(ctx: WorkContext, work: WorkRecord, rule: WaitingRule, calendar: BusinessCalendar | null, messages: { author_id: string; visibility: string; source_key: string; created_at: string }[], at: string) {
   const pause = await ctx.env.DB.prepare("SELECT id,waiting_on,paused_at FROM work_sla_pauses WHERE workspace_id=? AND work_id=? AND resumed_at IS NULL ORDER BY paused_at DESC LIMIT 1")
     .bind(ctx.principal.workspaceId, work.id).first<{ id: string; waiting_on: string | null; paused_at: string }>();
-  if (work.state !== "paused" || pause?.waiting_on !== "requester") { await stop(ctx, work.id, "requester_reminder", "no longer awaiting the requester", at); return; }
-  const replied = messages.some((m) => m.visibility === "public" && (m.author_id === work.requester_id || m.author_id === work.beneficiary_id)
-    && m.created_at > pause.paused_at && !/^(transition|interpretation|followup):/.test(m.source_key));
+  if (work.state !== "paused" || pause?.waiting_on !== "requester") { await stopFollowups(ctx, work.id, at, "no longer awaiting the requester", "requester_reminder").run(); return; }
+  const replied = messages.some(m => requesterReplied(work, pause.paused_at, m));
   if (replied) {
-    await upsert(ctx, work.id, { kind: "requester_reminder", episode: pause.id, level: 1, notifyId: work.requester_id, label: "Reminder", dueAt: null });
-    await upsert(ctx, work.id, { kind: "requester_reminder", episode: pause.id, level: 2, notifyId: work.requester_id, label: "Resolve with disclosure", dueAt: null });
-    await stop(ctx, work.id, "requester_reminder", "requester replied", at, pause.id);
+    await upsert(ctx, work, { kind: "requester_reminder", episode: pause.id, level: 1, notifyId: work.requester_id, label: "Reminder", dueAt: null });
+    await upsert(ctx, work, { kind: "requester_reminder", episode: pause.id, level: 2, notifyId: work.requester_id, label: "Resolve with disclosure", dueAt: null });
+    await stopFollowups(ctx, work.id, at, "requester replied", "requester_reminder", pause.id).run();
     return;
   }
-  const resolveAt = afterBusinessDays(pause.paused_at, rule.resolve_business_days, calendar)!;
-  const reminder = await upsert(ctx, work.id, { kind: "requester_reminder", episode: pause.id, level: 1, notifyId: work.requester_id, label: "Reminder", dueAt: afterBusinessDays(pause.paused_at, rule.remind_business_days, calendar) });
-  const resolve = await upsert(ctx, work.id, { kind: "requester_reminder", episode: pause.id, level: 2, notifyId: work.requester_id, label: "Resolve with disclosure", dueAt: resolveAt });
-  if (reminder?.state === "scheduled" && reminder.next_due_at! <= at && await claim(ctx, reminder, at))
-    await note(ctx, work.id, `followup:${reminder.id}`, "public",
+  const [remindStep, resolveStep] = requesterSteps(work, rule, calendar, pause);
+  const resolveAt = resolveStep.dueAt!;
+  const reminder = await upsert(ctx, work, remindStep);
+  const resolve = await upsert(ctx, work, resolveStep);
+  if (reminder?.state === "scheduled" && reminder.next_due_at && reminder.next_due_at <= at)
+    await fireNote(ctx, work, reminder, "public",
       `Reminder: we are waiting for your reply. If we do not hear from you by ${zoneTime(resolveAt, calendar)}, this request will be resolved; you can reply or reopen it at any time.`, at);
   if (resolve?.state !== "scheduled" || resolve.next_due_at! > at || reminder?.state === "scheduled") return;
   const notes = `Resolved without a reply: no reply arrived within ${rule.resolve_business_days} business days of our question on ${zoneTime(pause.paused_at, calendar)}, after a reminder. Reply or reopen to continue.`;
   // DESK-023: the automatic close meets the same resolution rule before it is claimed, with the No response code.
   await closeResolution(ctx, work, "No response", notes, at);
-  if (await claim(ctx, resolve, at))
+  if ((await claim(ctx, work, resolve, at).run()).meta.changes)
     await transitionWork(ctx, work.id, work.revision, "close", notes, undefined, undefined, { resolutionCode: "No response" });
 }
 

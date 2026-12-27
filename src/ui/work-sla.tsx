@@ -1,6 +1,8 @@
 import { humanize } from "./api";
 import { useRemote } from "./state";
 import { Badge, ErrorNotice } from "./primitives";
+import { slaTime } from "../features/work/sla-time";
+import type { QueueTimes } from "../features/work/sla-policies";
 
 interface SlaTarget { target: string; startedAt: string; dueAt: string | null; metAt: string | null; state: string; breachedAt: string | null }
 export interface WorkSlaData {
@@ -8,17 +10,22 @@ export interface WorkSlaData {
   firstResponse?: SlaTarget; nextResponses?: SlaTarget[]; resolution?: SlaTarget;
   pauses?: { waiting_on: string | null; paused_at: string; resumed_at: string | null; stopsClock: boolean }[];
 }
-/** A time in the policy calendar's own zone, so a due time reads as the desk promised it. */
-export const slaTime = (value: string | null, zone = "UTC") => value
-  ? new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(value))
-  : "Clock paused";
+export function QueueEscalation({ step }: { step: NonNullable<QueueTimes["nextEscalation"]> }) {
+  return <small>
+    {step.waitingOn && <>Waiting on {step.waitingOn} · </>}
+    Level {step.level} escalation · {humanize(step.target)} · {step.dueAt
+      ? <>Due <time dateTime={step.dueAt}>{slaTime(step.dueAt, step.timezone)}</time></>
+      : step.waitingOn ? "Clock paused" : "Awaiting next due check"}
+    {step.recordedDueAt && <> · Previously due {slaTime(step.recordedDueAt, step.timezone)}</>}
+  </small>;
+}
 
 export function SlaTargetRow({ value, zone }: { value: SlaTarget; zone: string }) {
   return <tr>
     <th scope="row">{humanize(value.target)}</th>
     <td><Badge value={value.state} /></td>
-    <td>{slaTime(value.dueAt, zone)}</td>
-    <td>{value.metAt ? slaTime(value.metAt, zone) : "Not yet"}</td>
+    <td data-label="Due">{slaTime(value.dueAt, zone)}</td>
+    <td data-label="Met">{value.metAt ? slaTime(value.metAt, zone) : "Not yet"}</td>
     <td>{value.breachedAt ? `Breached ${slaTime(value.breachedAt, zone)}` : "No breach"}</td>
   </tr>;
 }
@@ -26,16 +33,22 @@ export function SlaTargetRow({ value, zone }: { value: SlaTarget; zone: string }
 /** DESK-004: the ticket's bound policy and each target's due, met and breach times. */
 export function WorkSla({ workId }: { workId: string }) {
   const remote = useRemote<WorkSlaData>(`/work/${encodeURIComponent(workId)}/sla`, 30000), data = remote.data;
-  if (remote.error) return <ErrorNotice error={remote.error} retry={remote.refresh} />;
+  if (remote.error || remote.backgroundError) return <ErrorNotice error={remote.error ?? remote.backgroundError} retry={remote.refresh} />;
   if (!data) return null;
-  if (!data.policy) return <section className="work-controls" aria-label="SLA targets"><h3>Service level</h3><p>No SLA policy matches this ticket's classification.</p></section>;
+  if (!data.policy) return <section className="work-controls" aria-label="SLA targets">
+    <h3>Service level</h3><p>No SLA policy matches this ticket's classification.</p>
+    <WorkFollowups workId={workId} zone="UTC" sla={data} />
+  </section>;
   const zone = data.policy.calendar?.timezone ?? "UTC", next = data.nextResponses?.at(-1);
+  const pause = data.pauses?.find(p => !p.resumed_at);
   return <section className="work-controls" aria-label="SLA targets">
     <h3>Service level · {data.policy.name}</h3>
+    {pause && <p><strong>{pause.waiting_on ? `Waiting on the ${pause.waiting_on}` : "Internal hold"}</strong> since {slaTime(pause.paused_at, zone)}.
+      {" "}{pause.stopsClock ? "Resume in Service controls when work can continue. Changing the owner keeps the wait in place." : "The service clock keeps running."}</p>}
     <p>{data.policy.hours === "business"
       ? `Business hours in ${data.policy.calendar?.location ?? zone} (${zone})${data.policy.calendar?.holidayCatalog === "us-federal" ? ", US federal holidays observed" : ""}.`
       : "Calendar hours: every minute counts."} Clock pauses while awaiting {data.policy.pauseOn.length ? data.policy.pauseOn.join(" or ") : "nobody"}.</p>
-    <div style={{ overflowX: "auto" }}><table>
+    <div className="ticket-times"><table>
       <thead><tr><th scope="col">Target</th><th scope="col">State</th><th scope="col">Due</th><th scope="col">Met</th><th scope="col">Breach</th></tr></thead>
       <tbody>
         {data.firstResponse && <SlaTargetRow value={data.firstResponse} zone={zone} />}
@@ -43,22 +56,43 @@ export function WorkSla({ workId }: { workId: string }) {
         {data.resolution && <SlaTargetRow value={data.resolution} zone={zone} />}
       </tbody>
     </table></div>
-    <WorkFollowups workId={workId} zone={zone} />
+    <WorkFollowups workId={workId} zone={zone} sla={data} />
   </section>;
 }
 
-interface Followup { id: string; kind: string; level: number; label: string; notify_name: string | null; state: string; next_due_at: string | null; fired_at: string | null; stop_reason: string | null }
+interface Followup { id: string; kind: string; episode: string; level: number; label: string; notify_name: string | null; state: string; next_due_at: string | null; fired_at: string | null; stopped_at: string | null; stop_reason: string | null }
+function scheduledTime(step: Followup, sla: WorkSlaData, zone: string) {
+  if (step.kind === "escalation") {
+    const target = step.episode === "first_response" ? sla.firstResponse : sla.resolution;
+    if (!target) return "No current target";
+    if (target.metAt) return "Target met";
+    if (target.state === "paused") return step.next_due_at
+      ? `Clock paused · Previously due ${slaTime(step.next_due_at, zone)}` : "Clock paused";
+  }
+  return step.next_due_at ? `Due ${slaTime(step.next_due_at, zone)}` : "Awaiting next due check";
+}
 /** DESK-005 and DESK-021: each persisted escalation and requester reminder with its next due time, firing or stop reason. */
-function WorkFollowups({ workId, zone }: { workId: string; zone: string }) {
+function WorkFollowups({ workId, zone, sla }: { workId: string; zone: string; sla: WorkSlaData }) {
   const remote = useRemote<{ items: Followup[] }>(`/work/${encodeURIComponent(workId)}/followups`, 30000);
+  if (remote.error || remote.backgroundError) return <ErrorNotice error={remote.error ?? remote.backgroundError} retry={remote.refresh} />;
   if (!remote.data?.items.length) return null;
-  return <div style={{ overflowX: "auto" }}><table><caption>Escalations and reminders</caption>
+  return <div className="ticket-times"><table><caption>Escalations and reminders</caption>
     <thead><tr><th scope="col">Step</th><th scope="col">For</th><th scope="col">State</th><th scope="col">When</th></tr></thead>
     <tbody>{remote.data.items.map(f => <tr key={f.id}>
-      <th scope="row">{f.kind === "escalation" ? `Level ${f.level} escalation · ${f.label}` : f.label}</th>
-      <td>{f.kind === "escalation" ? f.notify_name ?? "No agent assigned" : "Requester"}</td>
+      <th scope="row">{f.kind === "escalation" ? <>
+        Level {f.level} escalation · {humanize(f.episode)}
+        <div>Rule · {f.label}</div>
+      </> : f.label}</th>
+      <td data-label="For">{f.kind === "escalation" ? f.notify_name ?? "No agent assigned" : "Requester"}</td>
       <td><Badge value={f.state} /></td>
-      <td>{f.state === "fired" ? slaTime(f.fired_at, zone) : f.state === "stopped" ? humanize(f.stop_reason) : f.next_due_at ? `Due ${slaTime(f.next_due_at, zone)}` : "Clock paused"}</td>
+      <td>
+        {f.state === "scheduled" && scheduledTime(f, sla, zone)}
+        {f.state === "fired" && <>
+          {f.fired_at && <>Fired at {slaTime(f.fired_at, zone)}</>}
+          {f.next_due_at && f.next_due_at !== f.fired_at && <div>Due {slaTime(f.next_due_at, zone)}</div>}
+        </>}
+        {f.state === "stopped" && <>{humanize(f.stop_reason)}{f.stopped_at && <> · {slaTime(f.stopped_at, zone)}</>}</>}
+      </td>
     </tr>)}</tbody>
   </table></div>;
 }

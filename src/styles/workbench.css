@@ -319,7 +319,8 @@ a.queue-row.selected {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-.q-person small {
+.q-person small,
+.q-subject small {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.35;
@@ -338,6 +339,7 @@ a.queue-row.selected {
 .q-time .icon {
   color: var(--soft);
 }
+.q-subject small.late,
 .q-time.late,
 .q-time.late .icon {
   color: var(--red-ink);
@@ -447,7 +449,7 @@ a.queue-row.selected {
   }
   .queue-row {
     grid-template-columns: 26px minmax(0, 1fr) auto;
-    grid-template-areas: "kind subject go" "kind person go" "kind meta go";
+    grid-template-areas: "kind ref go" "kind subject go" "kind person go" "kind meta go";
     gap: 4px 10px;
     padding: 12px;
   }
@@ -468,7 +470,7 @@ a.queue-row.selected {
     font-size: 13px;
   }
   .queue-row > .q-ref {
-    display: none;
+    grid-area: ref;
   }
   .queue-row > .q-time {
     grid-area: meta;

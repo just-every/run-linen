@@ -16,7 +16,8 @@ import { Queue } from "./work-queue";
 import { RequestDetail } from "./work-detail";
 import { progressException } from "./request-facts";
 import type { HeldService, PendingPerson } from "./pending-people";
-export interface WorkRecord {
+import type { QueueTimes } from "../features/work/sla-policies";
+export interface WorkRecord extends QueueTimes {
   id: string;
   title: string;
   state: string;

@@ -8,7 +8,8 @@ import { progressFor, requestProgress } from "./progress";
 import { hashToken } from "../../platform/crypto";
 import { cancelWorkExecution } from "./execution";
 import { pauseCommitmentStatement } from "./calendar";
-import { slaPauseStatements, validWaitingOn } from "./sla-policies";
+import { assignmentFollowups, queueTimes, ticketPauseStatements, validWaitingOn } from "./sla-policies";
+import { requesterReplied, stopFollowups } from "./followup-plan";
 import { closeResolution, pauseStatus } from "./desk-fields";
 import { participantView } from "./relationships";
 import { sharedListClause, sharedReplyAllowed, sharedView } from "./sharing";
@@ -142,13 +143,15 @@ export async function listWork(ctx: WorkContext, filter: WorkFilter = {}) {
     UNION ALL SELECT h.work_id,c.name,c.kind FROM work_pending_services h JOIN work_catalog c ON c.workspace_id=h.workspace_id AND c.id=h.catalog_id WHERE h.workspace_id=? AND h.work_id IN (SELECT value FROM json_each(?)) AND h.state='held' ORDER BY c.name`)
     .bind(p.workspaceId, ids,p.workspaceId,ids).all<{ work_id: string; name: string; kind: string }>()).results;
   const seesAttention = operator(p) || p.roles.includes('hr');
+  let timings: ReturnType<typeof queueTimes> | undefined;
   return Promise.all(rows.map(async (row: any) => {
     const staff = !workDepartmentScoped(row) || workPrivateReadable(p,row);
     const progress = flagged.has(row.id) ? await progressFor(ctx, row) : [];
     const item = { ...row, progress, services: services.filter(s => s.work_id === row.id).map(({ name, kind }) => ({ name, kind })) };
     // Ordinary conversation listings do not expose the operator attention packet, the group or the priority.
     if (!seesAttention || !staff) { const { group_id, group_name, priority, ...own } = item; return own; }
-    return { ...item, attention: progress.filter(entry =>
+    const times = await (timings ??= queueTimes(ctx, ids));
+    return { ...item, ...times.get(row.id), attention: progress.filter(entry =>
       entry.needsAction &&
       (entry.ownerId === p.userId || (entry.ownerLabel === 'Service team (recorded owner unavailable)' && operator(p)) || (!entry.ownerId && (
         (entry.ownerLabel === 'Workspace owner' && p.roles.includes('owner')) ||
@@ -333,6 +336,7 @@ export async function appendMessage(
       "invalid_message",
       "Body and sourceMessageId required",
     );
+  const responseAt = now();
   const statements = [
     ctx.env.DB.prepare(
       "INSERT OR IGNORE INTO work_messages VALUES(?,?,?,?,?,?,?,?)",
@@ -344,10 +348,12 @@ export async function appendMessage(
       input.visibility,
       input.body,
       input.sourceMessageId,
-      now(),
+      responseAt,
     ),
   ];
-  const responseAt=now();
+  if (!previous && work.paused_at && requesterReplied(work, work.paused_at, {
+    author_id: ctx.principal.userId, visibility: input.visibility, source_key: input.sourceMessageId, created_at: responseAt,
+  })) statements.push(stopFollowups(ctx, work.id, responseAt, "requester replied", "requester_reminder"));
   if (
     input.visibility === "public" &&
     !input.sourceMessageId.startsWith("interpretation:") &&
@@ -375,6 +381,7 @@ export async function appendMessage(
         "UPDATE work_records SET response_at=?,updated_at=? WHERE workspace_id=? AND id=? AND response_at IS NULL",
       ).bind(responseAt,responseAt,ctx.principal.workspaceId,input.workId),
       ticketHistory(ctx,work,'work.response_recorded',{responseAt:work.response_at??null},{responseAt},responseAt),
+      stopFollowups(ctx, input.workId, responseAt, "target met", "escalation", "first_response"),
     );
   await departmentWorkBatch(ctx,work,statements,internalAuthority==='transition'?'participantTransition':input.visibility==='private'?'privateReply':internalAuthority??'reply');
   if(!previous&&input.visibility==='public'&&!input.sourceMessageId.startsWith('transition:'))await notifyWorkEvent(ctx,{workId:input.workId,event:work.requester_id===ctx.principal.userId?'ticket.requester_reply':'ticket.public_update',sourceId:input.sourceMessageId});
@@ -491,7 +498,14 @@ export async function transitionWork(
   const resolution = command === "close" ? await closeResolution(ctx, work, desk.resolutionCode, reason, t) : null;
   const priorPause=await ctx.env.DB.prepare('SELECT waiting_on,status_id FROM work_sla_pauses WHERE workspace_id=? AND work_id=? AND resumed_at IS NULL ORDER BY paused_at DESC LIMIT 1').bind(ctx.principal.workspaceId,workId).first<{waiting_on:string|null;status_id:string|null}>();
   const priorResolution=await ctx.env.DB.prepare('SELECT code,close_notes FROM work_resolutions WHERE workspace_id=? AND work_id=?').bind(ctx.principal.workspaceId,workId).first<{code:string|null;close_notes:string|null}>();
-  const commitment=work.paused_at?await pauseCommitmentStatement(ctx,workId,work.paused_at,t):null;
+  // An assignment changes the owner, not the waiting episode. Only settling the
+  // pause spends its elapsed time and moves the calendar commitment.
+  const assigning = command === "assign";
+  const endedPause = assigning ? null : work.paused_at;
+  const elapsed = endedPause ? Math.max(0, Date.parse(t) - Date.parse(endedPause)) : 0;
+  const pausedAt = assigning ? work.paused_at : state === "paused" ? t : null;
+  const closedAt = assigning ? work.closed_at ?? null : state === "closed" ? t : null;
+  const commitment = endedPause ? await pauseCommitmentStatement(ctx, workId, endedPause, t) : null;
   const cancelledTasks=command==='cancel'?(await ctx.env.DB.prepare("SELECT * FROM work_obligations WHERE workspace_id=? AND work_id=? AND kind IN ('access.grant','device.deliver','identity.create','task.manual') AND state NOT IN ('verified','done','waived')").bind(ctx.principal.workspaceId,workId).all<any>()).results:[];
   const transitionStatements = [ctx.env.DB.prepare(
     `UPDATE work_records SET state=?,revision=revision+1,updated_at=?,closed_at=?,paused_at=?,paused_ms=paused_ms+?,assignee_id=COALESCE(?,assignee_id) WHERE workspace_id=? AND id=? AND revision=?`,
@@ -499,23 +513,25 @@ export async function transitionWork(
     .bind(
       state,
       t,
-      state === "closed" ? t : null,
-      state === "paused" ? t : null,
-      work.paused_at
-        ? Math.max(0, Date.parse(t) - Date.parse(work.paused_at))
-        : 0,
+      closedAt,
+      pausedAt,
+      elapsed,
       assigneeId || null,
       ctx.principal.workspaceId,
       workId,
       revision,
     ),
-    ticketHistory(ctx,work,command==='assign'?'work.assigned':'work.transitioned',
+    // DESK-003 manual assignments record only the owner change. The last placement still names the desk.
+    assigning ? ticketHistory(ctx, work, 'work.assigned', { assignee: work.assignee_id }, { assignee: assigneeId }, t)
+    : ticketHistory(ctx,work,'work.transitioned',
       {state:work.state,assignee:work.assignee_id,closedAt:work.closed_at??null,pausedAt:work.paused_at,pausedMs:Number(work.paused_ms),waitingOn:priorPause?.waiting_on??'none',status:priorPause?.status_id??null,resolutionCode:priorResolution?.code??null,closeNotes:priorResolution?.close_notes??null},
-      {state,assignee:assigneeId??work.assignee_id,closedAt:state==='closed'?t:null,pausedAt:state==='paused'?t:null,pausedMs:Number(work.paused_ms)+(work.paused_at?Math.max(0,Date.parse(t)-Date.parse(work.paused_at)):0),waitingOn:command==='pause'?waiting??'none':'none',status:command==='pause'?statusId:null,resolutionCode:command==='close'?desk.resolutionCode??null:priorResolution?.code??null,closeNotes:command==='close'?reason:priorResolution?.close_notes??null},t),
+      {state,assignee:assigneeId??work.assignee_id,closedAt,pausedAt,pausedMs:Number(work.paused_ms)+elapsed,waitingOn:command==='pause'?waiting??'none':'none',status:command==='pause'?statusId:null,resolutionCode:command==='close'?desk.resolutionCode??null:priorResolution?.code??null,closeNotes:command==='close'?reason:priorResolution?.close_notes??null},t),
     ...cancelledTasks.flatMap(row=>[ctx.env.DB.prepare("UPDATE work_obligations SET state=?,last_error=?,revision=revision+1 WHERE workspace_id=? AND id=? AND revision=? AND state=? AND operation_id IS ?").bind(row.operation_id?'unknown':'cancelled','Cancellation requested; reconcile every applied or uncertain effect',ctx.principal.workspaceId,row.id,row.revision,row.state,row.operation_id),obligationHistory(ctx,row,'work.obligation_changed',{state:row.state,revision:row.revision},{state:row.operation_id?'unknown':'cancelled',revision:row.revision+1},t)]),
     ...(resolution?[resolution]:[]),
     ...(commitment?[commitment]:[]),
-    ...(work.paused_at||command==='pause'?slaPauseStatements(ctx,workId,command,waiting,t,statusId):[]),
+    ...(assigning ? await assignmentFollowups(ctx, work, assigneeId ?? null, t) : []),
+    ...(command === "close" || command === "cancel" ? [stopFollowups(ctx, workId, t, "ticket closed")] : []),
+    ...(endedPause || command === "pause" ? await ticketPauseStatements(ctx, work, command, waiting, t, statusId) : []),
   ];
   if(work.revision!==revision)throw new ApiError(409,'revision_conflict','Work changed; refresh before deciding');
   const [result]=await departmentWorkBatch(ctx,work,transitionStatements,['reopen','cancel'].includes(command)?'participantTransition':command==='assign'?'staff':'transition');

@@ -1,5 +1,6 @@
 import {readHistoryEvent} from '../history/event';
 import {ticketHistory} from './work-history';
+import { assignmentFollowups } from './sla-policies';
 import {destinationAssignee} from './department-assignment';
 import { departmentWorkBatch,workDepartmentStaffSql } from './department-spaces';
 import { requireWorkDepartmentStaff } from './department-operations';
@@ -70,6 +71,7 @@ async function route(ctx: WorkContext, work: WorkRecord, trigger: Trigger) {
     ticketHistory(ctx,work,'work.routed',{group:work.group_id??null,assignee:work.assignee_id,method:null},{group:group.id,assignee:assigneeId,method:group.assignment},t,{contextFields:['group'],actor:{kind:'rule',id:to.ruleId??to.itemId??group.id,name:to.ruleId??'Support group routing',initiatedBy:ctx.principal.userId}}),
     db.prepare('UPDATE work_groups SET last_assignee_id=COALESCE(?,last_assignee_id) WHERE workspace_id=? AND id=? AND changes()>0')
       .bind(assigneeId, work.workspace_id, group.id),
+    ...await assignmentFollowups(ctx, work, assigneeId, t),
   ];
   const [changed]=trigger==='agent'?await departmentWorkBatch(ctx,work,statements,'staff'):await db.batch(statements);
   return changed.meta.changes ? detail : null;

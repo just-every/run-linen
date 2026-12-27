@@ -7,7 +7,9 @@ import { ApiError, id, now, requiredString } from "../../platform/http";
 import { getWork, permit, type WorkContext, type WorkRecord } from "./core";
 import { calendarFromRow, type BusinessCalendar } from "./calendar";
 import { categories, type TicketClassification } from "./classification-policy";
-import { targetState, type SlaPause, type SlaTargetState } from "./sla-clock";
+import { slaDue, targetState, type SlaPause, type SlaTargetState } from "./sla-clock";
+import { followupConfiguration } from "./followup-versions";
+import { escalationStep, requesterReplied, requesterSteps, scheduleFollowup, stopFollowups } from "./followup-plan";
 
 /** DESK-004: owner-ordered SLA policies matched by priority, category and requester group. */
 export const waitingOn = ["requester", "vendor"] as const;
@@ -112,19 +114,35 @@ export async function bindSlaPolicy(ctx: WorkContext, work: WorkRecord, classifi
     resolutionMinutes: policy.resolution_minutes, pauseOn: JSON.parse(policy.pause_on_json), hours: policy.calendar_id ? "business" : "calendar",
   };
   const calendar = policy.calendar_id ? calendarFromRow(policy) : null;
+  const followups = await planFollowups(ctx, work, at, { bound: { policy: snapshot, calendar } });
   await departmentWorkBatch(ctx,work,[fence(),ctx.env.DB.prepare(
     'INSERT INTO work_sla_clocks(workspace_id,work_id,policy_id,policy_revision,policy_json,calendar_json,bound_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(workspace_id,work_id) DO UPDATE SET policy_id=excluded.policy_id,policy_revision=excluded.policy_revision,policy_json=excluded.policy_json,calendar_json=excluded.calendar_json,bound_at=excluded.bound_at,revision=work_sla_clocks.revision+1'
-  ).bind(ctx.principal.workspaceId,work.id,policy.id,policy.revision,JSON.stringify(snapshot),calendar&&JSON.stringify(calendar),at),ticketHistory(ctx,work,'work.sla_bound',before,{slaPolicy:{id:policy.id,revision:policy.revision,name:snapshot.name},firstResponseMinutes:snapshot.firstResponseMinutes,nextResponseMinutes:snapshot.nextResponseMinutes,resolutionMinutes:snapshot.resolutionMinutes,boundAt:at},at),release()]);
+  ).bind(ctx.principal.workspaceId,work.id,policy.id,policy.revision,JSON.stringify(snapshot),calendar&&JSON.stringify(calendar),at),ticketHistory(ctx,work,'work.sla_bound',before,{slaPolicy:{id:policy.id,revision:policy.revision,name:snapshot.name},firstResponseMinutes:snapshot.firstResponseMinutes,nextResponseMinutes:snapshot.nextResponseMinutes,resolutionMinutes:snapshot.resolutionMinutes,boundAt:at},at), ...followups, release()]);
   return policy.id as string;
 }
 
 /** Waiting-on pauses: a pause names who the ticket waits for; any transition out of paused ends it. */
-export function slaPauseStatements(ctx: WorkContext, workId: string, command: string, waiting: string | undefined, at: string, statusId: string | null = null) {
+export function slaPauseStatements(ctx: WorkContext, workId: string, command: string, waiting: string | undefined, at: string, statusId: string | null = null, pauseId?: string) {
   const db = ctx.env.DB, ws = ctx.principal.workspaceId;
   const statements = [db.prepare("UPDATE work_sla_pauses SET resumed_at=? WHERE workspace_id=? AND work_id=? AND resumed_at IS NULL").bind(at, ws, workId)];
   if (command === "pause")
-    statements.push(db.prepare("INSERT INTO work_sla_pauses(id,workspace_id,work_id,waiting_on,paused_at,status_id) VALUES(?,?,?,?,?,?)").bind(id(), ws, workId, waiting ?? null, at, statusId));
+    statements.push(db.prepare("INSERT INTO work_sla_pauses(id,workspace_id,work_id,waiting_on,paused_at,status_id) VALUES(?,?,?,?,?,?)").bind(pauseId ?? id(), ws, workId, waiting ?? null, at, statusId));
   return statements;
+}
+
+export async function ticketPauseStatements(ctx: WorkContext, work: WorkRecord, command: string, waiting: string | undefined, at: string, statusId: string | null) {
+  const pause = command === "pause" ? { id: id(), waiting_on: waiting ?? null, paused_at: at, resumed_at: null } : null;
+  const statements = slaPauseStatements(ctx, work.id, command, waiting, at, statusId, pause?.id);
+  if (command === "close" || command === "cancel") return statements;
+  if (work.paused_at) statements.push(stopFollowups(ctx, work.id, at, "no longer awaiting the requester", "requester_reminder"));
+  statements.push(...await planFollowups(ctx, { ...work, revision: work.revision + 1 }, at, { pause }));
+  return statements;
+}
+
+/** Re-read the original wait on a handoff. An older ticket may have been
+ * paused since the last tick, with the previous due time still on its steps. */
+export function assignmentFollowups(ctx: WorkContext, work: WorkRecord, assigneeId: string | null, at: string) {
+  return planFollowups(ctx, { ...work, assignee_id: assigneeId, revision: work.revision + 1 }, at);
 }
 export function validWaitingOn(command: string, waiting: unknown) {
   if (waiting === undefined || waiting === null) return undefined;
@@ -135,38 +153,155 @@ export function validWaitingOn(command: string, waiting: unknown) {
 
 interface Clock { policy_id: string; policy_revision: number; policy_json: string; calendar_json: string | null; bound_at: string }
 type Message = { author_id: string; visibility: string; source_key: string; created_at: string };
-/** The ticket's targets at `at`. Agent replies are public messages by anyone other than the requester and
- * beneficiary; each requester message after an agent reply starts a next-response target met by the next agent reply. */
-function evaluate(work: WorkRecord, clock: Clock, pauses: SlaPause[], messages: Message[], at: string) {
-  const policy: PolicySnapshot = JSON.parse(clock.policy_json), calendar: BusinessCalendar | null = clock.calendar_json ? JSON.parse(clock.calendar_json) : null;
-  const applicable = pauses.filter((p) => p.waiting_on && policy.pauseOn.includes(p.waiting_on));
+type StoredPause = SlaPause & { id: string };
+const readClock = (ctx: WorkContext, workId: string) =>
+  ctx.env.DB.prepare("SELECT * FROM work_sla_clocks WHERE workspace_id=? AND work_id=?").bind(ctx.principal.workspaceId, workId).first<Clock>();
+const readPauses = (ctx: WorkContext, workId: string) =>
+  ctx.env.DB.prepare("SELECT p.id,p.waiting_on,p.paused_at,p.resumed_at,s.name status FROM work_sla_pauses p LEFT JOIN work_custom_statuses s ON s.workspace_id=p.workspace_id AND s.id=p.status_id WHERE p.workspace_id=? AND p.work_id=? ORDER BY p.paused_at").bind(ctx.principal.workspaceId, workId).all<StoredPause>();
+const readMessages = (ctx: WorkContext, workId: string) =>
+  ctx.env.DB.prepare("SELECT author_id,visibility,source_key,created_at FROM work_messages WHERE workspace_id=? AND work_id=? ORDER BY created_at,rowid").bind(ctx.principal.workspaceId, workId).all<Message>();
+
+interface Binding { policy: PolicySnapshot; calendar: BusinessCalendar | null }
+function binding(clock: Pick<Clock, "policy_json" | "calendar_json">): Binding {
+  return { policy: JSON.parse(clock.policy_json), calendar: clock.calendar_json ? JSON.parse(clock.calendar_json) : null };
+}
+
+function stoppingPauses(policy: PolicySnapshot, pauses: SlaPause[]) {
+  return pauses.filter(p => p.waiting_on && policy.pauseOn.includes(p.waiting_on));
+}
+function serviceTargets(work: WorkRecord, { policy, calendar }: Binding, pauses: SlaPause[], at: string) {
+  const applicable = stoppingPauses(policy, pauses);
+  return {
+    applicable,
+    firstResponse: targetState("first_response", work.created_at, policy.firstResponseMinutes, work.response_at ?? null, calendar, applicable, at),
+    resolution: targetState("resolution", work.created_at, policy.resolutionMinutes, work.state === "closed" ? work.closed_at ?? null : null, calendar, applicable, at),
+  };
+}
+
+/** Include the new clock and its deadlines in the same write as the ticket change.
+ * Use the same targets as the ticket and report, with the pending pause applied once. */
+async function planFollowups(ctx: WorkContext, work: WorkRecord, at: string, change: { bound?: Binding; pause?: StoredPause | null } = {}) {
+  if (work.state === "closed" || work.state === "cancelled") return [];
+  const { levels, waitingRule } = await followupConfiguration(ctx, work.id);
+  if (!levels.length && !(waitingRule && (work.paused_at || change.pause))) return [];
+  const [clock, { results: pauses }] = await Promise.all([
+    change.bound ? null : readClock(ctx, work.id), readPauses(ctx, work.id),
+  ]);
+  const bound = change.bound ?? (clock && binding(clock));
+  if (change.pause !== undefined) {
+    for (const previous of pauses) previous.resumed_at ??= at;
+    if (change.pause) pauses.push(change.pause);
+  }
+  const statements = [];
+  const waiting = pauses.find(p => !p.resumed_at && p.waiting_on === "requester");
+  if (waitingRule && waiting) {
+    const steps = requesterSteps(work, waitingRule, bound?.calendar ?? null, waiting);
+    statements.push(...steps.map(step => scheduleFollowup(ctx, work, step)));
+    if (!change.pause) {
+      const reply = (await readMessages(ctx, work.id)).results.find(m => requesterReplied(work, waiting.paused_at, m));
+      if (reply) statements.push(stopFollowups(ctx, work.id, reply.created_at, "requester replied", "requester_reminder", waiting.id));
+    }
+  }
+  if (bound && levels.length) {
+    const { firstResponse, resolution } = serviceTargets(work, bound, pauses, at);
+    for (const level of levels) {
+      const target = level.target === "first_response" ? firstResponse : resolution;
+      if (!target.metAt) statements.push(scheduleFollowup(ctx, work, escalationStep(work, level, target.dueAt)));
+    }
+  }
+  return statements;
+}
+/** The queue and ticket agree on which requester message is still awaiting a public answer. */
+function responsePeriods(work: Pick<WorkRecord, "requester_id" | "beneficiary_id">, messages: Message[]) {
   const isRequester = (m: Message) => m.author_id === work.requester_id || m.author_id === work.beneficiary_id;
   const conversation = messages.filter((m) => m.visibility === "public" && !m.source_key.startsWith("transition:") && !m.source_key.startsWith("interpretation:") && !m.source_key.startsWith("followup:"));
-  const next: SlaTargetState[] = [];
+  const periods: { startedAt: string; metAt: string | null }[] = [];
   let answered = false, waitingSince: string | null = null;
   for (const m of conversation) {
     if (!isRequester(m)) {
-      if (waitingSince) next.push(targetState("next_response", waitingSince, policy.nextResponseMinutes, m.created_at, calendar, applicable, at));
+      if (waitingSince) periods.push({ startedAt: waitingSince, metAt: m.created_at });
       answered = true; waitingSince = null;
     } else if (answered && !waitingSince) waitingSince = m.created_at;
   }
-  if (waitingSince) next.push(targetState("next_response", waitingSince, policy.nextResponseMinutes, null, calendar, applicable, at));
+  if (waitingSince) periods.push({ startedAt: waitingSince, metAt: null });
+  return periods;
+}
+
+interface ScheduledLevel { target: string; level: number; dueAt: string | null }
+export interface QueueTimes {
+  nextEscalation?: ScheduledLevel & { timezone: string; waitingOn: string | null; recordedDueAt?: string };
+  nextResponse?: { dueAt: string; breached: boolean; timezone: string };
+}
+
+/** One read for the queue. A requester may need a reply before the next
+ * escalation. Ignore completed targets and keep requester reminders separate. */
+export async function queueTimes(ctx: WorkContext, ids: string, at = now()) {
+  type Input = Pick<Clock, "policy_json" | "calendar_json"> & Pick<WorkRecord, "requester_id" | "beneficiary_id" | "created_at">
+    & { work_id: string; messages: string; pauses: string; levels: string };
+  const rows = await ctx.env.DB.prepare(`SELECT c.work_id,c.policy_json,c.calendar_json,w.requester_id,w.beneficiary_id,w.created_at,
+    (SELECT json_group_array(json_object('target',f.episode,'level',f.level,'dueAt',f.next_due_at)
+      ORDER BY f.next_due_at IS NULL,f.next_due_at,f.level,f.episode) FROM work_followups f
+      WHERE f.workspace_id=c.workspace_id AND f.work_id=c.work_id AND f.kind='escalation' AND f.state='scheduled'
+      AND (f.episode<>'first_response' OR w.response_at IS NULL)) levels,
+    (SELECT json_group_array(json_object('author_id',m.author_id,'visibility',m.visibility,'source_key',m.source_key,'created_at',m.created_at)
+      ORDER BY m.created_at,m.rowid) FROM work_messages m WHERE m.workspace_id=c.workspace_id AND m.work_id=c.work_id
+      AND w.response_at IS NOT NULL AND m.visibility='public') messages,
+    (SELECT json_group_array(json_object('waiting_on',p.waiting_on,'paused_at',p.paused_at,'resumed_at',p.resumed_at))
+      FROM work_sla_pauses p WHERE p.workspace_id=c.workspace_id AND p.work_id=c.work_id) pauses
+    FROM work_sla_clocks c JOIN work_records w ON w.workspace_id=c.workspace_id AND w.id=c.work_id
+    WHERE c.workspace_id=? AND c.work_id IN (SELECT value FROM json_each(?)) AND w.state IN ('open','paused')`)
+    .bind(ctx.principal.workspaceId, ids).all<Input>();
+  const times = new Map<string, QueueTimes>();
+  for (const row of rows.results) {
+    const levels: ScheduledLevel[] = JSON.parse(row.levels);
+    const period = responsePeriods(row, JSON.parse(row.messages)).at(-1);
+    if (!levels.length && (!period || period.metAt)) continue;
+    const { policy, calendar } = binding(row);
+    const timezone = calendar?.timezone ?? "UTC", pauses: SlaPause[] = JSON.parse(row.pauses);
+    const held = stoppingPauses(policy, pauses), next: QueueTimes = {};
+    if (period && !period.metAt) {
+      const reply = targetState("next_response", period.startedAt, policy.nextResponseMinutes, null, calendar, held, at);
+      if (reply.dueAt) next.nextResponse = { dueAt: reply.dueAt, breached: reply.state === "breached", timezone };
+    }
+    // An old ticket can have a pre-pause date until its next write. Check
+    // that clock without rewriting history or hiding a post-breach level.
+    const holding = held.some(p => !p.resumed_at);
+    const timed = levels.find(step => step.dueAt && (!holding || slaDue(row.created_at,
+      step.target === "first_response" ? policy.firstResponseMinutes : policy.resolutionMinutes, calendar, held)));
+    const step = timed ?? levels[0];
+    if (step) {
+      const waitingOn = pauses.find(p => !p.resumed_at)?.waiting_on ?? null;
+      next.nextEscalation = { ...step, timezone, waitingOn };
+      if (!timed && step.dueAt) {
+        next.nextEscalation.recordedDueAt = step.dueAt;
+        next.nextEscalation.dueAt = null;
+      }
+    }
+    times.set(row.work_id, next);
+  }
+  return times;
+}
+
+function evaluate(work: WorkRecord, clock: Clock, pauses: SlaPause[], messages: Message[], at: string) {
+  const bound = binding(clock), { policy, calendar } = bound;
+  const { applicable, firstResponse, resolution } = serviceTargets(work, bound, pauses, at);
+  const next = responsePeriods(work, messages).map(({ startedAt, metAt }) =>
+    targetState("next_response", startedAt, policy.nextResponseMinutes, metAt, calendar, applicable, at));
   return {
     policy: { id: clock.policy_id, revision: clock.policy_revision, ...policy, calendar, boundAt: clock.bound_at },
-    firstResponse: targetState("first_response", work.created_at, policy.firstResponseMinutes, work.response_at ?? null, calendar, applicable, at),
+    firstResponse,
     nextResponses: next,
-    resolution: targetState("resolution", work.created_at, policy.resolutionMinutes, work.state === "closed" ? work.closed_at ?? null : null, calendar, applicable, at),
+    resolution,
     pauses: pauses.map((p) => ({ ...p, stopsClock: applicable.includes(p) })),
   };
 }
 async function slaInputs(ctx: WorkContext, workId: string) {
-  const ws = ctx.principal.workspaceId;
   const [clock, pauses, messages] = await Promise.all([
-    ctx.env.DB.prepare("SELECT * FROM work_sla_clocks WHERE workspace_id=? AND work_id=?").bind(ws, workId).first<Clock>(),
-    ctx.env.DB.prepare("SELECT p.waiting_on,p.paused_at,p.resumed_at,s.name status FROM work_sla_pauses p LEFT JOIN work_custom_statuses s ON s.workspace_id=p.workspace_id AND s.id=p.status_id WHERE p.workspace_id=? AND p.work_id=? ORDER BY p.paused_at").bind(ws, workId).all<SlaPause>(),
-    ctx.env.DB.prepare("SELECT author_id,visibility,source_key,created_at FROM work_messages WHERE workspace_id=? AND work_id=? ORDER BY created_at,rowid").bind(ws, workId).all<Message>(),
+    readClock(ctx, workId),
+    readPauses(ctx, workId),
+    readMessages(ctx, workId),
   ]);
-  return { clock, pauses: pauses.results, messages: messages.results };
+  return { clock, pauses: pauses.results.map(({ id: _, ...pause }) => pause), messages: messages.results };
 }
 /** The ticket's evaluated targets at `at` without a role check, for callers that already hold the record. */
 export async function slaFor(ctx: WorkContext, work: WorkRecord, at: string) {
