@@ -29,7 +29,8 @@ The conversation shows, from the top:
   working.
 - **What happened**: every message, in order.
 
-Find earlier conversations in the **Requests** queue by subject or request ID.
+In **Requests**, check the subject and short ID on each row. The ID stays
+with the request when its title changes.
 
 ## When it is not right
 
@@ -46,6 +47,27 @@ People with service-team access (owners, operators and HR) also see:
 - **Needs you** in **Requests** lists work waiting on you.
 - **Service controls** at the foot of each conversation: assign, pause or resume, and close.
   Closing a conversation is not evidence that the work was restored.
+
+### Find a request in a saved queue
+
+1. In **Requests**, choose **Queue workspace** first. Changing it clears
+   **Queue view**. Pick the saved view and check its filters and sort order.
+2. Choose **All** to see the whole view. **Open** includes paused requests.
+   **Needs attention** narrows the list to exceptions and can hide related work.
+   Compare the ID, group and priority before opening a row. Press **Escape**
+   to leave a field, then **j** for the next row or **k** for the previous one.
+3. For a wider search, enter a subject or ID in **Search workspace** at the
+   top and press Enter. Choose **Tickets** and press **Search**. Results can
+   include requests that moved outside the queue. A matching phrase comes
+   first, then all the words in any order, then close spellings. Tied tickets
+   sort by title and then ID. Check IDs even when two titles look alike.
+   Search shows the request state. The queue may flag a blocked step on a
+   paused request.
+4. After an interruption, use your browser’s Back button to return to the
+   queue and choose **Refresh conversations**. Reloading the page or opening
+   a search result in the same tab keeps your queue filters. If the open
+   request has left the view, search again by ID. To find its row, choose
+   **All workspaces**, **All requests I can read** and **All**.
 
 ### Hand an open request to the next desk
 

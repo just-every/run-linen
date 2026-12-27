@@ -30,7 +30,16 @@ function withinOneEdit(query: string[], candidate: string[]): boolean {
 /** Keep a punctuated numeric identifier together instead of borrowing a number
  * from another field (for example, the minutes in a conversation deadline). */
 function identifiersMatch(query: string, fields: string[]): boolean {
-  const compounds = query.normalize('NFKC').match(/[\p{L}\p{N}]+(?:[^\p{L}\p{N}\s]+[\p{L}\p{N}]+)+/gu) ?? [];
+  const text = query.normalize('NFKC');
+  if (!/\p{N}/u.test(text)) return true;
+  // Join a dashed prefix up to its number (RACK – DRILL – 20), leaving a
+  // following phrase or second code separate. A list can omit the space
+  // before its next word (DRILL-20,spindle).
+  const numberedPrefix = /(?:\p{L}[\p{L}\p{N}]*\s*\p{Dash}+\s*)+\p{N}/gu;
+  const compounds = text
+    .replace(numberedPrefix, prefix => prefix.replace(/\s+/gu, ''))
+    .replace(/[,;、]+(?=\p{L})/gu, ' ')
+    .match(/[\p{L}\p{N}]+(?:[^\p{L}\p{N}\s]+[\p{L}\p{N}]+)+/gu) ?? [];
   const identifiers = compounds.filter(value => /\p{L}/u.test(value) && /\p{N}/u.test(value));
   if (!identifiers.length) return true;
   const fieldTokens = fields.map(field => field.split(' '));

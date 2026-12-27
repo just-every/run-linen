@@ -87,12 +87,14 @@ function Project({ id, team, onChanged }: { id: string; team: boolean; onChanged
         fields={[{ name: "name", label: "Milestone", required: true }, { name: "dueDate", label: "Due date", type: "date", required: true }]} />
       {!!taskTemplates.length && <label>Task record template<select aria-label="Task record template" value={templateId} onChange={e => setTemplateId(e.target.value)}><option value="">No template</option>{taskTemplates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
       <ErrorNotice error={templates.error} retry={templates.refresh} />
+      {/* The uncontrolled Owner select applies its template value only on mount. */}
+      {draft?.context.ownerId && members.loading ? <Loading label="Loading task owners…" /> :
       <ActionForm key={templateId} title="Add a task" path={`/projects/${id}/tasks`} onSaved={changed}
         fields={[{ name: "title", label: "Task", required: true, value: draft?.title },
           { name: "milestoneId", label: "Milestone", type: "select", options: [{ value: "", label: "No milestone" }, ...data.milestones.map((m) => ({ value: m.id, label: m.name }))] },
           { name: "ownerId", label: "Owner", type: "select", required: true, value: draft?.context.ownerId, options: agents.map((m) => ({ value: text(m.id), label: text(m.name) })) },
           { name: "dueDate", label: "Due date", type: "date", required: true, value: draft?.context.dueDate },
-          { name: "dependsOn", label: "Depends on", type: "checkboxes", options: data.tasks.map((t) => ({ value: t.id, label: t.title })) }]} />
+          { name: "dependsOn", label: "Depends on", type: "checkboxes", options: data.tasks.map((t) => ({ value: t.id, label: t.title })) }]} />}
       <ActionForm title="Link records" path={`/projects/${id}/links`} onSaved={changed}
         transform={(v) => ({ items: (v.targetIds as string[]).map((targetId) => ({ kind: v.kind, targetId, detail: v.detail })) })}
         fields={[{ name: "kind", label: "Record type", type: "select", required: true, options: ["asset", "change", "ticket", "lifecycle"].map((k) => ({ value: k, label: humanize(k) })) },
