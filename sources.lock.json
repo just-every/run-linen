@@ -7153,7 +7153,7 @@
       "executable": false
     },
     "tests/ui/brand-journey.mjs": {
-      "sha256": "92c3e4ce6916ba4804a582727e4e3f812e0093d79385e0f70610f4d2b8e9ce5c",
+      "sha256": "994dcb68c3a05ce71d080f3a599f45b79877df1aed5c34d7d2dbd57e74168b34",
       "executable": false
     },
     "tests/ui/browser.mjs": {

@@ -40,7 +40,58 @@ export async function brandJourney({ browser, page, api, base, out, errors }) {
       await p.locator('header.topbar .brand').getByText('Acme Help', { exact: true }).waitFor();
       assert.equal(await p.locator('header.topbar img.brand-logo').getAttribute('src').then(s => new URL(s, base).pathname), new URL(logoUrl, base).pathname);
       assert.deepEqual(await p.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--marigold-bright').trim(), getComputedStyle(document.documentElement).getPropertyValue('--denim').trim()]), ['#ffcc00', '#0b5cab'], 'the colors reach the portal');
-      assert.equal(await p.locator('.chip-refresh').getAttribute('data-tip'), 'Refresh list');
+      const queue = p.locator('.queue');
+      const refresh = queue.locator('.chip-refresh').and(queue.getByRole('button', { name: /\brefresh\b/i }));
+      const open = queue.getByRole('button', { name: /^Open\b/i });
+      const count = open.locator('.chip-count');
+      const listUrl = new URL('/api/v1/work', base).href;
+      await count.waitFor();
+      assert.ok((await refresh.getAttribute('data-tip'))?.trim(), 'the refresh button has a hint');
+      await open.click();
+
+      const refreshQueue = async () => {
+        assert.equal(await open.getAttribute('aria-pressed'), 'true', 'the open filter is active before refresh');
+        // A background poll leaves the counts in place. A manual read replaces them.
+        const previousCount = await count.elementHandle();
+        const [read] = await Promise.all([
+          p.waitForRequest(listUrl, { timeout: 5000 }),
+          refresh.click({ timeout: 5000 }),
+        ]);
+        assert.equal(read.method(), 'GET', 'refresh only reads the queue');
+        const response = await read.response();
+        assert.ok(response?.ok(), 'refresh fetched the queue successfully');
+        const { items } = await response.json();
+        const expected = items.filter(item => !['closed', 'cancelled'].includes(item.state));
+        await previousCount.waitForElementState('hidden', { timeout: 5000 });
+        await count.waitFor();
+        assert.equal(await open.getAttribute('aria-pressed'), 'true', 'refresh kept the open filter');
+        assert.equal(await count.innerText(), String(expected.length), 'open count matches the fresh rows');
+        const rows = await queue.locator('a.queue-row').evaluateAll(links =>
+          links.map(link => [link.hash, link.querySelector('.q-subject strong').textContent]));
+        assert.deepEqual(rows, expected.map(item => [`#/work/${item.id}`, item.title]));
+      };
+
+      if (width === 1440) {
+        // Only the wide layout shows the selected conversation alongside the queue.
+        const fixture = title => api('/work', {
+          title, body: title, beneficiaryId: person.id, deduplicationKey: crypto.randomUUID(),
+        });
+        const row = id => queue.locator(`a.queue-row[href="#/work/${id}"]`);
+        const first = await fixture('Label printer jams');
+        await refreshQueue();
+        const selected = row(first.id).and(queue.locator('[aria-current="true"]'));
+        await row(first.id).click({ timeout: 5000 });
+        await selected.waitFor();
+        const latest = await fixture('Scanner needs a new cradle');
+        assert.equal(await row(latest.id).count(), 0, 'the new request is still outside the displayed list');
+        await refreshQueue();
+        assert.ok(await row(latest.id).isVisible(), 'the new request appeared on this refresh');
+        assert.ok(await selected.isVisible(), 'refresh kept the selected conversation');
+        await p.goBack();
+      } else {
+        await refreshQueue();
+      }
+      await queue.getByRole('button', { name: /^All\b/i }).click();
       if (who === eve) { await p.getByRole('region', { name: 'My devices' }).getByText('SYNTHETIC-LINEN-9820', { exact: false }).first().waitFor(); }
       else assert.equal(await p.getByRole('region', { name: 'My devices' }).count(), 0, 'nobody sees another employee\'s device');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `CHANNEL-004 ${label} portal fits at ${width}`);
