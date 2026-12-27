@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.8 (27 Dec 2026)
+
+- A paused request keeps its original wait when it goes to another owner or desk. A 90 minute wait on the requester now moves a 14:00 deadline to 15:30 once, however many times the request changes hands. Escalations and reminders follow the new owner and the new time straight away.
+- Both queues show the next escalation and any reply that is due sooner. Service level names who the request is waiting on, and a phone shows the same deadlines.
+- Update from 0.1.7 without database migrations. Keep rer 0.2.242 and the existing settings, resource bindings, access denials and pairing. A test request paused for a while, moved to another desk and then resumed should show its deadline later by the length of the wait.
+- Waiting time that 0.1.7 already lost cannot be reconstructed. Before the update, list requests that are paused now and had their owner changed with Assign during that pause. Their clock keeps running after the update although they still show as paused. If one is still waiting on the requester, choose Resume and then Pause again so the clock stops from that moment, and tell the desk its deadline does not include the earlier wait.
+- To go back, serve 0.1.7 on the same database and settings. Requests, history, corrected deadlines and escalations that already fired stay, and a wait that is still open keeps its start. On 0.1.7, using Assign on a paused request loses its waiting time again, so resume it before changing the owner there. The queue stops showing escalation times until you return.
+
 ## 0.1.7 (16 Dec 2026)
 
 - Requests groups queue controls together and puts recurring work below the list. Team requests already in the queue appear under a count. Open a request to see progress, blockers and the next action above the conversation. Select Show internal activity to see changes alongside messages.
