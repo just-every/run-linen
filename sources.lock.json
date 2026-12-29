@@ -2233,7 +2233,7 @@
       "executable": false
     },
     "src/features/agent-door/native-reads.ts": {
-      "sha256": "620128dcb79ab595756df53af16bb734839071012b580006db11fd69eca151be",
+      "sha256": "3a25d42318625818c300f9903783ba368faee039033b686b36d4aeb4221627a6",
       "executable": false
     },
     "src/features/agent-door/people.ts": {
@@ -3221,7 +3221,7 @@
       "executable": false
     },
     "src/features/work/core.ts": {
-      "sha256": "e3ecb74c364f488ab1372797017b5a8237f62fc06984d5ed88cf816b8fcbb533",
+      "sha256": "acccf7a7ca4e968c40791fbd0affafba51f512e8e4db71e4e594d97c4302c526",
       "executable": false
     },
     "src/features/work/deflection.ts": {
@@ -6957,15 +6957,15 @@
       "executable": false
     },
     "tests/platform/agent-door-fixture.mjs": {
-      "sha256": "1aa4be52e7d505f6c16bfefda909b0dd5727aa95528aa294df4de07436770b85",
+      "sha256": "05f16d7eeaecc7f75659f523d5c4b1cb58dbe1bf7a5415d68e50f77a56f54da1",
       "executable": false
     },
     "tests/platform/base-auth-runtime.mjs": {
-      "sha256": "b6043dad3fa67a9b57264b6357831f507e58d79aa13b69a732c16c83faf79d53",
+      "sha256": "368a1739e487535c503128967b86fe3e39e26ca3decf0b2d2e6a34e8f46c04e5",
       "executable": false
     },
     "tests/platform/base-auth-server.mjs": {
-      "sha256": "36c6d3caca434e3b75af0ffa9ae63f4bc8144879f55233b72affa97eeb0156ac",
+      "sha256": "128a2a15f50feaae65910c392d43c652c84ad21596d38022d66cbc7570e9a092",
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
@@ -6993,7 +6993,7 @@
       "executable": false
     },
     "tests/platform/mcp-tools-cases.mjs": {
-      "sha256": "1f282b909aa89acd2024a39b1a71912aa1d7a758b633a4d400723304c6a64c28",
+      "sha256": "240d37b9e7f65e31a1ad6ac64512ae40b81b69b3f78babe697ff9542caca491f",
       "executable": false
     },
     "tests/platform/reporting-transfer-cases.mjs": {
@@ -7022,6 +7022,10 @@
     },
     "tests/platform/source-custody-journey.mjs": {
       "sha256": "1f86e59ee956597f0c70afd29d8043513065f1ca620246fd37a33773e30c37bb",
+      "executable": false
+    },
+    "tests/platform/ticket-search-journey.mjs": {
+      "sha256": "66a5176911d521afdac28e27841dfb8ad4108592d242ae3533035c9be47bd2fe",
       "executable": false
     },
     "tests/platform/tsconfig.json": {

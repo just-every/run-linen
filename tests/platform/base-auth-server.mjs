@@ -68,17 +68,25 @@ export default {fetch(request, env, context) {
   const built=await build({entryPoints:[entry],bundle:true,format:'esm',platform:'browser',external:['node:*'],target:'es2022',write:false})
   // Serve HTTP from the test Worker's runtime. Wrangler dev's extra forwarding
   // socket can close between the erasure response and the next MCP POST.
-  runtime=new Miniflare(convertV4MiniflareOptions({
+  const options=convertV4MiniflareOptions({
    port,host:'127.0.0.1',modules:true,script:built.outputFiles[0].text,compatibilityDate,compatibilityFlags,
    d1Databases:{DB:databaseId},r2Buckets:{ATTACHMENTS:'linen-base-auth-fixture'},
    bindings,resourcePersistencePath:join(dir,'v3'),isolatedResourcePersistencePath:join(dir,'isolated'),
-  }))
-  await runtime.ready
-  const db=await runtime.getD1Database('DB')
+  })
+  async function start() {
+   runtime=new Miniflare(options)
+   await runtime.ready
+   return runtime.getD1Database('DB')
+  }
+  const db=await start()
+  async function restart() {
+   await runtime.dispose()
+   return start()
+  }
   function request(path,{method='GET',body,cookie,headers={}}={}) {
    return fetch(origin+path,{method,redirect:'manual',headers:{Connection:'close',Origin:origin,...(body?{'content-type':'application/json'}:{}),...(cookie?{cookie}:{}),...headers},...(body?{body:typeof body==='string'?body:JSON.stringify(body)}:{})})
   }
-  return {origin,policyFixture,key,secret,db,request,close}
+  return {origin,policyFixture,key,secret,db,request,restart,close}
  } catch(error) {
   await close()
   throw error

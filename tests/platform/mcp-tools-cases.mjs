@@ -3,7 +3,7 @@ import {agentRpc,ticketCall,ticketTools} from './agent-door-fixture.mjs'
 
 const equal=(actual,expected,message)=>assert.deepEqual(actual,expected,'API-003 '+message)
 const value=async(promise,status=200)=>{const r=await promise;equal(r.status,status,'native route status');return r.value}
-function ticketClient(rpc) {
+export function ticketClient(rpc) {
  const call=(secret,name,args={})=>rpc(secret,'tools/call',ticketCall(name,args))
  const tool=async(secret,name,args={})=>{
   const r=await call(secret,name,args);equal(r.status,200,'authenticated tool transport')

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import surface from '../../agent-surface.json' with {type:'json'}
 import {createHash,randomBytes,randomUUID} from 'node:crypto'
 import {mcpToolCases} from './mcp-tools-cases.mjs'
+import {ticketSearchJourney} from './ticket-search-journey.mjs'
 import {agentRpc,ticketCall,ticketTools} from './agent-door-fixture.mjs'
 import {startBaseAuthServer} from './base-auth-server.mjs'
 
@@ -271,3 +272,6 @@ try {
 } finally {
  await close()
 }
+
+// Exact update ranks and a Worker restart need their own empty desk.
+await ticketSearchJourney()
