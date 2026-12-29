@@ -29,18 +29,28 @@ export function legacySubjectMatcher(ctx:Context,matches:Match) {
   const db=ctx.env.DB,w=ctx.principal.workspaceId,cache=new Map<string,Promise<boolean>>();
   let inventory:Promise<Set<string>>|undefined;
   const tables=()=>inventory??=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all<{name:string}>().then(r=>new Set(r.results.map(t=>t.name)));
+  type Row={relation:string;target:string;payload:string};
+  const loaded=new Map<string,Promise<Row[]>>();
+  async function read(targets:string[]) {
+    const installed=await tables(),queries=Object.entries(relations).filter(([table])=>installed.has(table)).map(([table,relation])=>{
+      const columns=[...relation.people,...relation.parents??[],...relation.content??[]];
+      return db.prepare(`SELECT '${table}' relation,id target,json_object(${columns.map(column=>`'${column}',${column}`).join(',')}) payload FROM ${table} WHERE workspace_id=? AND id IN (SELECT value FROM json_each(?))`).bind(w,JSON.stringify(targets));
+    });
+    return queries.length?(await db.batch<Row>(queries)).flatMap(result=>result.results):[];
+  }
+  /** Read the native rows for a group of targets in one batch. */
+  function prime(targets:string[]) {
+    const wanted=[...new Set(targets)].filter(target=>target&&!loaded.has(target));
+    if(!wanted.length)return;
+    const rows=read(wanted);
+    for(const target of wanted)loaded.set(target,rows.then(all=>all.filter(row=>row.target===target)));
+  }
   async function visit(target:string,seen:Set<string>):Promise<boolean> {
     if(!target||seen.has(target))return false;
     if(await matches(target))return true;
-    const next=new Set(seen).add(target),installed=await tables();
-    const installedRelations=Object.entries(relations).filter(([table])=>installed.has(table));
-    if(!installedRelations.length)return false;
-    const queries=installedRelations.map(([table,relation])=>{
-      const columns=[...relation.people,...relation.parents??[],...relation.content??[]];
-      return db.prepare(`SELECT '${table}' relation,json_object(${columns.map(column=>`'${column}',${column}`).join(',')}) payload FROM ${table} WHERE workspace_id=? AND id=?`).bind(w,target);
-    });
-    const rows=(await db.batch<{relation:string;payload:string}>(queries)).flatMap(result=>result.results);
-    for(const result of rows){
+    const next=new Set(seen).add(target);
+    prime([target]);
+    for(const result of await loaded.get(target)!){
       const relation=relations[result.relation],row=JSON.parse(result.payload) as Record<string,unknown>;
       for(const column of relation.people)if(typeof row[column]==='string'&&await matches(row[column] as string))return true;
       for(const column of relation.content??[])if(await legacyIdentityContent(row[column],matches))return true;
@@ -48,5 +58,5 @@ export function legacySubjectMatcher(ctx:Context,matches:Match) {
     }
     return false;
   }
-  return (target:string)=>{let value=cache.get(target);if(!value){value=visit(target,new Set());cache.set(target,value);}return value;};
+  return Object.assign((target:string)=>{let value=cache.get(target);if(!value){value=visit(target,new Set());cache.set(target,value);}return value;},{prime});
 }

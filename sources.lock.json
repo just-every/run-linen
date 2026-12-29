@@ -2233,7 +2233,7 @@
       "executable": false
     },
     "src/features/agent-door/native-reads.ts": {
-      "sha256": "3a25d42318625818c300f9903783ba368faee039033b686b36d4aeb4221627a6",
+      "sha256": "82fe695cbd2ecc012c05ec66bebccf90e634cb90be27f4a78aedffd0afca3634",
       "executable": false
     },
     "src/features/agent-door/people.ts": {
@@ -2485,7 +2485,7 @@
       "executable": false
     },
     "src/features/history/archive.ts": {
-      "sha256": "fb38e9d0cf02d6a80eadb89238f6f85d35784fa5b21267bcdf6ebbd33b71f98c",
+      "sha256": "5c711e6171b1a9126a27a68dc2e541f58cf70b71bac4d46eb54a5a09570758e0",
       "executable": false
     },
     "src/features/history/erasure.ts": {
@@ -2497,11 +2497,11 @@
       "executable": false
     },
     "src/features/history/identity.ts": {
-      "sha256": "81e22fb761e984bdc59fc288bfc9372cbacb49015122e66ab7095c2b23605273",
+      "sha256": "9b9c02eb387198a089fa6cc9ba5d031a1486ec0322ab44adbfc27bfdb8ada592",
       "executable": false
     },
     "src/features/history/legacy-scope.ts": {
-      "sha256": "a575c4baabfaf5118399cfb3592ce3497270dcb93c5178ca4d6d8c2bde341728",
+      "sha256": "76d1d35e1797cd035af9d3ee2a619b68992c3436031a45d0745438ed0eb659ed",
       "executable": false
     },
     "src/features/history/portability.mjs": {
@@ -2701,7 +2701,7 @@
       "executable": false
     },
     "src/features/mcp/field-classification.ts": {
-      "sha256": "c37d065fc21a9ff764620ba054b7ef2248036484346ccd6c4d24f494726e2b53",
+      "sha256": "80bdbc7386a40e59ba24f5bb1868dd56f7fd9152c4fff24ce05643bedd0641e2",
       "executable": false
     },
     "src/features/mcp/index.ts": {
@@ -2709,15 +2709,19 @@
       "executable": false
     },
     "src/features/mcp/projection.ts": {
-      "sha256": "9c091c5c0160b16680d783c05eca50ee3099d52c6f8ec8b947efc4b07984204c",
+      "sha256": "6dccf1b29231f724100d20beac82045f4bf94d370573eee4a00e01fe214ddb17",
+      "executable": false
+    },
+    "src/features/mcp/ticket-pages.ts": {
+      "sha256": "0cfb28bdf0090d69720de32fb878f0ab33cd7e0c181647824faf0691eda58810",
       "executable": false
     },
     "src/features/mcp/ticket-scope.ts": {
-      "sha256": "819a613e5886487a30f713a41e783db5f2f01b6ca56ea9ec423ec3f931cec8bd",
+      "sha256": "ea23279a171981a737a02ef8ac6af68a4c75c541db4eb549b4a9be19b653c175",
       "executable": false
     },
     "src/features/mcp/tools.ts": {
-      "sha256": "ab35ad975007b8bfc0052bcbfb3fe5e7d946441d5e74117c239da2b84b529af7",
+      "sha256": "9c28a70c81bef3342d9552dfacf51ab2105157d64f3bdc28240f693e53d8d8d6",
       "executable": false
     },
     "src/features/mcp/writes.ts": {
@@ -3221,7 +3225,7 @@
       "executable": false
     },
     "src/features/work/core.ts": {
-      "sha256": "acccf7a7ca4e968c40791fbd0affafba51f512e8e4db71e4e594d97c4302c526",
+      "sha256": "ec2095d5b244d594a0481e32cf79238e440348b20eb89affda5292cf0dc84033",
       "executable": false
     },
     "src/features/work/deflection.ts": {
@@ -3673,7 +3677,7 @@
       "executable": false
     },
     "src/features/work/sla-clock.ts": {
-      "sha256": "eb2d92159683beda5aed0f4393ff328a13cbb110950e68877e85fb78b0ff60a2",
+      "sha256": "a90f7944923e3c48ff99e5708cfe44563b18aaaeeb6334258efc68ccc3a518ff",
       "executable": false
     },
     "src/features/work/sla-holidays.ts": {
@@ -3681,7 +3685,7 @@
       "executable": false
     },
     "src/features/work/sla-policies.ts": {
-      "sha256": "1e69ad81ef48d5f466e71eb4dcaf624981537d61c5569ce8092bbd6c27829649",
+      "sha256": "2e0164ef0373aee584a48ba971e285cfed1368df947365a28f0f669550a95e93",
       "executable": false
     },
     "src/features/work/sla-routes.ts": {
@@ -6965,7 +6969,7 @@
       "executable": false
     },
     "tests/platform/base-auth-server.mjs": {
-      "sha256": "128a2a15f50feaae65910c392d43c652c84ad21596d38022d66cbc7570e9a092",
+      "sha256": "168ced487cab19a7a3354fa8b919b70b22d4654e4a7a28d590bd176417f53e9b",
       "executable": false
     },
     "tests/platform/base-auth-transfer.mjs": {
@@ -7025,7 +7029,7 @@
       "executable": false
     },
     "tests/platform/ticket-search-journey.mjs": {
-      "sha256": "66a5176911d521afdac28e27841dfb8ad4108592d242ae3533035c9be47bd2fe",
+      "sha256": "73cddc7918dfdec22a070346e7127e5ac6b02dcb1635354bcb91114a0c6ece64",
       "executable": false
     },
     "tests/platform/tsconfig.json": {

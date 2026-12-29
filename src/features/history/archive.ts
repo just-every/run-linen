@@ -4,18 +4,33 @@ import { captureKnownArchiveAliasStatements } from './archive-identities.mjs';
 import { ApiError, id } from '../../platform/http';
 import type { Env } from '../../platform/types';
 import { decodeHistory,fieldClass } from './registry';
-import { identityMatcher } from './identity';
+import { identityMatcher, tombstoneMatcher, tombstoneStatements } from './identity';
 import { historyEventKey, intersectRedaction, redactHistory } from './redact';
-import { projectHistoryEvent } from './event';
+import { projectHistoryEvent, type HistoryProjection } from './event';
 
 interface Context {env:Pick<Env,'DB'|'ENCRYPTION_KEY'>;principal:{workspaceId:string}}
+interface Policy {matches:(value:string)=>Promise<boolean>;tombstoned:boolean;legacySubject:ReturnType<typeof legacySubjectMatcher>}
+/** The value policy for one stored event, shared by single and grouped reads. */
+async function applyPolicy(row:Record<string,any>,column:string,e:ReturnType<typeof decodeHistory>,prior:string|undefined,policy:Policy,ingress=false) {
+  if(!prior&&!policy.tombstoned&&!(ingress&&e?.redacted))return {row,typed:!!e};
+  const target=row.target??row.record_id;
+  const legacyTarget=!e&&typeof target==='string'&&await policy.legacySubject(target);
+  const at=new Date().toISOString(),result=await redactHistory(ingress&&prior?prior:row[column],at,policy.matches,row.actor_id,legacyTarget||ingress&&!prior&&!!e?.redacted);
+  if(!e&&!prior&&!result.affected)return {row,typed:false};
+  const payload=prior?intersectRedaction(result.payload,JSON.parse(prior)):result.payload;
+  if(payload && typeof payload==='object')delete (payload as any).pendingErasure;
+  return {row:{...row,[column]:JSON.stringify(payload),...(result.actorErased?{actor_id:'[erased]'}:{})},typed:!!e||!!prior};
+}
+function assertAction(action:unknown,e:ReturnType<typeof decodeHistory>) {
+  if(e&&typeof action==='string'&&action!==e.action)throw new ApiError(409,'history_action_conflict','History action does not match its original event');
+}
 /** The archive boundary uses precisely the live history policy. Unknown row
  * schemas remain subject to adoption's existing refusal/clearing rules. */
 export async function historyArchiveRow(ctx:Context,table:string,row:Record<string,any>,ingress=false) {
   if(!['audit_events','svc_events'].includes(table))return {row,typed:false};
   const store=table==='audit_events'?'audit':'service',column=store==='audit'?'detail_json':'data_json';
   let e=decodeHistory(row[column]);
-  if(e && table==='audit_events' && typeof row.action==='string' && row.action!==e.action)throw new ApiError(409,'history_action_conflict','History action does not match its original event');
+  if(store==='audit')assertAction(row.action,e);
   const foreign=ingress&&typeof row.workspace_id==='string'&&row.workspace_id!==ctx.principal.workspaceId;
   const key=(foreign?'import:linen:'+row.workspace_id+':':'')+historyEventKey(store,String(row.id),e);
   const prior=await ctx.env.DB.prepare('SELECT envelope_json FROM history_redactions WHERE workspace_id=? AND event_key=?').bind(ctx.principal.workspaceId,key).first<{envelope_json:string}>();
@@ -26,13 +41,7 @@ export async function historyArchiveRow(ctx:Context,table:string,row:Record<stri
   }
   const matches=await identityMatcher(ctx.env,ctx.principal.workspaceId);
   const count=await ctx.env.DB.prepare('SELECT 1 FROM adoption_tombstones WHERE workspace_id=? UNION ALL SELECT 1 FROM history_identity_tombstones WHERE workspace_id=? LIMIT 1').bind(ctx.principal.workspaceId,ctx.principal.workspaceId).first();
-  if(!prior&&!count&&!(ingress&&e?.redacted))return {row,typed:!!e};
-  const legacyTarget=!e&&typeof(row.target??row.record_id)==='string'&&await legacySubjectMatcher(ctx,matches)(row.target??row.record_id);
-  const at=new Date().toISOString(),result=await redactHistory(ingress&&prior?prior.envelope_json:row[column],at,matches,row.actor_id,legacyTarget||ingress&&!prior&&!!e?.redacted);
-  if(!e&&!prior&&!result.affected)return {row,typed:false};
-  const payload=prior?intersectRedaction(result.payload,JSON.parse(prior.envelope_json)):result.payload;
-  if(payload && typeof payload==='object')delete (payload as any).pendingErasure;
-  return {row:{...row,[column]:JSON.stringify(payload),...(result.actorErased?{actor_id:'[erased]'}:{})},typed:!!e||!!prior};
+  return applyPolicy(row,column,e,prior?.envelope_json,{matches,tombstoned:!!count,legacySubject:legacySubjectMatcher(ctx,matches)},ingress);
 }
 
 /** Call only after the caller's current record/transport authority check. The
@@ -57,4 +66,25 @@ export async function readHistoryEvent(ctx:Context,action:string,payload:unknown
     try {await ctx.env.DB.batch(statements);}catch(error){if(/CHECK constraint failed/i.test(String(error)))throw new ApiError(409,'history_changed','History changed; reload before reading');throw error;}
   }
   return projectHistoryEvent(action,safe.row[column]);
+}
+
+export interface AuditHistory {id:string;target:string;actor:string|null;action:string;detail_json:string}
+/** Statements for readAuditHistory, so a caller reads the policy and its events in one snapshot. */
+export function historyPolicyStatements(db:D1Database,workspaceId:string) {
+  return [...tombstoneStatements(db,workspaceId),db.prepare('SELECT 1 found FROM history_redactions WHERE workspace_id=? LIMIT 1').bind(workspaceId)];
+}
+/** The same policy as readHistoryEvent for a group of audit events, in at most two further reads. It projects the
+ * redacted value without storing it. Opening the ticket's history or the scheduled reconciliation stores it. */
+export async function readAuditHistory(ctx:Context,[known,old,redactions]:D1Result<any>[],events:AuditHistory[]):Promise<HistoryProjection[]> {
+  const w=ctx.principal.workspaceId,matches=tombstoneMatcher(ctx.env,w,known.results,old.results);
+  const policy:Policy={matches,tombstoned:known.results.length+old.results.length>0,legacySubject:legacySubjectMatcher(ctx,matches)};
+  const decoded=events.map(event=>{const e=decodeHistory(event.detail_json);assertAction(event.action,e);return {event,e,key:historyEventKey('audit',event.id,e)};});
+  const priors=new Map(redactions.results.length&&decoded.length?(await ctx.env.DB.prepare('SELECT event_key,envelope_json FROM history_redactions WHERE workspace_id=? AND event_key IN (SELECT value FROM json_each(?))')
+    .bind(w,JSON.stringify(decoded.map(d=>d.key))).all<{event_key:string;envelope_json:string}>()).results.map(r=>[r.event_key,r.envelope_json]):[]);
+  const legacy=decoded.filter(d=>!d.e&&(policy.tombstoned||priors.has(d.key)));
+  if(legacy.length)policy.legacySubject.prime(legacy.map(d=>d.event.target));
+  return Promise.all(decoded.map(async({event,e,key})=>{
+    const row={id:event.id,actor_id:event.actor??'',action:event.action,target:event.target,detail_json:event.detail_json};
+    return projectHistoryEvent(event.action,(await applyPolicy(row,'detail_json',e,priors.get(key),policy)).row.detail_json);
+  }));
 }

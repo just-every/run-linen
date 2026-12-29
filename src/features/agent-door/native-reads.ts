@@ -2,7 +2,8 @@ import type { Env, Role } from '../../platform/types';
 import type { ToolContext } from '../../modules/agent-door/index.ts';
 import { ToolRefusal } from '../../modules/agent-door/index.ts';
 import { nativeStore } from '../../platform/base-auth/store';
-import { getWork, listWork, searchWorkCandidates, type WorkContext, type WorkRecord } from '../work/core';
+import { getWork, workReaderScope, type WorkContext, type WorkRecord } from '../work/core';
+import { ticketPage } from '../mcp/ticket-pages';
 import { projectTicket, projectHistory, ticketSearchMatcher } from '../mcp/projection';
 
 export async function personContext(env: Env, ctx: ToolContext): Promise<WorkContext> {
@@ -31,19 +32,9 @@ export async function personRead(env: Env, ctx: ToolContext, verb: 'work.list'|'
     await personTicket(env,ctx,row.id);
     return result;
   }
-  const filter = { restricted: false as const, groupId: args.groupId };
-  const matches = verb === 'work.search' ? ticketSearchMatcher(args.query) : null;
-  const candidates = matches ? await searchWorkCandidates(native,filter) : await listWork(native,filter);
-  const offset = args.offset ?? 0, limit = args.limit ?? 50;
-  const items = [];
-  let total = 0;
-  for (const row of candidates) {
-    if (!normal(row)) continue;
-    const projected = await projectTicket(env,reader,row);
-    if (matches && !matches(projected, await projectHistory(env,reader,row))) continue;
-    await personTicket(env,ctx,row.id);
-    if (total >= offset && items.length < limit) items.push(projected);
-    total++;
-  }
-  return { items, total, nextOffset: offset + limit < total ? offset + limit : null };
+  const matches = verb === 'work.search' ? ticketSearchMatcher(args.query) : undefined;
+  const page = await ticketPage(env,{reader,...await workReaderScope(native,args.groupId)},args,matches);
+  // Someone removed meanwhile reads an empty page. Refuse it, so that no total remains either.
+  if (!page.items.length) await personContext(env,ctx);
+  return page;
 }

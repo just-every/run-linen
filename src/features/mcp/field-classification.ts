@@ -12,11 +12,11 @@ export interface ClassifiedDropdown {
 
 /** Closed to dropdowns even if a future schema adds more custom field types.
  * Each new type must implement classification and value projection explicitly. */
-export async function classifiedDropdowns(env: Env, workspaceId: string) {
-  return (await env.DB.prepare(`SELECT id,name,options_json,kinds_json FROM work_custom_fields
+export function classifiedDropdownStatement(db: D1Database, workspaceId: string) {
+  return db.prepare(`SELECT id,name,options_json,kinds_json FROM work_custom_fields
     WHERE workspace_id=? AND privacy_class='nonpersonal' AND field_type='dropdown'
     AND privacy_classified_by IS NOT NULL AND privacy_classified_at IS NOT NULL ORDER BY id`)
-    .bind(workspaceId).all<ClassifiedDropdown>()).results;
+    .bind(workspaceId);
 }
 
 export function dropdownValue(field: ClassifiedDropdown, value: unknown): string | null | undefined {

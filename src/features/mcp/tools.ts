@@ -2,8 +2,9 @@ import type { PreparedBy } from '../../modules/agent-door/types.ts';
 import type { Env } from '../../platform/types';
 import { ApiError, requiredString, id, now } from '../../platform/http';
 import type { Credential } from './authority';
-import { authorizedTool, liveTool, readableTicket, recheckTicket, ticket } from './ticket-scope';
+import { authorizedTool, filedByPrincipal, liveTool, readableTicket, recheckTicket, ticket } from './ticket-scope';
 import { projectHistory, projectTicket, ticketSearchMatcher } from './projection';
+import { ticketPage } from './ticket-pages';
 import { commentTicket, createTicket } from './writes';
 
 const string = { type: 'string' }, revision = { type: 'integer', minimum: 1 };
@@ -66,21 +67,15 @@ async function nativeCall(env: Env, c: Credential, params: any, auditTarget: (na
     await recheckTicket(env, c, definition.name, row); return result;
   }
   const queue = definition.name === 'work.list';
-  const rows = (await env.DB.prepare(`SELECT w.* FROM work_records w,mcp_credentials c
-    WHERE c.id=? AND c.grant_version=? AND ${authorizedTool(definition.name)} AND ${readableTicket(queue)}
-    ${queue && input.groupId ? 'AND w.group_id=?' : ''} ORDER BY w.created_at,w.id`)
-    .bind(c.id, c.grant_version, ...(queue && input.groupId ? [input.groupId] : [])).all<any>()).results;
-  const items = [];
-  const matches = queue ? null : ticketSearchMatcher(requiredString(input.query, 'query', 200));
-  for (const row of rows) {
-    const projected = await projectTicket(env, c, row);
-    if (matches && !matches(projected, await projectHistory(env, c, row))) continue;
-    await recheckTicket(env, c, definition.name, row, queue);
-    items.push(projected);
-  }
-  if (!await liveTool(env, c, definition.name)) throw new ApiError(403, 'tool_unavailable', 'Tool unavailable');
-  const offset = input.offset ?? 0, limit = input.limit ?? 50;
-  const selected = items.slice(offset, offset + limit);
-  auditTarget(definition.name, selected.map(item => item.id));
-  return { items: selected, total: items.length, nextOffset: offset + limit < items.length ? offset + limit : null };
+  const matches = queue ? undefined : ticketSearchMatcher(requiredString(input.query, 'query', 200));
+  const inGroup = queue && input.groupId ? [input.groupId] : [];
+  const page = await ticketPage(env, {
+    reader: c, order: 'w.created_at,w.id', bindings: [c.id, c.grant_version, ...(queue ? inGroup : [c.workspace_id, c.principal_id])],
+    visible: `FROM work_records w,mcp_credentials c WHERE c.id=? AND c.grant_version=? AND ${authorizedTool(definition.name)}
+      AND ${readableTicket(queue, filedByPrincipal)} ${inGroup.length ? 'AND w.group_id=?' : ''}`,
+  }, input, matches);
+  // A credential withdrawn meanwhile reads an empty page. Refuse it, so that no total remains either.
+  if (!page.items.length && !await liveTool(env, c, definition.name)) throw new ApiError(403, 'tool_unavailable', 'Tool unavailable');
+  auditTarget(definition.name, page.items.map(item => item.id));
+  return page;
 }

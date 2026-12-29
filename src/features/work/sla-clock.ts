@@ -10,11 +10,28 @@ export interface SlaTargetState {
   state: "met" | "breached" | "running" | "paused";
   breachedAt: string | null;
 }
-const HORIZON = 5270400;
+const QUARTER = 900000;
+const HORIZON = 351360;
+const quarters = new WeakMap<BusinessCalendar, (t: number) => boolean>();
+/** Working hours start and end on a local hour, and every time zone sits a whole number of quarters from UTC,
+ * so one answer holds for its quarter. Tickets on the same calendar object share the answers. */
+function workingQuarters(calendar: BusinessCalendar) {
+  let test = quarters.get(calendar);
+  if (test) return test;
+  validateCalendar(calendar);
+  const working = businessMinuteTest(calendar), known = new Map<number, boolean>();
+  test = t => {
+    const quarter = Math.floor(t / QUARTER);
+    let counts = known.get(quarter);
+    if (counts === undefined) known.set(quarter, counts = working(quarter * QUARTER));
+    return counts;
+  };
+  quarters.set(calendar, test);
+  return test;
+}
 /** The due instant, or null while an open pause holds the clock before the target is reached. */
 export function slaDue(start: string, minutes: number, calendar: BusinessCalendar | null, pauses: SlaPause[]) {
-  if (calendar) validateCalendar(calendar);
-  const working = calendar ? businessMinuteTest(calendar) : null;
+  const working = calendar ? workingQuarters(calendar) : null;
   const held = pauses.map((p) => [Date.parse(p.paused_at), p.resumed_at ? Date.parse(p.resumed_at) : Infinity] as const)
     .filter(([from, to]) => from < to)
     .sort((a, b) => a[0] - b[0]);
@@ -27,9 +44,9 @@ export function slaDue(start: string, minutes: number, calendar: BusinessCalenda
       t = pause[1];
       continue;
     }
-    // A wait can start or finish partway through a working minute, even the last one.
+    // A wait can start or finish partway through a working quarter, even the last one.
     // Without business hours the entire interval up to the next pause counts.
-    const boundary = working ? (Math.floor(t / 60000) + 1) * 60000 : Infinity;
+    const boundary = working ? (Math.floor(t / QUARTER) + 1) * QUARTER : Infinity;
     const counts = !working || working(t);
     const end = Math.min(counts ? t + remaining : Infinity, pause?.[0] ?? Infinity, boundary);
     if (counts) remaining -= end - t;

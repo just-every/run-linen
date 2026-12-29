@@ -126,6 +126,17 @@ async function searchCases(server) {
   await checkPages([b.id,c.id,a.id])
   assert.deepEqual(pageOf(await person('linen.tickets.read',{action:'list',groupId:other.id})),{ids:[b.id],total:1,nextOffset:null})
  })
+ await test('A thousand tickets are searched to the oldest one in few database calls, with a true total',async()=>{
+  const latest=await db.prepare('SELECT max(updated_at) updated_at FROM work_records').first()
+  await shift(updatesAfter(latest,1000))
+  const limited=ticketClient(agentRpc((path,options)=>request(path,{...options,headers:{...options.headers,'x-test-d1-limit':'100'}})))
+  const find=async(secret,query,offset)=>pageOf(await limited.tool(secret,'linen.tickets.search',{query,offset,limit:1}))
+  const owner=await ownerAccess()
+  assert.deepEqual(await find(owner,'Unrelated request',0),{ids:['desk-999'],total:1000,nextOffset:1})
+  assert.deepEqual(await find(owner,'Unrelated request',999),{ids:['desk-0'],total:1000,nextOffset:null})
+  assert.deepEqual(await find(owner,'image stable',0),{ids:[b.id],total:1,nextOffset:null})
+  assert.deepEqual(await find(queue.secret,'Unrelated request',0),{ids:['desk-0'],total:1,nextOffset:null})
+ })
  await test('Restricted records and HR records never contribute to person search totals',async()=>{
   const hr=await api('/departments',{name:'People',kind:'hr'})
   const record={title:'Privacy control',body:'Quartz shield replaced.'}

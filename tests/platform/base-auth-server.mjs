@@ -54,7 +54,15 @@ const production={async fetch(request, env, context) {
  return await baseAuthResponse(request,env)??app.fetch(request,env,context);
 }};
 const development=withNativeDevIdentity(${firstRun ? `withFirstRun(production, {content: ${JSON.stringify(firstRun)}, apply: applyFirstDesk})` : 'production'});
+// Cloudflare ends a request that makes too many D1 calls. A batch is one call.
+function limitedDatabase(db, limit) {
+ const spend=()=>{if(--limit<0)throw new Error('Too many D1 calls in one request')};
+ const wrap=native=>({native,bind:(...values)=>wrap(native.bind(...values)),...Object.fromEntries(['first','all','run','raw'].map(name=>[name,async(...args)=>{spend();return native[name](...args)}]))});
+ return {prepare:sql=>wrap(db.prepare(sql)),async batch(statements){spend();return db.batch(statements.map(statement=>statement.native))}};
+}
 export default {fetch(request, env, context) {
+ const limit=request.headers.get('x-test-d1-limit');
+ if(limit)env={...env,DB:limitedDatabase(env.DB,Number(limit))};
  if(request.headers.get('x-test-mail-off')==='yes')return production.fetch(request,{...env,MAIL_PROVIDER:'none',MAIL_FROM:undefined,MAIL_API_KEY:undefined},context);
  if(request.headers.get('x-test-production')==='yes')return production.fetch(request,{...env,AUTH_LOCAL:'false'},context);
  return development.fetch(request,env,context);

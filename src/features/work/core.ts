@@ -1,4 +1,4 @@
-import { scopedTicketPermission } from './department-role-authority';
+import { scopedTicketPermission, scopedTicketSql } from './department-role-authority';
 import { notifyWorkEvent } from './notification-port';
 import {obligationHistory,ticketHistory} from './work-history';
 import { workReadable, workPrivateReadable, workDepartmentStaff, workDepartmentScoped, workReplyAllowed, workTransitionAllowed, workAttachmentAllowed } from './scope';
@@ -109,7 +109,28 @@ export async function getWork(ctx: WorkContext, id: string) {
       .run();
   return row;
 }
-async function workRows(ctx: WorkContext, filter: WorkFilter, purpose: "list" | "search") {
+/** getWork's rule as a set, for reading many normal tickets: live membership and roles in SQL, HR and restricted
+ * tickets left out, and the queue hidden from readers whose own list would hide it. */
+export async function workReaderScope(ctx: WorkContext, groupId?: string) {
+  await currentWorkPrincipal(ctx);
+  const p = ctx.principal;
+  const visible = `FROM work_records w JOIN memberships m ON m.workspace_id=w.workspace_id AND m.user_id=? AND m.active=1
+      WHERE w.workspace_id=? AND w.sensitivity='normal' AND ${departmentNotHrSql('w')} AND ${workReadSql()} ${groupId ? 'AND w.group_id=?' : ''}`;
+  const bindings = [p.userId,p.workspaceId,...(groupId ? [groupId] : [])];
+  const staff = operator(p) ? '1' : `(${p.roles.includes('hr') ? 'w.department_id IS NOT NULL OR' : ''} ${scopedTicketSql('w','m','ticket.read')})`;
+  return {
+    visible, bindings, order: 'w.updated_at DESC,w.rowid',
+    row: (row: WorkRecord): WorkRecord | null => !workReadable(p,row) ? null : seesQueue(p,row) ? row : { ...row, group_id: null },
+    /** getWork's audit of a read on staff authority, for the tickets on the page being returned. */
+    audit: (ids: string) => ctx.env.DB.prepare(`INSERT INTO audit_events SELECT lower(hex(randomblob(16))),w.workspace_id,m.user_id,'work.privileged_read',w.id,'{}',?
+      ${visible} AND w.id IN (SELECT value FROM json_each(?)) AND w.requester_id<>m.user_id AND w.beneficiary_id<>m.user_id AND ${staff}`).bind(now(),...bindings,ids),
+  };
+}
+/** Ordinary conversation listings do not expose the operator attention packet, the group or the priority. */
+function seesQueue(p: Principal, row: WorkRecord) {
+  return (operator(p) || p.roles.includes('hr')) && (!workDepartmentScoped(row) || workPrivateReadable(p,row));
+}
+export async function listWork(ctx: WorkContext, filter: WorkFilter = {}) {
   await currentWorkPrincipal(ctx);
 
   const p = ctx.principal;
@@ -124,32 +145,14 @@ async function workRows(ctx: WorkContext, filter: WorkFilter, purpose: "list" | 
         WHERE work_records.workspace_id=? AND (${workReadSql('work_records','m')} OR
           (sensitivity='normal' AND ${departmentNotHrSql('work_records')} AND
             (EXISTS(SELECT 1 FROM work_participants wp WHERE wp.workspace_id=work_records.workspace_id AND wp.work_id=work_records.id AND wp.user_id=?) OR ${sharedListClause})))
-        ${narrowed} ORDER BY ${workOrder[filter.sort ?? "updated"]} ${purpose === "list" ? "LIMIT 200" : ""}`,
+        ${narrowed} ORDER BY ${workOrder[filter.sort ?? "updated"]} LIMIT 200`,
     )
       .bind(JSON.stringify(p.roles),p.userId,p.workspaceId,p.userId,p.userId,...narrowBinds)
-      .all<WorkRecord & { group_name: string | null; priority: string | null }>()
+      .all()
   ).results;
-  const seesAttention = operator(p) || p.roles.includes('hr');
-  return rows.map(row => {
-    const staff = !workDepartmentScoped(row) || workPrivateReadable(p,row);
-    if (seesAttention && staff) return { row, showAttention: true };
-    // Ordinary conversation listings do not expose the operator attention packet, the group or the priority.
-    const { group_id, group_name, priority, ...own } = row;
-    return { row: own, showAttention: false };
-  });
-}
-
-/** Search applies its page boundary after matching the reader's projected tickets and history. */
-export async function searchWorkCandidates(ctx: WorkContext, filter: WorkFilter) {
-  return (await workRows(ctx, filter, "search")).map(({ row }) => row);
-}
-
-export async function listWork(ctx: WorkContext, filter: WorkFilter = {}) {
-  const rows = await workRows(ctx, filter, "list");
-  const p = ctx.principal;
   // Each row carries the same progress projection its conversation shows, so the queue and the open
   // request read one state. Only rows with a responsibility or an unfinished assessment need reading.
-  const db = ctx.env.DB, ids = JSON.stringify(rows.map(({ row }) => row.id));
+  const db = ctx.env.DB, ids = JSON.stringify(rows.map((row: any) => row.id));
   const flagged = new Set((await db.prepare(`SELECT r.id FROM work_records r WHERE r.workspace_id=? AND r.id IN (SELECT value FROM json_each(?))
     AND (EXISTS(SELECT 1 FROM work_obligations o WHERE o.workspace_id=r.workspace_id AND o.work_id=r.id)
       OR COALESCE((SELECT i.state<>'interpreted' OR COALESCE(i.result_json,'') LIKE '%necessary_question%' FROM work_intake_events i
@@ -161,10 +164,10 @@ export async function listWork(ctx: WorkContext, filter: WorkFilter = {}) {
     UNION ALL SELECT h.work_id,c.name,c.kind FROM work_pending_services h JOIN work_catalog c ON c.workspace_id=h.workspace_id AND c.id=h.catalog_id WHERE h.workspace_id=? AND h.work_id IN (SELECT value FROM json_each(?)) AND h.state='held' ORDER BY c.name`)
     .bind(p.workspaceId, ids,p.workspaceId,ids).all<{ work_id: string; name: string; kind: string }>()).results;
   let timings: ReturnType<typeof queueTimes> | undefined;
-  return Promise.all(rows.map(async ({ row, showAttention }) => {
+  return Promise.all(rows.map(async (row: any) => {
     const progress = flagged.has(row.id) ? await progressFor(ctx, row) : [];
     const item = { ...row, progress, services: services.filter(s => s.work_id === row.id).map(({ name, kind }) => ({ name, kind })) };
-    if (!showAttention) return item;
+    if (!seesQueue(p,row)) { const { group_id, group_name, priority, ...own } = item; return own; }
     const times = await (timings ??= queueTimes(ctx, ids));
     return { ...item, ...times.get(row.id), attention: progress.filter(entry =>
       entry.needsAction &&

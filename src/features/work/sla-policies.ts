@@ -151,8 +151,8 @@ export function validWaitingOn(command: string, waiting: unknown) {
   return waiting as string;
 }
 
-interface Clock { policy_id: string; policy_revision: number; policy_json: string; calendar_json: string | null; bound_at: string }
-type Message = { author_id: string; visibility: string; source_key: string; created_at: string };
+export interface Clock { policy_id: string; policy_revision: number; policy_json: string; calendar_json: string | null; bound_at: string }
+export type Message = { author_id: string; visibility: string; source_key: string; created_at: string };
 type StoredPause = SlaPause & { id: string };
 const readClock = (ctx: WorkContext, workId: string) =>
   ctx.env.DB.prepare("SELECT * FROM work_sla_clocks WHERE workspace_id=? AND work_id=?").bind(ctx.principal.workspaceId, workId).first<Clock>();
@@ -161,7 +161,7 @@ const readPauses = (ctx: WorkContext, workId: string) =>
 const readMessages = (ctx: WorkContext, workId: string) =>
   ctx.env.DB.prepare("SELECT author_id,visibility,source_key,created_at FROM work_messages WHERE workspace_id=? AND work_id=? ORDER BY created_at,rowid").bind(ctx.principal.workspaceId, workId).all<Message>();
 
-interface Binding { policy: PolicySnapshot; calendar: BusinessCalendar | null }
+export interface Binding { policy: PolicySnapshot; calendar: BusinessCalendar | null }
 function binding(clock: Pick<Clock, "policy_json" | "calendar_json">): Binding {
   return { policy: JSON.parse(clock.policy_json), calendar: clock.calendar_json ? JSON.parse(clock.calendar_json) : null };
 }
@@ -282,8 +282,8 @@ export async function queueTimes(ctx: WorkContext, ids: string, at = now()) {
   return times;
 }
 
-function evaluate(work: WorkRecord, clock: Clock, pauses: SlaPause[], messages: Message[], at: string) {
-  const bound = binding(clock), { policy, calendar } = bound;
+function evaluate(work: WorkRecord, clock: Clock, pauses: SlaPause[], messages: Message[], at: string, bound = binding(clock)) {
+  const { policy, calendar } = bound;
   const { applicable, firstResponse, resolution } = serviceTargets(work, bound, pauses, at);
   const next = responsePeriods(work, messages).map(({ startedAt, metAt }) =>
     targetState("next_response", startedAt, policy.nextResponseMinutes, metAt, calendar, applicable, at));
@@ -307,6 +307,20 @@ async function slaInputs(ctx: WorkContext, workId: string) {
 export async function slaFor(ctx: WorkContext, work: WorkRecord, at: string) {
   const { clock, pauses, messages } = await slaInputs(ctx, work.id);
   return clock ? { ...evaluate(work, clock, pauses, messages, at), messages } : null;
+}
+/** The clock and pauses of a group of tickets. Pair them with those tickets' messages for slaFrom. */
+export function slaStatements(db: D1Database, workspaceId: string, ids: string) {
+  return [
+    db.prepare("SELECT * FROM work_sla_clocks WHERE workspace_id=? AND work_id IN (SELECT value FROM json_each(?))").bind(workspaceId, ids),
+    db.prepare("SELECT work_id,waiting_on,paused_at,resumed_at FROM work_sla_pauses WHERE workspace_id=? AND work_id IN (SELECT value FROM json_each(?)) ORDER BY paused_at").bind(workspaceId, ids),
+  ];
+}
+/** The targets slaFor returns, from inputs the caller has already read. `bindings` lets tickets on one policy share its
+ * calendar, whose working hours are then worked out once. */
+export function slaFrom(work: WorkRecord, clock: Clock, pauses: SlaPause[], messages: Message[], at: string, bindings: Map<string, Binding>) {
+  const key = JSON.stringify([clock.policy_json, clock.calendar_json]), bound = bindings.get(key) ?? binding(clock);
+  bindings.set(key, bound);
+  return evaluate(work, clock, pauses, messages, at, bound);
 }
 export async function readWorkSla(ctx: WorkContext, workId: string, at = now()) {
   await currentWorkPrincipal(ctx);
