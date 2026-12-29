@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.9 (29 Dec 2026)
+
+- Searching for a ticket now covers the whole desk. A person, or an agent working for one, finds every ticket they may see however old it is, with a true total. 0.1.8 looked only at the 200 most recently updated tickets and could answer 0 for one that existed. The agent ticket list has the same fix.
+- A queue agent's search and list no longer fail on a large desk. Search and list read tickets in groups. A test desk of 5,000 tickets took fewer than 100 database calls, where 0.1.8 passed Cloudflare's limit of 10,000 near 450. Search also matches only what a ticket shows, no longer the names of its fields, such as revision.
+- Update from 0.1.8 without database migrations. Keep rer 0.2.242 and the existing settings, resource bindings, access denials and pairing. To check it, search for a word that appears only in your oldest ticket, then for one that appears in most tickets, and compare the total with the desk.
+- Permission is checked again as the results are returned. A ticket that moves out of reach or is restricted during a search is left out and the rest still come back, where 0.1.8 could refuse the whole search. A request that was only shared with someone made their agent search or list fail. It is now left out, and they still open it in the app.
+- The audit log records a privileged read for each ticket a search or list returns, no longer for matches on other pages.
+- What remains: the queue screen still shows the 200 most recently updated requests. A search still reads every ticket the person may see, so it takes longer as the desk grows, and longest on a desk with erased people and history from before typed events. Calls and time were measured on a local database with fictional tickets, not on a hosted Worker.
+- To go back, stop 0.1.9, take a private backup, and run the signed 0.1.8 on an isolated copy of the current database with the same settings, so that later tickets, erasures and access denials stay. Do not rewind the database. On 0.1.8 a search that finds nothing does not prove that an older ticket is missing. Open it by its ID.
+
 ## 0.1.8 (27 Dec 2026)
 
 - A paused request keeps its original wait when it goes to another owner or desk. A 90 minute wait on the requester now moves a 14:00 deadline to 15:30 once, however many times the request changes hands. Escalations and reminders follow the new owner and the new time straight away.
