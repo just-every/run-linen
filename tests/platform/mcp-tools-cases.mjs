@@ -1,19 +1,25 @@
 import assert from 'node:assert/strict'
-import {ticketCall,ticketTools} from './agent-door-fixture.mjs'
+import {agentRpc,ticketCall,ticketTools} from './agent-door-fixture.mjs'
 
-// Public native sessions create the fixtures; SQL supplies a foreign workspace,
-// commit races and storage postconditions, never replacement application paths.
-export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,session,request}) {
- const check=(value,message)=>assert.ok(value,'API-003 '+message)
- const equal=(actual,expected,message)=>assert.deepEqual(actual,expected,'API-003 '+message)
- const quoted=value=>"'"+String(value).replaceAll("'","''")+"'"
- const value=async(promise,status=200)=>{const r=await promise;equal(r.status,status,'native route status');return r.value}
+const equal=(actual,expected,message)=>assert.deepEqual(actual,expected,'API-003 '+message)
+const value=async(promise,status=200)=>{const r=await promise;equal(r.status,status,'native route status');return r.value}
+function ticketClient(rpc) {
  const call=(secret,name,args={})=>rpc(secret,'tools/call',ticketCall(name,args))
  const tool=async(secret,name,args={})=>{
   const r=await call(secret,name,args);equal(r.status,200,'authenticated tool transport')
   equal(r.value.error,undefined,name+' succeeds');equal(r.value.result.isError,false,name+' has a usable result')
   return r.value.result.structuredContent
  }
+ const discover=async secret=>(await rpc(secret)).value.result.tools.map(t=>t.name).sort()
+ return {call,tool,discover}
+}
+
+// Public native sessions create the fixtures; SQL supplies a foreign workspace,
+// commit races and storage postconditions, never replacement application paths.
+export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,session,request}) {
+ const check=(value,message)=>assert.ok(value,'API-003 '+message)
+ const quoted=value=>"'"+String(value).replaceAll("'","''")+"'"
+ const {call,tool,discover}=ticketClient(rpc)
  const refused=async(secret,name,args,code)=>{
   const r=await call(secret,name,args);equal(r.status,200,'tool refusal uses protocol response')
   equal(r.value.error,undefined,'business refusal uses a tool result')
@@ -26,7 +32,6 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
   equal(r.value.error.data.code,'insufficient_scope',name+' requires its original scope')
  }
  const mint=async(patch={},api=ownerApi)=>value(api('/mcp-credentials',{...grant,...patch}),201)
- const discover=async secret=>(await rpc(secret)).value.result.tools.map(t=>t.name).sort()
  const nativeSession=async(email,password)=>{
   const login=await request('/api/v1/login',{method:'POST',body:{email,password}})
   equal(login.status,200,'native fixture login')
@@ -205,6 +210,7 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
  for(const query of [...hiddenValues,'mcp-queue-employee@example.test','Network queue confidential marker','Restricted investigation marker','HR accommodation marker'])
   equal((await tool(full.secret,'work.search',{query})).items,[],'search never matches excluded content')
  check((await tool(full.secret,'work.search',{query:'Monitor flickers'})).items.some(w=>w.id===normal.id),'search matches permitted normal ticket text')
+ await ticketSearchCase({ownerApi,request,groupId:hardware,secret:full.secret})
  const missing=await refused(credential.secret,'work.get',{workId:'mcp-tools-absent'},'not_found')
  for(const work of [other,restricted,hr])for(const name of ['work.get','work.history','work.comment']) {
   const denied=await refused(name==='work.get'?credential.secret:full.secret,name,{workId:work.id,...(name==='work.comment'?{revision:1,body:'MCP-REFUSED-HIDDEN',deduplicationKey:'API-003-hidden-'+work.id}:{})},'not_found')
@@ -423,4 +429,59 @@ export async function mcpToolCases({ownerApi,rpc,sql,bot,credential,grant,sessio
  check(!(await tool(credential.secret,'work.list')).items.some(w=>w.id===normal.id),'subject erasure removes the ticket from queue reads')
  equal((await tool(full.secret,'work.search',{query:'Monitor flickers'})).items,[],'subject erasure removes content from MCP search')
  return {normalId:normal.id,employeeId:employee.id,ownId:own.id,hardwareId:hardware,networkId:network.id}
+}
+
+// DESK-016 point 8 covers both the handover and the latest visible reply.
+export async function ticketSearchCase({ownerApi,request,groupId,secret}) {
+ const file=async(title,body)=>{
+  const work=await value(ownerApi('/work',{title,body,kind:'incident',sensitivity:'normal',deduplicationKey:crypto.randomUUID()}),201)
+  await value(ownerApi('/work/'+work.id+'/group',{groupId,revision:work.revision,assigneeId:null}))
+  return work.id
+ }
+ const printer=await file('Printer paper jam','Birch Hall printer jams on duplex jobs.')
+ const projector=await file('Projector revision check','Birch Hall projector loses its input signal.')
+ const keyboard=await file('Loose keyboard cable','Birch Hall keyboard disconnects at the desk.')
+ const visit=async()=>{
+  const {discover,tool}=ticketClient(agentRpc(request))
+  const names=await discover(secret)
+  assert.ok(names.includes('linen.tickets.search')&&names.includes('linen.tickets.read'))
+  const read=workId=>tool(secret,'linen.tickets.read',{action:'get',workId})
+  const pages=async(name,query)=>{
+   const results=[]
+   let offset=0
+   do {
+    const {items,total,nextOffset}=await tool(secret,name,{query,limit:1,offset})
+    equal(items.length,total===0?0:1,'page size for '+query)
+    equal(nextOffset,offset+1<total?offset+1:null,'next page for '+query)
+    results.push({ids:items.map(w=>w.id),total,nextOffset})
+    offset=nextOffset
+   } while(offset!==null)
+   return results
+  }
+  const search=async(query,expected)=>{
+   const found=await pages('linen.tickets.search',query)
+   // The fixture maps the native work.search verb to the published tool.
+   equal(await pages('work.search',query),found,'work.search agrees for '+query)
+   for(const page of found)equal(page.total,expected.length,'visible matches for '+query)
+   const ids=found.flatMap(page=>page.ids)
+   equal(ids,expected,'ordered ticket IDs for '+query)
+   return ids
+  }
+  return {read,search}
+ }
+ const first=await visit()
+ await first.search('Birch Hall',[printer,projector,keyboard])
+ const [match]=await first.search('revision',[projector])
+ const opened=await first.read(match)
+ equal([opened.id,opened.title],[projector,'Projector revision check'],'open the matching ticket')
+ await first.search(opened.id,[projector])
+ await first.search('custom_fields',[])
+ await first.search('actorKind',[])
+ await first.search('amber coupler',[])
+ const body='Amber coupler replaced. The image is stable.'
+ await value(ownerApi('/work/'+opened.id+'/messages',{body,visibility:'public',sourceMessageId:crypto.randomUUID()}),201)
+ const returning=await visit()
+ const [recovered]=await returning.search('amber coupler',[opened.id])
+ const current=await returning.read(recovered)
+ equal([current.id,current.messages.at(-1).body],[opened.id,body],'fresh visit reads the latest visible reply on the same ticket')
 }

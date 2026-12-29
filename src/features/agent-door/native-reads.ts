@@ -3,7 +3,7 @@ import type { ToolContext } from '../../modules/agent-door/index.ts';
 import { ToolRefusal } from '../../modules/agent-door/index.ts';
 import { nativeStore } from '../../platform/base-auth/store';
 import { getWork, listWork, type WorkContext, type WorkRecord } from '../work/core';
-import { projectTicket, projectHistory } from '../mcp/projection';
+import { projectTicket, projectHistory, ticketSearchMatcher } from '../mcp/projection';
 
 export async function personContext(env: Env, ctx: ToolContext): Promise<WorkContext> {
   const p = await nativeStore(env).byId(ctx.person.id);
@@ -33,11 +33,11 @@ export async function personRead(env: Env, ctx: ToolContext, verb: 'work.list'|'
   }
   const candidates = await listWork(native,{restricted:false,...(args.groupId?{groupId:args.groupId}:{})});
   const items = [];
+  const matches = verb === 'work.search' ? ticketSearchMatcher(args.query) : null;
   for (const row of candidates as WorkRecord[]) {
     if (!normal(row)) continue;
     const projected = await projectTicket(env,reader,row);
-    const history = verb==='work.search' ? await projectHistory(env,reader,row) : undefined;
-    if (verb==='work.search' && !JSON.stringify({...projected,history}).normalize('NFKC').toLowerCase().includes(args.query.normalize('NFKC').toLowerCase())) continue;
+    if (matches && !matches(projected, await projectHistory(env,reader,row))) continue;
     await personTicket(env,ctx,row.id);
     items.push(projected);
   }

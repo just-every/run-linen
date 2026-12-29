@@ -168,3 +168,16 @@ export async function projectHistory(env: Env, credential: Reader, row: any) {
     visibility: message.visibility, body: message.body, changes: [] as SafeChange[] }));
   return { items: [...changes, ...messageEntries].sort((a, b) => a.at.localeCompare(b.at)) };
 }
+
+/** Match each visible value independently so keys and JSON syntax cannot produce hits. */
+export function ticketSearchMatcher(query: string) {
+  const normalize = (text: string) => text.normalize('NFKC').toLowerCase();
+  const term = normalize(query);
+  function matches(value: unknown): boolean {
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+      return normalize(String(value)).includes(term);
+    return value !== null && typeof value === 'object' && Object.values(value).some(matches);
+  }
+  return (ticket: Awaited<ReturnType<typeof projectTicket>>, history: Awaited<ReturnType<typeof projectHistory>>) =>
+    matches(ticket) || matches(history);
+}

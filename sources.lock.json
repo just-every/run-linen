@@ -2233,7 +2233,7 @@
       "executable": false
     },
     "src/features/agent-door/native-reads.ts": {
-      "sha256": "423b0f55d09d37ad703e9f77aaec7bce89bc0b7c90dd479202eafad622d182c8",
+      "sha256": "620128dcb79ab595756df53af16bb734839071012b580006db11fd69eca151be",
       "executable": false
     },
     "src/features/agent-door/people.ts": {
@@ -2709,7 +2709,7 @@
       "executable": false
     },
     "src/features/mcp/projection.ts": {
-      "sha256": "61f3687d86022ff3d99d932085eb94d7a6099dc6fa09daa84ec7bf1f683bdf47",
+      "sha256": "9c091c5c0160b16680d783c05eca50ee3099d52c6f8ec8b947efc4b07984204c",
       "executable": false
     },
     "src/features/mcp/ticket-scope.ts": {
@@ -2717,7 +2717,7 @@
       "executable": false
     },
     "src/features/mcp/tools.ts": {
-      "sha256": "9d361e6702ff07ee9da1c504d69455483099629f3b5447e52087f537bb8a8928",
+      "sha256": "ab35ad975007b8bfc0052bcbfb3fe5e7d946441d5e74117c239da2b84b529af7",
       "executable": false
     },
     "src/features/mcp/writes.ts": {
@@ -6993,7 +6993,7 @@
       "executable": false
     },
     "tests/platform/mcp-tools-cases.mjs": {
-      "sha256": "79da80688aaf1806f3014c75b8f9d89e12a3cf3a5dac50b1e8c4998f4fa818c9",
+      "sha256": "1f282b909aa89acd2024a39b1a71912aa1d7a758b633a4d400723304c6a64c28",
       "executable": false
     },
     "tests/platform/reporting-transfer-cases.mjs": {

@@ -3,7 +3,7 @@ import type { Env } from '../../platform/types';
 import { ApiError, requiredString, id, now } from '../../platform/http';
 import type { Credential } from './authority';
 import { authorizedTool, liveTool, readableTicket, recheckTicket, ticket } from './ticket-scope';
-import { projectHistory, projectTicket } from './projection';
+import { projectHistory, projectTicket, ticketSearchMatcher } from './projection';
 import { commentTicket, createTicket } from './writes';
 
 const string = { type: 'string' }, revision = { type: 'integer', minimum: 1 };
@@ -71,11 +71,10 @@ async function nativeCall(env: Env, c: Credential, params: any, auditTarget: (na
     ${queue && input.groupId ? 'AND w.group_id=?' : ''} ORDER BY w.created_at,w.id`)
     .bind(c.id, c.grant_version, ...(queue && input.groupId ? [input.groupId] : [])).all<any>()).results;
   const items = [];
-  const query = !queue ? requiredString(input.query, 'query', 200).normalize('NFKC').toLowerCase() : '';
+  const matches = queue ? null : ticketSearchMatcher(requiredString(input.query, 'query', 200));
   for (const row of rows) {
     const projected = await projectTicket(env, c, row);
-    const history = !queue ? await projectHistory(env, c, row) : undefined;
-    if (query && !JSON.stringify({ ...projected, history }).normalize('NFKC').toLowerCase().includes(query)) continue;
+    if (matches && !matches(projected, await projectHistory(env, c, row))) continue;
     await recheckTicket(env, c, definition.name, row, queue);
     items.push(projected);
   }
